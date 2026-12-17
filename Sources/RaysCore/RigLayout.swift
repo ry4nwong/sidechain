@@ -62,7 +62,7 @@ public struct StagePoint: Codable, Hashable, Sendable {
 
 /// How a fixture is drawn in the preview.
 public enum FixtureShape: String, Codable, CaseIterable, Sendable {
-    case triangle, par, bar, wash, spot, movingHead, strip, blinder, generic
+    case triangle, par, bar, wash, spot, movingHead, strip, blinder, generic, laser
 
     /// Unknown kinds (e.g. from a newer version) decode as `generic` instead of failing the profile.
     public init(from decoder: Decoder) throws {
@@ -156,10 +156,12 @@ extension FixtureProfile {
         visual ?? FixtureAppearance.inferred(rgbSegments: rgbSegmentCount, cobs: cobCount)
     }
 
-    /// The profile as the patch fingerprint sees it: drawing data removed.
-    var withoutVisual: FixtureProfile {
+    /// The profile as the patch fingerprint sees it: drawing data (`visual`, `laser`) removed. The channel
+    /// entries stay whole, so a profile without `name`, `ranges` or `gate` encodes exactly as it always did.
+    var fingerprinted: FixtureProfile {
         var p = self
         p.visual = nil
+        p.laser = nil
         return p
     }
 }

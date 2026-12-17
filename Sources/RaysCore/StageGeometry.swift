@@ -42,7 +42,8 @@ public struct StageFixtureSpec: Equatable, Sendable {
 /// Geometry of the stage preview, computed once per view size and fixture models instead of on every
 /// 30 Hz frame. Every fixture is drawn the way it looks: faceted triangular mirrors with COB spokes, PARs
 /// with their LED array, bars and strips with their pixels, LED panels, moving heads on their yoke,
-/// blinder cells. Each RGB zone is coloured from the DMX snapshot in the order the profile declares.
+/// blinder cells, a laser as a small housing with its aperture. Each RGB zone is coloured from the DMX
+/// snapshot in the order the profile declares.
 /// Coordinates are top-left origin, y down. Pure numbers so the renderer and the tests share one source of truth.
 public struct StageLayout: Equatable, Sendable {
     /// One coloured element: a mirror facet, an LED, a pixel or a blinder cell.
@@ -182,7 +183,7 @@ public struct StageLayout: Equatable, Sendable {
         switch kind {
         case .bar, .strip, .blinder: return .horizontal
         case .wash: return .grid(columns: max(1, Int(Double(zones).squareRoot().rounded(.up))))
-        case .triangle, .par, .spot, .movingHead, .generic: return .radial
+        case .triangle, .par, .spot, .movingHead, .generic, .laser: return .radial
         }
     }
 
@@ -251,6 +252,7 @@ public struct StageLayout: Equatable, Sendable {
             let cells = max(1, spec.cobs), columns = min(cells, 4), rows = (cells + columns - 1) / columns
             let cell = slot * 0.95 / CGFloat(max(columns, 2))
             (width, height) = (cell * CGFloat(columns), cell * CGFloat(rows))
+        case .laser: (width, height) = (slot * 0.4, slot * 0.4 * 0.55)
         case .triangle, .generic: (width, height) = (slot * 0.42, slot * 0.42)
         }
         if height > maxHeight {
@@ -375,6 +377,11 @@ public struct StageLayout: Equatable, Sendable {
             }
             let cups = facets.map { circle(StageLayout.centroid($0.points), pitch * 0.45, sides: 28) }
             return (rect(box), cups, facets)
+        case .laser:
+            // A small projector housing with its round aperture. The beams are drawn by the app.
+            let c = CGPoint(x: box.midX, y: box.midY)
+            let aperture = Facet(points: circle(c, min(w, h) * 0.3, sides: 28), segment: 0, cob: nil, reflection: 0.7)
+            return (rect(box), [], [aperture])
         case .triangle, .generic:
             let r = w * 0.32
             let c = CGPoint(x: box.midX, y: box.midY)

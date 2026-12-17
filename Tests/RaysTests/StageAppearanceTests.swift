@@ -18,7 +18,7 @@ final class StageAppearanceTests: XCTestCase {
     func testEveryKindHasABodyItsZonesAndCanBeClicked() {
         let specs = [
             spec(.par, zones: 1, cobs: 1), spec(.bar, zones: 4), spec(.strip, zones: 8), spec(.wash, zones: 4), spec(.spot),
-            spec(.movingHead, zones: 3), spec(.blinder, cobs: 2), spec(.generic), StageFixtureSpec.triangle(large: true),
+            spec(.movingHead, zones: 3), spec(.blinder, cobs: 2), spec(.generic), spec(.laser), StageFixtureSpec.triangle(large: true),
         ]
         let layout = StageLayout(size: size, specs: specs)
         XCTAssertEqual(layout.fixtures.map(\.kind), specs.map(\.appearance.kind))
