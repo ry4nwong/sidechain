@@ -9,10 +9,13 @@ public struct OutputSettings: Codable, Equatable, Sendable {
     public var driverID = OutputDriverRegistry.defaultDriverID
     public var sacn = SACNDriver.Configuration()
     public var dmxUSBPro = DMXUSBProDriver.Configuration()
+    /// Open DMX cable (FTDI). Only written to the file once it differs from the defaults, so
+    /// settings that never used the cable keep the keys they had.
+    public var openDMX = OpenDMXDriver.Configuration()
 
     public init() {}
 
-    enum CodingKeys: String, CodingKey { case driverID, sacn, dmxUSBPro }
+    enum CodingKeys: String, CodingKey { case driverID, sacn, dmxUSBPro, openDMX }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -20,14 +23,24 @@ public struct OutputSettings: Codable, Equatable, Sendable {
         driverID = (try? c.decodeIfPresent(String.self, forKey: .driverID)) ?? d.driverID
         sacn = (try? c.decodeIfPresent(SACNDriver.Configuration.self, forKey: .sacn)) ?? d.sacn
         dmxUSBPro = (try? c.decodeIfPresent(DMXUSBProDriver.Configuration.self, forKey: .dmxUSBPro)) ?? d.dmxUSBPro
+        openDMX = (try? c.decodeIfPresent(OpenDMXDriver.Configuration.self, forKey: .openDMX)) ?? d.openDMX
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(driverID, forKey: .driverID)
+        try c.encode(sacn, forKey: .sacn)
+        try c.encode(dmxUSBPro, forKey: .dmxUSBPro)
+        if openDMX != OpenDMXDriver.Configuration() { try c.encode(openDMX, forKey: .openDMX) }
     }
 
     /// Registry with every driver the app offers, configured from these settings.
     public var registry: OutputDriverRegistry {
         var r = OutputDriverRegistry.builtIn
-        let sacn = self.sacn, usb = self.dmxUSBPro
+        let sacn = self.sacn, usb = self.dmxUSBPro, cable = self.openDMX
         r.register(.init(id: SACNDriver.driverID, name: "sACN (E1.31)") { SACNDriver(transport: $0, interfaces: $1, configuration: sacn) })
         r.register(.init(id: DMXUSBProDriver.driverID, name: "ENTTEC DMX USB Pro") { _, _ in DMXUSBProDriver(configuration: usb) })
+        r.register(.init(id: OpenDMXDriver.driverID, name: "Open DMX cable (FTDI)") { _, _ in OpenDMXDriver(configuration: cable) })
         return r
     }
 }

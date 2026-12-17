@@ -12,7 +12,7 @@ A driver is a class conforming to `OutputDriver`. Only these members have no def
 
 | Member | What it does |
 |---|---|
-| `driverID` | Stable id, persisted in the preferences (`"artnet"`, `"sacn"`, `"dmxusbpro"`) |
+| `driverID` | Stable id, persisted in the preferences (`"artnet"`, `"sacn"`, `"dmxusbpro"`, `"opendmx"`) |
 | `isOpen`, `open(queue:now:)`, `close()` | Acquire and release the socket or device. `open` sets `socketError` when it fails |
 | `target(now:patchUniverses:)` | Where frames go now and which universes it accepts; nil keeps output off |
 | `sendDMX(_:to:)` | One frame per patch universe. Return false when a frame could not be sent |

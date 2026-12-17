@@ -15,15 +15,35 @@ Choose the output in Setup → Rete → **Uscita DMX**. Art-Net is the default.
 | Art-Net 4 | Other Art-Net nodes | 🟡 Unverified | Should work; ENTTEC nodes are auto-selected |
 | sACN / ANSI E1.31 | Any E1.31 receiver | 🟡 Unverified | Multicast 239.255.x.y or unicast; priority 0–200; source name "RAYS"; Art-Net 0 → sACN 1 by default (switchable to Art-Net 1 → sACN 1). No universe discovery or synchronization packets |
 | ENTTEC DMX USB Pro protocol (label 6) | ENTTEC DMX USB Pro, DMXking ultraDMX Pro / Micro and other compatible widgets | 🟡 Unverified | Appears as `/dev/cu.usbserial-*` with macOS's built-in FTDI driver. One universe |
-| ENTTEC Open DMX USB | — | ❌ Not supported | See below |
+| Open DMX (FTDI cable without a processor) | ENTTEC Open DMX USB, DSD TECH SH-RS09B and other FT232R + RS-485 cables | 🧪 Experimental in this fork, unverified | Appears as `/dev/cu.usbserial-*`, like a DMX USB Pro: choose the type in Setup. One universe. See below |
 
-**Why not Open DMX USB.** The Open DMX USB has no microcontroller: the computer must generate the
-DMX signal itself (250 kbaud, 8N2, a break of at least 88 µs and a mark-after-break before every
-frame, refreshed continuously). macOS's built-in FTDI serial driver can set the baud rate and send
-a break, but their timing then depends on user-space scheduling and the FTDI latency timer, which
-can only be tuned through FTDI's proprietary D2XX library. Without it the frames are not reliable
-enough for a live show (flicker, dropped channels), so RAYS does not offer it. Interfaces with
-their own processor (DMX USB Pro protocol, Art-Net, sACN) are recommended.
+**Open DMX cables (experimental in this fork).** An Open DMX cable has no microcontroller: the
+computer generates the DMX signal itself (250 kbaud, 8N2, a break of at least 88 µs and a
+mark-after-break before every frame, refreshed continuously). RAYS does this through macOS's
+built-in FTDI serial driver: the baud rate is set with `IOSSIOSPEED`, the break with
+`TIOCSBRK`/`TIOCCBRK`, then the start code and 512 slots are written, one frame for each engine
+frame (30 a second; a full frame takes 22.6 ms on the wire, so about 38 a second is the limit).
+
+What is and isn't known:
+
+- The driver is written from the DMX512 standard and covered by unit tests with a fake port and
+  pseudo-terminals. **It has not been tested with a cable or a fixture.**
+- The break and the mark-after-break are never shorter than 176 µs and 12 µs. How much longer
+  they are depends on user-space scheduling and on the USB round trip to the cable (about a
+  millisecond each); the FTDI latency timer can only be tuned through FTDI's proprietary D2XX
+  library, which RAYS does not use. Long breaks are legal, but if the built-in driver handles
+  them badly the result is flicker, dropped channels or no output at all.
+- The cable only carries a signal while the output is on. When it is turned off (or RAYS quits)
+  a black frame is sent and then the line goes silent. A fixture then does what it is set to do
+  without DMX: hold the last frame, go dark, or run its own programme. Check that setting,
+  above all on lasers.
+- A DMX USB Pro and an Open DMX cable can't be told apart in the device list. With the wrong
+  type chosen nothing useful reaches the lights.
+- If a frame can't be sent within 100 ms the port is closed and reopened two seconds later; the
+  reason is shown under the device picker in Setup.
+
+For a live show an interface with its own processor (DMX USB Pro protocol, Art-Net, sACN) remains
+the safer choice.
 
 ## Fixtures
 

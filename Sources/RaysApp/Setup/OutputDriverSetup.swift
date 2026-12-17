@@ -23,20 +23,22 @@ struct OutputDriverSetup: View {
             VStack(alignment: .leading, spacing: 10) {
                 SectionLabel("DMX output")
                 SegmentedChoice(
-                    options: [ArtNetController.driverID, SACNDriver.driverID, DMXUSBProDriver.driverID],
+                    options: [ArtNetController.driverID, SACNDriver.driverID, DMXUSBProDriver.driverID, OpenDMXDriver.driverID],
                     selection: Binding(get: { output.driverID }, set: { id in update { $0.driverID = id } })
                 ) { id in
                     switch id {
                     case SACNDriver.driverID: return "sACN (E1.31)"
                     case DMXUSBProDriver.driverID: return "DMX USB Pro"
+                    case OpenDMXDriver.driverID: return String(localized: "Open DMX cable")
                     default: return "Art-Net"
                     }
                 }
-                .frame(width: 380)
+                .frame(width: 500)
                 .help("Changing protocol turns the output off: turn it back on when you're ready.")
                 switch output.driverID {
                 case SACNDriver.driverID: sacn
                 case DMXUSBProDriver.driverID: usbPro
+                case OpenDMXDriver.driverID: openDMX
                 default:
                     Text("Art-Net to an ENTTEC ODE MK3 or other Art-Net nodes, with automatic discovery.")
                         .font(.system(size: 11.5)).foregroundStyle(Theme.tertiary)
@@ -97,15 +99,34 @@ struct OutputDriverSetup: View {
     }
 
     @ViewBuilder private var usbPro: some View {
+        serialDevicePicker(output.dmxUSBPro.devicePath) { path in update { $0.dmxUSBPro.devicePath = path } }
+        patchUniversePicker(output.dmxUSBPro.universe) { universe in update { $0.dmxUSBPro.universe = universe } }
+        Text(
+            "ENTTEC DMX USB Pro and compatible interfaces (DMXking ultraDMX Pro/Micro) through macOS's FTDI serial driver: one universe. Experimental, not yet tested on hardware. For a cable without a processor (ENTTEC Open DMX USB), choose Open DMX cable."
+        )
+        .font(.system(size: 11.5)).foregroundStyle(Theme.tertiary).fixedSize(horizontal: false, vertical: true)
+    }
+
+    @ViewBuilder private var openDMX: some View {
+        serialDevicePicker(output.openDMX.devicePath) { path in update { $0.openDMX.devicePath = path } }
+        patchUniversePicker(output.openDMX.universe) { universe in update { $0.openDMX.universe = universe } }
+        Text(
+            "Open DMX cables (ENTTEC Open DMX USB, DSD TECH SH-RS09B and other FTDI cables without a processor) through macOS's FTDI serial driver. The Mac makes the DMX signal itself, and only while the output is on."
+        )
+        .font(.system(size: 11.5)).foregroundStyle(Theme.tertiary).fixedSize(horizontal: false, vertical: true)
+        Text(
+            "Experimental: written from the DMX512 standard and not yet tested on hardware. The timing of the signal depends on macOS's FTDI driver, so lights may flicker or not respond. A DMX USB Pro and an Open DMX cable look the same in the device list: choose the type you have."
+        )
+        .font(.system(size: 11.5)).foregroundStyle(Theme.warn).fixedSize(horizontal: false, vertical: true)
+    }
+
+    /// Serial device choice shared by the USB outputs: both kinds appear as /dev/cu.usbserial-*.
+    private func serialDevicePicker(_ path: String?, set: @escaping (String?) -> Void) -> some View {
         HStack {
-            Picker(
-                "Device",
-                selection: Binding(
-                    get: { output.dmxUSBPro.devicePath ?? "" }, set: { p in update { $0.dmxUSBPro.devicePath = p.isEmpty ? nil : p } })
-            ) {
+            Picker("Device", selection: Binding(get: { path ?? "" }, set: { p in set(p.isEmpty ? nil : p) })) {
                 Text("Automatic (first found)").tag("")
                 ForEach(devices, id: \.self) { Text($0).tag($0) }
-                if let p = output.dmxUSBPro.devicePath, !devices.contains(p) { Text("\(String(describing: p)) · disconnected").tag(p) }
+                if let path, !devices.contains(path) { Text("\(String(describing: path)) · disconnected").tag(path) }
             }
             .frame(width: 380)
             Button {
@@ -114,18 +135,13 @@ struct OutputDriverSetup: View {
                 Label("Refresh", systemImage: "arrow.clockwise")
             }
         }
-        Picker(
-            "Patch universe",
-            selection: Binding(
-                get: { output.dmxUSBPro.universe ?? -1 }, set: { u in update { $0.dmxUSBPro.universe = u < 0 ? nil : u } })
-        ) {
+    }
+
+    private func patchUniversePicker(_ universe: Int?, set: @escaping (Int?) -> Void) -> some View {
+        Picker("Patch universe", selection: Binding(get: { universe ?? -1 }, set: { u in set(u < 0 ? nil : u) })) {
             Text("The patch's lowest").tag(-1)
             ForEach(0...1, id: \.self) { Text("Art-Net universe \(String(describing: $0))").tag($0) }
         }
         .frame(width: 260)
-        Text(
-            "ENTTEC DMX USB Pro and compatible interfaces (DMXking ultraDMX Pro/Micro) through macOS's FTDI serial driver: one universe. Experimental, not yet tested on hardware. ENTTEC Open DMX USB is not supported."
-        )
-        .font(.system(size: 11.5)).foregroundStyle(Theme.tertiary).fixedSize(horizontal: false, vertical: true)
     }
 }
