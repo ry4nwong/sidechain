@@ -268,7 +268,7 @@
 "End test" = "Termina prova";
 "Energy" = "Energia";
 "Enter or leave full screen (also ⌃⌘F). Save and Cancel put the window back as it was." = "Entra o esci dallo schermo intero (anche ⌃⌘F). Salva e Annulla riportano la finestra com’era.";
-"ENTTEC DMX USB Pro and compatible interfaces (DMXking ultraDMX Pro/Micro) through macOS's FTDI serial driver: one universe. Experimental, not yet tested on hardware. ENTTEC Open DMX USB is not supported." = "ENTTEC DMX USB Pro e interfacce compatibili (DMXking ultraDMX Pro/Micro) tramite il driver seriale FTDI di macOS: un universo. Sperimentale, non ancora provato su hardware. ENTTEC Open DMX USB non è supportato.";
+"ENTTEC DMX USB Pro and compatible interfaces (DMXking ultraDMX Pro/Micro) through macOS's FTDI serial driver: one universe. Experimental, not yet tested on hardware. For a cable without a processor (ENTTEC Open DMX USB), choose Open DMX cable." = "ENTTEC DMX USB Pro e interfacce compatibili (DMXking ultraDMX Pro/Micro) tramite il driver seriale FTDI di macOS: un universo. Sperimentale, non ancora provato su hardware. Per un cavo senza processore (ENTTEC Open DMX USB), scegli Open DMX cable.";
 "ENTTEC nodes found" = "ENTTEC trovati";
 "Esc  instant blackout   ·   B  blackout on/off   ·   Space  lights on/off   ·   1–6  scenes   ·   R  align downbeat   ·   ⌘.  close" = "Esc  blackout immediato   ·   B  blackout on/off   ·   Spazio  luci on/off   ·   1–6  scene   ·   R  allinea battere   ·   ⌘.  chiudi";
 "Esc always triggers blackout. B or click to resume." = "Esc attiva sempre il blackout. B o clic per riprendere.";

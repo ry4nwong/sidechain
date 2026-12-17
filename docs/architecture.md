@@ -69,18 +69,21 @@ gets its own versions called through the protocol. [Adding an output](adding-an-
 walks through a new driver.
 
 Drivers: `ArtNetController` (default, ArtPoll discovery), `SACNDriver` (E1.31 multicast or
-unicast, no discovery) and `DMXUSBProDriver` (ENTTEC DMX USB Pro protocol over a POSIX serial
-port). `LightEngine(…, outputDrivers:, outputDriverID:)` builds its driver from a registry;
+unicast, no discovery), `DMXUSBProDriver` (ENTTEC DMX USB Pro protocol over a POSIX serial
+port) and `OpenDMXDriver` (FTDI cables without a processor: RAYS makes the DMX512 frame itself,
+break included; experimental). `LightEngine(…, outputDrivers:, outputDriverID:)` builds its driver from a registry;
 unknown ids fall back to Art-Net. `useOutputDriver(_:registry:)` swaps it at runtime after
 disarming output. `OutputSettings` (in `Preferences`) stores the choice and each driver's
 settings and builds the registry.
 
 Drivers are only ever called from the engine's serial queue, and `sendDMX` must not block it.
-UDP sends are non-blocking already; `DMXUSBProDriver` hands each frame to its own serial writer
-queue (latest frame only, through `LatestMailbox`) and returns at once. A write error is
+UDP sends are non-blocking already; `DMXUSBProDriver` and `OpenDMXDriver` hand each frame to
+their own serial writer queue (latest frame only, through `LatestMailbox`) and return at once. A write error is
 reported as `sendError` on the next frame, which closes the driver so the engine reopens it;
 `close()` writes the last queued frame before closing the port, so the black frames sent on
-disarm, sleep and quit reach the widget.
+disarm, sleep and quit reach the widget. An Open DMX cable has no memory, so `OpenDMXDriver`'s
+writer also sends the last frame again when the engine has sent nothing for 38 ms, from the
+first frame until `close()`: with output off the fixtures keep receiving black.
 
 ### Tempo sources
 
