@@ -27,7 +27,8 @@ public final class ShowSession {
     /// The laser looks and their pad assignments (`laser.json`).
     public private(set) var laserSettings: LaserSettings { didSet { onChange?() } }
     /// The pad whose laser look is applied: the last pad started. nil for a personal scene (default look).
-    public private(set) var laserPad: LaserPad?
+    /// A change is reported like the other published state, so the Laser panel follows the pad.
+    public private(set) var laserPad: LaserPad? { didSet { if laserPad != oldValue { onChange?() } } }
     /// The look the engine was last given (also while the editor previews a draft).
     public private(set) var previewedCustom: CustomScene?
     /// Latest engine frame, set by the app for every snapshot.
