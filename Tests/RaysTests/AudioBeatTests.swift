@@ -1,9 +1,9 @@
 import XCTest
 @testable import RaysTempo
 
-/// Synthetic drum audio for the beat analyser tests. Deterministic: the noise comes from a fixed
-/// linear congruential generator, so every run renders the same samples.
-private struct DrumSynth {
+/// Synthetic drum audio for the beat analyser tests (and `AudioBeatFollowerTests`). Deterministic:
+/// the noise comes from a fixed linear congruential generator, so every run renders the same samples.
+struct DrumSynth {
     static let sampleRate = 44_100.0
     private(set) var samples: [Float]
     private var seed: UInt32 = 0x1234_5678
