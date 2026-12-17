@@ -48,4 +48,14 @@ final class LocalizationTests: XCTestCase {
         let info = try table("it", "InfoPlist")
         XCTAssertNotNil(info["NSLocalNetworkUsageDescription"])
     }
+
+    /// "Listen" captures the audio this Mac plays. Without the usage text in Info.plist macOS
+    /// refuses the capture, so the build script must write it and every language must translate it.
+    func testAudioCaptureUsageTextIsInTheBundleAndTranslated() throws {
+        let key = "NSAudioCaptureUsageDescription"
+        let script = try String(contentsOf: Self.root.appendingPathComponent("Scripts/build-app.sh"), encoding: .utf8)
+        XCTAssertTrue(script.contains("<key>\(key)</key>"), "build-app.sh must write \(key) into Info.plist")
+        let italian = try XCTUnwrap(try table("it", "InfoPlist")[key])
+        XCTAssertFalse(italian.trimmingCharacters(in: .whitespaces).isEmpty)
+    }
 }

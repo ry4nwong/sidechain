@@ -33,9 +33,10 @@ public struct OutputSettings: Codable, Equatable, Sendable {
 }
 
 /// Ableton Link is always active. Auto/xdj adds the bundled Beat Link master follower;
-/// midiClock follows MIDI beat clock from any MIDI input (off unless chosen).
+/// midiClock follows MIDI beat clock from any MIDI input (off unless chosen);
+/// audio ("Listen") follows the music this Mac plays to an audio output (off unless chosen).
 public enum BeatSource: String, Codable, CaseIterable, Sendable {
-    case auto, link, xdj, midiClock
+    case auto, link, xdj, midiClock, audio
 
     /// Sources that run the Pro DJ Link (Beat Link) listener.
     public var usesProDJLink: Bool { self == .auto || self == .xdj }
@@ -57,8 +58,28 @@ public struct Preferences: Codable, Equatable, Sendable {
     public var outputEnabled = false
     public var blackout = false
     public var output = OutputSettings()
+    /// "Listen": UID of the audio output whose music is followed. Nil follows the system output.
+    public var audioDeviceUID: String?
+    /// "Listen": which channel pair of that output is heard. 0 = channels 1–2 (the master output
+    /// of a DJ controller), 1 = channels 3–4 (usually the headphone cue), and so on.
+    public var audioChannel: Int {
+        get { storedAudioChannel ?? 0 }
+        set { storedAudioChannel = Self.audioChannels.contains(newValue) && newValue != 0 ? newValue : nil }
+    }
+    /// Nil for channels 1–2, so preferences that never used another pair are written without the key.
+    private var storedAudioChannel: Int?
+    /// Channel pairs that can be saved (up to 64 channels).
+    public static let audioChannels = 0...31
 
     public init() {}
+
+    /// Listed by hand because `storedAudioChannel` is saved as `audioChannel`. A value without a
+    /// case here would be neither saved nor loaded.
+    enum CodingKeys: String, CodingKey {
+        case scene, master, energy, subdivision, preferredNodeIdentity, manualIP, startStopSync, beatSource, xdjDeck
+        case outputEnabled, blackout, output, audioDeviceUID
+        case storedAudioChannel = "audioChannel"
+    }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -76,6 +97,9 @@ public struct Preferences: Codable, Equatable, Sendable {
         outputEnabled = (try? c.decodeIfPresent(Bool.self, forKey: .outputEnabled)) ?? d.outputEnabled
         blackout = (try? c.decodeIfPresent(Bool.self, forKey: .blackout)) ?? d.blackout
         output = (try? c.decodeIfPresent(OutputSettings.self, forKey: .output)) ?? d.output
+        let device = try? c.decodeIfPresent(String.self, forKey: .audioDeviceUID)
+        audioDeviceUID = device?.isEmpty == false ? device : nil
+        audioChannel = (try? c.decodeIfPresent(Int.self, forKey: .storedAudioChannel)) ?? d.audioChannel
     }
 }
 

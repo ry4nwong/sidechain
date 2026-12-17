@@ -93,4 +93,76 @@ final class BeatSourceCompatibilityTests: XCTestCase {
         let future = try JSONDecoder().decode(Preferences.self, from: Data(#"{"beatSource":"something-new"}"#.utf8))
         XCTAssertEqual(future.beatSource, .auto)
     }
+
+    func testListenIsOptInAndDecodes() throws {
+        XCTAssertFalse(BeatSource.audio.usesProDJLink)
+        XCTAssertEqual(BeatSource.audio.rawValue, "audio")
+        let p = try JSONDecoder().decode(Preferences.self, from: Data(#"{"beatSource":"audio"}"#.utf8))
+        XCTAssertEqual(p.beatSource, .audio)
+        XCTAssertNil(p.audioDeviceUID, "no saved device: follow the system output")
+        XCTAssertEqual(p.audioChannel, 0, "channels 1–2")
+    }
+
+    func testOldPreferencesKeepDecodingAndGainNoAudioKeys() throws {
+        // preferences.json as written before "Listen" existed.
+        let old = #"""
+            {"scene":"pulse","master":0.4,"energy":0.7,"subdivision":"one","startStopSync":true,"beatSource":"xdj",
+             "xdjDeck":2,"outputEnabled":true,"blackout":false,"manualIP":"10.0.0.7"}
+            """#
+        let p = try JSONDecoder().decode(Preferences.self, from: Data(old.utf8))
+        XCTAssertEqual(p.beatSource, .xdj)
+        XCTAssertEqual(p.xdjDeck, 2)
+        XCTAssertEqual(p.master, 0.4)
+        XCTAssertEqual(p.manualIP, "10.0.0.7")
+        XCTAssertNil(p.audioDeviceUID)
+        XCTAssertEqual(p.audioChannel, 0)
+
+        let data = try JSONEncoder().encode(p)
+        let keys = Set(try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any]).keys)
+        XCTAssertFalse(keys.contains("audioDeviceUID"), "untouched preferences gain no new keys")
+        XCTAssertFalse(keys.contains("audioChannel"), "untouched preferences gain no new keys")
+        let always: Set<String> = [
+            "scene", "master", "energy", "subdivision", "startStopSync", "beatSource", "xdjDeck", "outputEnabled", "blackout",
+            "output", "manualIP",
+        ]
+        XCTAssertEqual(keys, always, "the same keys as before Listen existed")
+        XCTAssertEqual(try JSONDecoder().decode(Preferences.self, from: data), p)
+    }
+
+    func testAudioDeviceAndChannelRoundTrip() throws {
+        var p = Preferences()
+        p.beatSource = .audio
+        p.audioDeviceUID = "AppleUSBAudioEngine:Pioneer:DDJ-FLX4:1234"
+        p.audioChannel = 1
+        let data = try JSONEncoder().encode(p)
+        let json = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        XCTAssertEqual(json["audioDeviceUID"] as? String, "AppleUSBAudioEngine:Pioneer:DDJ-FLX4:1234")
+        XCTAssertEqual(json["audioChannel"] as? Int, 1)
+        let back = try JSONDecoder().decode(Preferences.self, from: data)
+        XCTAssertEqual(back, p)
+        XCTAssertEqual(back.audioChannel, 1)
+
+        p.audioChannel = 0
+        let reset = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(p)) as? [String: Any])
+        XCTAssertNil(reset["audioChannel"], "channels 1–2 is the default and is not written")
+    }
+
+    func testGarbledAudioPreferencesFallBackToDefaults() throws {
+        let bad = #"{"beatSource":"audio","audioDeviceUID":42,"audioChannel":"three"}"#
+        let p = try JSONDecoder().decode(Preferences.self, from: Data(bad.utf8))
+        XCTAssertEqual(p.beatSource, .audio)
+        XCTAssertNil(p.audioDeviceUID)
+        XCTAssertEqual(p.audioChannel, 0)
+        for outOfRange in [-1, 64, 1_000_000] {
+            let q = try JSONDecoder().decode(Preferences.self, from: Data(#"{"audioChannel":\#(outOfRange)}"#.utf8))
+            XCTAssertEqual(q.audioChannel, 0, "\(outOfRange) is not a channel pair")
+        }
+        var r = Preferences()
+        r.audioChannel = -5
+        XCTAssertEqual(r.audioChannel, 0)
+        r.audioChannel = 3
+        XCTAssertEqual(r.audioChannel, 3)
+        let empty = try JSONDecoder().decode(Preferences.self, from: Data(#"{"audioDeviceUID":""}"#.utf8))
+        XCTAssertNil(empty.audioDeviceUID, "an empty identifier means the system output")
+    }
 }

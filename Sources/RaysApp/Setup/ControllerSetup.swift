@@ -107,7 +107,7 @@ struct ControllerSetup: View {
                 VStack(alignment: .leading, spacing: 10) {
                     SectionLabel("Beat source")
                     SegmentedChoice(
-                        options: [BeatSource.auto, .link, .xdj, .midiClock],
+                        options: [BeatSource.auto, .link, .xdj, .midiClock, .audio],
                         selection: Binding(get: { model.prefs.beatSource }, set: { model.setBeatSource($0) })
                     ) { source in
                         switch source {
@@ -115,9 +115,10 @@ struct ControllerSetup: View {
                         case .link: return String(localized: "Link only")
                         case .xdj: return String(localized: "Console")
                         case .midiClock: return String(localized: "MIDI Clock")
+                        case .audio: return String(localized: "Listen")
                         }
                     }
-                    .frame(width: 360)
+                    .frame(width: 450)
                     .help(
                         String(
                             localized:
@@ -126,6 +127,8 @@ struct ControllerSetup: View {
                     )
                     if model.prefs.beatSource == .midiClock {
                         MIDIClockStatus()
+                    } else if model.prefs.beatSource == .audio {
+                        AudioListenStatus()
                     } else if model.prefs.beatSource != .link {
                         HStack(spacing: 14) {
                             SegmentedChoice(
@@ -169,6 +172,112 @@ private struct XDJStatusText: View {
         let others = xdj.seenDecks.keys.sorted().map { "deck \($0)" }
         return others.isEmpty
             ? String(localized: "Waiting") : String(localized: "Waiting · seen: \(String(describing: others.joined(separator: ", ")))")
+    }
+}
+
+// MARK: - Listen (music played by this Mac)
+
+struct AudioListenStatus: View {
+    @EnvironmentObject private var model: AppModel
+
+    var body: some View {
+        AudioListenStatusBody(tap: model.audioTap)
+    }
+}
+
+/// Output and channel choice with a level meter. Observes the listener itself: the level changes
+/// ten times a second, and only this block should redraw then.
+private struct AudioListenStatusBody: View {
+    @EnvironmentObject private var model: AppModel
+    @ObservedObject var tap: AudioTapListener
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 14) {
+                Picker(
+                    "Audio output",
+                    selection: Binding(
+                        get: { model.prefs.audioDeviceUID ?? "" }, set: { model.setAudioDevice($0.isEmpty ? nil : $0) })
+                ) {
+                    Text("System output").tag("")
+                    ForEach(tap.devices, id: \.uid) { device in Text(device.name).tag(device.uid) }
+                    if let saved = model.prefs.audioDeviceUID, !tap.devices.contains(where: { $0.uid == saved }) {
+                        Text("Saved output · disconnected").tag(saved)
+                    }
+                }
+                .labelsHidden().frame(width: 260)
+                Picker(
+                    "Channels",
+                    selection: Binding(get: { model.prefs.audioChannel }, set: { model.setAudioChannel($0) })
+                ) {
+                    ForEach(pairs, id: \.self) { pair in
+                        Text("Channels \(String(describing: AudioTapListener.channelLabel(pair: pair)))").tag(pair)
+                    }
+                }
+                .labelsHidden().frame(width: 150)
+                .help(
+                    String(
+                        localized:
+                            "On a DJ controller, channels 1–2 are usually the master output and 3–4 the headphone cue."
+                    )
+                )
+            }
+            HStack(spacing: 10) {
+                AudioLevelMeter(level: tap.level).frame(width: 260, height: 8)
+                Text(statusText).font(small).foregroundStyle(statusColor).lineLimit(1)
+            }
+            if let error = tap.error {
+                Text(error).font(note).foregroundStyle(Theme.warn).fixedSize(horizontal: false, vertical: true)
+            }
+            Text(
+                String(
+                    localized:
+                        "RAYS hears what this Mac plays to the chosen output: no microphone and no cable. macOS asks once for permission to capture audio. If the meter stays empty while music plays, allow RAYS in System Settings › Privacy & Security › Screen & System Audio Recording, then choose Listen again. For now this shows the level only: the tempo is not followed yet."
+                )
+            )
+            .font(note).foregroundStyle(Theme.tertiary).fixedSize(horizontal: false, vertical: true)
+        }
+        .onAppear { tap.refreshDevices() }
+    }
+
+    /// Pairs of the output in use, and the saved pair even when that output does not have it.
+    private var pairs: [Int] {
+        let offered = tap.source?.pairs ?? 1
+        let count = max(1, offered, model.prefs.audioChannel + 1)
+        return Array(0..<count)
+    }
+
+    private var statusText: String {
+        guard tap.isRunning, let source = tap.source else { return String(localized: "Not listening") }
+        let channels = AudioTapListener.channelLabel(pair: source.pair)
+        let place = String(localized: "\(String(describing: source.deviceName)) · channels \(String(describing: channels))")
+        if !tap.isReceiving { return String(localized: "No audio arriving · \(String(describing: place))") }
+        if tap.level <= 0 { return String(localized: "Silence · \(String(describing: place))") }
+        return place
+    }
+
+    private var statusColor: Color {
+        guard tap.isRunning else { return Theme.secondary }
+        if !tap.isReceiving { return Theme.warn }
+        return tap.level > 0 ? Theme.good : Theme.secondary
+    }
+}
+
+/// Horizontal bar, 0…1.
+private struct AudioLevelMeter: View {
+    let level: Double
+
+    var body: some View {
+        GeometryReader { geo in
+            let filled = geo.size.width * CGFloat(min(1, max(0, level)))
+            ZStack(alignment: .leading) {
+                Capsule().fill(Color.white.opacity(0.08))
+                Capsule().fill(level > 0.95 ? Theme.warn : Theme.good).frame(width: filled)
+            }
+        }
+        .animation(.linear(duration: 0.1), value: level)
+        .accessibilityLabel("Audio level")
+        .accessibilityValue("\(String(describing: Int((level * 100).rounded()))) percent")
     }
 }
 
