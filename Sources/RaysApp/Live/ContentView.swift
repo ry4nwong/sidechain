@@ -167,6 +167,8 @@ struct TopBar: View {
 
     private func tempoColor(_ t: TempoSnapshot) -> Color {
         if model.prefs.beatSource == .midiClock { return t.externalClock ? Theme.good : Theme.warn }
+        // Listen does not follow the tempo yet.
+        if model.prefs.beatSource == .audio { return Theme.warn }
         if model.prefs.beatSource != .link {
             if xdj.isLive || (model.prefs.beatSource == .auto && t.peers > 0) { return Theme.good }
             return model.prefs.beatSource == .auto ? Theme.secondary : Theme.warn
@@ -377,6 +379,7 @@ enum TempoWording {
         if source == .midiClock {
             return t.externalClock ? String(format: "MIDI Clock · %.1f BPM", t.bpm) : String(localized: "MIDI Clock · waiting")
         }
+        if source == .audio { return String(localized: "Listen · waiting") }
         if source != .link {
             if xdj.isLive, let b = xdj.lastBeat {
                 return String(format: String(localized: "Console · deck %d · %.1f BPM"), b.deck, b.bpm)

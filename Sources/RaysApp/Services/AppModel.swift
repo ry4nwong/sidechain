@@ -45,6 +45,8 @@ final class AppModel: ObservableObject {
     let midi: MIDIService
     let xdj = XDJBeatListener()
     let midiClock = MIDIClockListener()
+    /// "Listen": hears the music this Mac plays (only while that beat source is chosen).
+    let audioTap = AudioTapListener()
 
     let store = ConfigStore(directory: ConfigStore.defaultDirectory)
     private let link: LinkTempoSource
@@ -223,6 +225,7 @@ final class AppModel: ObservableObject {
         midi.start()
         if prefs.beatSource.usesProDJLink { xdj.start() }
         if prefs.beatSource == .midiClock { midiClock.start() }
+        if prefs.beatSource == .audio { startAudioTap() }
         // Cheap local check (getifaddrs); never changes settings by itself.
         cableTimer = Timer.scheduledTimer(withTimeInterval: 4, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated {
@@ -259,6 +262,7 @@ final class AppModel: ObservableObject {
         midi.stop()
         xdj.stop()
         midiClock.stop()
+        audioTap.stop()  // removes the tap and its private audio device
         engine.shutdown()  // synchronous zero frames + close
         let tempo = link.capture()
         if tempo.peers == 0 && !tempo.externalClock {
@@ -347,8 +351,27 @@ final class AppModel: ObservableObject {
     func setBeatSource(_ source: BeatSource) {
         if source.usesProDJLink { xdj.start() } else { xdj.stop() }
         if source == .midiClock { midiClock.start() } else { midiClock.stop() }
+        // Listen does not send beats yet, so the external clock is released like for Link only.
         if !source.usesProDJLink && source != .midiClock { link.clearExternalClock() }
         session.updatePreferences { $0.beatSource = source }
+        if source == .audio { startAudioTap() } else { audioTap.stop() }
+    }
+
+    /// The audio output "Listen" hears; nil follows the system output.
+    func setAudioDevice(_ uid: String?) {
+        session.updatePreferences { $0.audioDeviceUID = uid }
+        if prefs.beatSource == .audio { startAudioTap() }
+    }
+
+    /// The channel pair "Listen" hears: 0 = channels 1–2, 1 = channels 3–4.
+    func setAudioChannel(_ pair: Int) {
+        session.updatePreferences { $0.audioChannel = pair }
+        if prefs.beatSource == .audio { startAudioTap() }
+    }
+
+    private func startAudioTap() {
+        let saved = session.prefs
+        audioTap.start(deviceUID: saved.audioDeviceUID, channel: saved.audioChannel)
     }
 
     func setXDJDeck(_ deck: Int) {
