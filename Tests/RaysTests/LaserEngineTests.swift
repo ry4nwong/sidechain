@@ -1,0 +1,866 @@
+import XCTest
+@testable import RaysOutput
+@testable import RaysTempo
+@testable import RaysCore
+@testable import RaysControl
+@testable import RaysEngine
+
+/// The bundled 34-channel L2600 profile, loaded once from `Profiles/`.
+private enum LaserFixture {
+    static let profileID = "ehaho.l2600-34ch"
+
+    static let profile: FixtureProfile = {
+        let directory = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().appendingPathComponent("Profiles", isDirectory: true)
+        return ProfileLibrary.loadProfiles(in: directory).profiles.first { $0.id == profileID }!
+    }()
+
+    static let library = ProfileLibrary(extra: [profile])
+    static let calm = LaserLook.starters[0], groove = LaserLook.starters[1], drop = LaserLook.starters[2]
+}
+
+/// The laser on the 30 Hz path: control bytes rendered from the look each frame, the gate, the bench
+/// override, the preview bytes and the frame of a group that holds only a laser.
+final class LaserEngineTests: XCTestCase {
+    /// A tempo the test moves by hand (120 BPM, no Link peers).
+    private final class ManualTempo: TempoSource {
+        var beat = 0.0
+        func capture() -> TempoSnapshot { TempoSnapshot(bpm: 120, beat: beat, phase: beat - 4 * (beat / 4).rounded(.down)) }
+        func setTempo(_ bpm: Double) {}
+        func setStartStopSync(_ enabled: Bool) {}
+    }
+
+    private struct Rig {
+        var engine: LightEngine
+        var transport: FakeTransport
+        var clock: ManualClock
+        var tempo: ManualTempo
+    }
+
+    private let library = LaserFixture.library
+    private let laserGroup = RigGroupID("laser")
+
+    /// The laser in the classic centre group at address 1 and an RGB light on the left at 101.
+    private func classicPatch() -> Patch {
+        var patch = Patch(fixtures: [
+            PatchedFixture(label: "Laser", profileID: LaserFixture.profileID, universe: 0, address: 1, role: .center),
+            PatchedFixture(label: "Par", profileID: "generic.rgb3", universe: 0, address: 101, role: .left),
+        ])
+        patch.setConfirmed(true, library: library)
+        return patch
+    }
+
+    /// Only the laser, alone in its own centred group (what the "Laser only" rig of the app patches).
+    private func laserOnlyPatch() -> Patch {
+        let group = RigGroup(id: laserGroup, name: "Laser", shape: .laser, position: StagePoint(x: 0.5, y: 0.5))
+        var patch = Patch(
+            fixtures: [PatchedFixture(label: "Laser", profileID: LaserFixture.profileID, universe: 0, address: 1, group: laserGroup)],
+            layout: RigLayout(groups: [group]))
+        patch.setConfirmed(true, library: library)
+        return patch
+    }
+
+    /// A scene that keeps every group at `color`, steady.
+    private func steady(_ color: SceneRGB, base: SceneID = .pulse) -> CustomScene {
+        CustomScene(
+            base: base, colors: Array(repeating: color, count: 3),
+            program: SceneProgram(tracks: [ProgramTrack(target: .all, floor: 1, peak: 1)]))
+    }
+
+    private let red = SceneRGB(r: 1, g: 0, b: 0)
+    private let green = SceneRGB(r: 0, g: 1, b: 0)
+    private let dark = SceneRGB(r: 0, g: 0, b: 0)
+
+    /// A started, armed engine at master 1 with `patch`, playing `scene` (nil: the plain Pulse scene).
+    private func makeRig(patch: Patch? = nil, scene: CustomScene? = nil, playing: Bool = true) -> Rig {
+        let transport = FakeTransport()
+        let clock = ManualClock()
+        let tempo = ManualTempo()
+        let engine = LightEngine(
+            tempo: tempo, transport: transport, interfaces: { [Fixture.lan] }, library: library, clock: { clock.now },
+            runsTimer: false)
+        engine.start()
+        engine.setPatch(patch ?? classicPatch())
+        engine.setMaster(1)
+        engine.sync { transport.receive?(Fixture.pollReply(), .init(192, 168, 1, 50)) }
+        if playing { engine.setScene(.pulse, look: scene ?? steady(red), immediate: true) } else { engine.stopNow() }
+        engine.setArmed(true)
+        return Rig(engine: engine, transport: transport, clock: clock, tempo: tempo)
+    }
+
+    private func snapshot(_ rig: Rig) -> EngineSnapshot {
+        var state = EngineSnapshot()
+        rig.engine.onSnapshot = { state = $0 }
+        rig.engine.stepForTesting()
+        rig.engine.onSnapshot = nil
+        return state
+    }
+
+    /// Runs one frame and returns the laser's 34 bytes from the Art-Net packet that frame sent.
+    private func wire(_ rig: Rig, file: StaticString = #filePath, line: UInt = #line) -> [UInt8] {
+        let before = rig.engine.sync { rig.transport.dmxPackets.count }
+        rig.engine.stepForTesting()
+        let packets = rig.engine.sync { Array(rig.transport.dmxPackets.dropFirst(before)) }
+        guard let packet = packets.last else {
+            XCTFail("the frame sent no DMX", file: file, line: line)
+            return [UInt8](repeating: 255, count: LaserFixture.profile.footprint)
+        }
+        return Array(packet.bytes.suffix(ArtNet.dmxSlots).prefix(LaserFixture.profile.footprint))
+    }
+
+    /// Moves the music and the clock together (120 BPM: half a second per beat).
+    private func advance(_ rig: Rig, beats: Double) {
+        rig.tempo.beat += beats
+        wait(rig, seconds: beats * 0.5)
+    }
+
+    /// Lets time pass; the node answers a poll again, so it never goes stale during a long test.
+    private func wait(_ rig: Rig, seconds: TimeInterval) {
+        rig.clock.now += seconds
+        rig.engine.sync { rig.transport.receive?(Fixture.pollReply(), .init(192, 168, 1, 50)) }
+    }
+
+    private func look(_ controls: [Int: ControlSetting], gate: LaserGate = .always) -> LaserLook {
+        LaserLook(name: "Test", gate: gate, controls: controls)
+    }
+
+    // MARK: Looks on the frame
+
+    func testWithoutALookThePatchedLaserSendsItsProfileDefaults() {
+        let rig = makeRig()
+        XCTAssertEqual(wire(rig), LaserFixture.profile.channels.map(\.value))
+        XCTAssertNil(snapshot(rig).laserLookID)
+    }
+
+    func testStepsAdvanceWithTheBeat() {
+        let rig = makeRig()
+        rig.engine.setLaserLook(look([4: .steps(values: [10, 20, 30, 40], everyBeats: 1)]))
+        XCTAssertEqual(wire(rig)[3], 10)
+        advance(rig, beats: 1)
+        XCTAssertEqual(wire(rig)[3], 20)
+        advance(rig, beats: 1.5)
+        XCTAssertEqual(wire(rig)[3], 30)
+        // The frame is rendered 40 ms ahead of the beat (0.08 beats at 120 BPM), like the lights.
+        advance(rig, beats: 1.45)
+        XCTAssertEqual(wire(rig)[3], 10, "beat 3.95 plus the output lead is already in the next step")
+        advance(rig, beats: 1)
+        XCTAssertEqual(wire(rig)[3], 20)
+    }
+
+    func testEnergyDrivesAControlThroughTheSmoothedEnergy() {
+        let rig = makeRig()
+        rig.engine.setLaserLook(look([6: .energy(low: 100, high: 200)]))
+        XCTAssertEqual(wire(rig)[5], 150, "the engine starts at Energy 0.5")
+        rig.engine.setEnergy(1)
+        wait(rig, seconds: 0.1)
+        let rising = wire(rig)[5]
+        XCTAssertTrue(rising > 150 && rising < 200, "smoothed, not jumping: \(rising)")
+        wait(rig, seconds: 8)
+        XCTAssertEqual(wire(rig)[5], 200)
+        rig.engine.setEnergy(0)
+        wait(rig, seconds: 8)
+        XCTAssertEqual(wire(rig)[5], 100)
+    }
+
+    func testSnapshotReportsTheLook() {
+        let rig = makeRig()
+        rig.engine.setLaserLook(LaserFixture.drop)
+        XCTAssertEqual(snapshot(rig).laserLookID, LaserFixture.drop.id)
+        rig.engine.setLaserLook(nil)
+        XCTAssertNil(snapshot(rig).laserLookID)
+    }
+
+    func testANewLookWaitsForAQueuedSceneToStart() {
+        // A trusted grid: the next pad starts on the next beat, and the laser changes with it.
+        let rig = makeRig()
+        rig.engine.setExternalBeatGrid(true)
+        rig.engine.setLaserLook(look([4: .fixed(11)]))
+        rig.tempo.beat = 8.2
+        XCTAssertEqual(wire(rig)[3], 11)
+
+        rig.engine.setScene(.chase, look: steady(green, base: .chase), immediate: false)
+        rig.engine.setLaserLook(look([4: .fixed(99)]))
+        let queued = snapshot(rig)
+        XCTAssertEqual(queued.pendingScene, .chase)
+        XCTAssertEqual(wire(rig)[3], 11, "the look of the pad still playing")
+        advance(rig, beats: 1)
+        XCTAssertEqual(wire(rig)[3], 99, "the new look starts with its pad")
+
+        // Without anything queued a look is used at once (live edits from the bench).
+        rig.engine.setLaserLook(look([4: .fixed(42)]))
+        XCTAssertEqual(wire(rig)[3], 42)
+    }
+
+    // MARK: Gate
+
+    func testGateClosesWhenStoppedAtMasterZeroAtGroupZeroAndInBlackout() {
+        let rig = makeRig()
+        rig.engine.setLaserLook(look([4: .fixed(12)]))
+        var bytes = wire(rig)
+        XCTAssertEqual(bytes[0], 225, "layer A on while the show plays")
+        XCTAssertEqual(bytes[17], 0, "layer B stays off")
+        XCTAssertEqual(bytes[3], 12)
+
+        rig.engine.setMaster(0)
+        bytes = wire(rig)
+        XCTAssertEqual(bytes[0], 0, "master 0 switches the laser off")
+        XCTAssertEqual(bytes[3], 12, "the other channels may hold their values")
+        rig.engine.setMaster(1)
+        XCTAssertEqual(wire(rig)[0], 225)
+
+        rig.engine.setLevel(group: .center, 0)
+        XCTAssertEqual(wire(rig)[0], 0, "the group fader at 0 switches the laser off")
+        rig.engine.setLevel(group: .center, 1)
+        rig.engine.setGroupMute(true, for: .center)
+        XCTAssertEqual(wire(rig)[0], 0, "so does muting the group")
+        rig.engine.setGroupMute(false, for: .center)
+        XCTAssertEqual(wire(rig)[0], 225)
+
+        rig.engine.setBlackout(true)
+        XCTAssertEqual(wire(rig), [UInt8](repeating: 0, count: 34), "blackout zeroes every channel")
+        rig.engine.setBlackout(false)
+        XCTAssertEqual(wire(rig)[0], 225)
+
+        rig.engine.stop()
+        bytes = wire(rig)
+        XCTAssertEqual(bytes[0], 0, "Stop closes the laser at once, without waiting for the fade")
+        XCTAssertEqual(bytes[3], 12)
+        advance(rig, beats: 8)
+        XCTAssertEqual(wire(rig)[0], 0)
+
+        rig.engine.setScene(.pulse, look: steady(red), immediate: false)
+        XCTAssertEqual(wire(rig)[0], 225, "a new scene opens it again")
+        rig.engine.stopNow()
+        XCTAssertEqual(wire(rig)[0], 0)
+    }
+
+    func testFollowSceneNeedsALitGroupAndAlwaysDoesNot() {
+        let rig = makeRig(scene: steady(dark))
+        rig.engine.setLaserLook(look([4: .fixed(12)], gate: .followScene))
+        XCTAssertEqual(wire(rig)[0], 0, "the scene leaves the laser's group dark")
+        rig.engine.setLaserLook(look([4: .fixed(12)], gate: .always))
+        XCTAssertEqual(wire(rig)[0], 225, "always: on whenever the show plays")
+        rig.engine.setLaserLook(look([4: .fixed(12)], gate: .off))
+        XCTAssertEqual(wire(rig)[0], 0)
+
+        rig.engine.setScene(.pulse, look: steady(red), immediate: true)
+        rig.engine.setLaserLook(look([4: .fixed(12)], gate: .followScene))
+        XCTAssertEqual(wire(rig)[0], 225, "lit by the scene")
+        rig.engine.setLaserLook(look([4: .fixed(12)], gate: .off))
+        XCTAssertEqual(wire(rig)[0], 0, "a look with the gate off never lights")
+    }
+
+    func testFollowSceneFollowsTheHitsOfTheScene() {
+        // One hit per bar on every light: the laser opens on the hit and closes between hits.
+        let track = ProgramTrack(
+            stepsPerBeat: 1, lengthBeats: 4, steps: [1, 0, 0, 0], target: .all, attack: 0, hold: 0.5, release: 0.1)
+        let scene = CustomScene(base: .pulse, colors: [red, red, red], program: SceneProgram(tracks: [track]))
+        let rig = makeRig(scene: scene)
+        rig.engine.setLaserLook(look([:], gate: .followScene))
+        var gates: [UInt8] = []
+        for _ in 0..<8 {
+            gates.append(wire(rig)[0])
+            advance(rig, beats: 1)
+        }
+        XCTAssertEqual(gates, [225, 0, 0, 0, 225, 0, 0, 0])
+    }
+
+    // MARK: Bench override
+
+    func testBenchOverrideWinsLightsWhileStoppedAndObeysBlackoutAndTheScale() {
+        let rig = makeRig()
+        rig.engine.setLaserLook(look([4: .fixed(12)]))
+        var bench = [UInt8](repeating: 0, count: 34)
+        bench[0] = 225
+        bench[3] = 77
+        bench[11] = 40
+        rig.engine.setLaserBench(bench)
+        XCTAssertEqual(wire(rig), bench, "the bench bytes replace the look's")
+
+        rig.engine.stop()
+        advance(rig, beats: 8)
+        XCTAssertEqual(wire(rig), bench, "the bench lights with the show stopped")
+
+        rig.engine.setMaster(0)
+        var bytes = wire(rig)
+        XCTAssertEqual(bytes[0], 0, "master 0 still closes the gate")
+        XCTAssertEqual(bytes[3], 77)
+        rig.engine.setMaster(1)
+
+        rig.engine.setBlackout(true)
+        XCTAssertEqual(wire(rig), [UInt8](repeating: 0, count: 34), "blackout wins over the bench")
+        rig.engine.setBlackout(false)
+        XCTAssertEqual(wire(rig), bench)
+
+        // A short list leaves the remaining channels at the profile defaults.
+        rig.engine.setLaserBench([225, 0, 0, 5])
+        bytes = wire(rig)
+        XCTAssertEqual(Array(bytes.prefix(5)), [225, 0, 0, 5, 64])
+
+        rig.engine.setLaserBench(nil)
+        bytes = wire(rig)
+        XCTAssertEqual(bytes[0], 0, "back to the look: the show is stopped")
+        XCTAssertEqual(bytes[3], 12)
+    }
+
+    // MARK: Preview
+
+    func testVisualChannelsEqualTheBytesSentAndAreEmptyForOtherFixtures() throws {
+        let rig = makeRig()
+        rig.engine.setLaserLook(LaserFixture.drop)
+        let before = rig.engine.sync { rig.transport.dmxPackets.count }
+        let state = snapshot(rig)
+        let packet = try XCTUnwrap(rig.engine.sync { Array(rig.transport.dmxPackets.dropFirst(before)) }.last)
+        let sent = Array(packet.bytes.suffix(ArtNet.dmxSlots).prefix(34))
+        let laser = try XCTUnwrap(state.fixtures.first { $0.profileID == LaserFixture.profileID })
+        XCTAssertEqual(laser.channels, sent, "the preview shows the bytes on the wire")
+        XCTAssertEqual(laser.channels[0], 225)
+        XCTAssertEqual(laser.status, .live)
+        for other in state.fixtures where other.profileID != LaserFixture.profileID {
+            XCTAssertEqual(other.channels, [], "\(other.label) has no control channels")
+        }
+
+        // The control key ignores the bytes: a look that steps every beat must not relayout the controls.
+        XCTAssertTrue(state.controlState.fixtures.allSatisfy { $0.channels.isEmpty })
+        advance(rig, beats: 1)
+        let next = snapshot(rig)
+        XCTAssertNotEqual(next.fixtures.first { $0.profileID == LaserFixture.profileID }?.channels, laser.channels)
+        XCTAssertEqual(next.controlState, state.controlState)
+
+        rig.engine.setBlackout(true)
+        let black = try XCTUnwrap(snapshot(rig).fixtures.first { $0.profileID == LaserFixture.profileID })
+        XCTAssertEqual(black.channels, [UInt8](repeating: 0, count: 34))
+    }
+
+    func testPreviewShowsTheLaserWithTheOutputOff() throws {
+        let rig = makeRig()
+        rig.engine.setArmed(false)
+        rig.engine.setLaserLook(look([4: .fixed(12)]))
+        let state = snapshot(rig)
+        let laser = try XCTUnwrap(state.fixtures.first { $0.profileID == LaserFixture.profileID })
+        XCTAssertEqual(laser.status, .off)
+        XCTAssertEqual(laser.channels[0], 225, "looks can be explored before any hardware is connected")
+        XCTAssertEqual(laser.channels[3], 12)
+    }
+
+    func testPreviewOnlyLightsNeverCarryControlBytes() {
+        let transport = FakeTransport()
+        let clock = ManualClock()
+        let engine = LightEngine(
+            tempo: ManualTempo(), transport: transport, interfaces: { [Fixture.lan] }, library: library, clock: { clock.now },
+            runsTimer: false)
+        engine.setLaserLook(LaserFixture.drop)
+        engine.setLaserBench([225, 1, 2, 3])
+        var state = EngineSnapshot()
+        engine.onSnapshot = { state = $0 }
+        engine.stepForTesting()
+        XCTAssertTrue(state.isDemo)
+        XCTAssertFalse(state.fixtures.isEmpty)
+        XCTAssertTrue(state.fixtures.allSatisfy { $0.status == .previewOnly && $0.channels.isEmpty })
+    }
+
+    // MARK: Scene colour
+
+    func testSceneColourReachesTheLaserAndIsHeldThroughDarkFrames() {
+        let rig = makeRig(scene: steady(dark))
+        rig.engine.setLaserLook(look([12: .sceneColor]))
+        XCTAssertEqual(wire(rig)[11], 0, "no colour seen yet: the channel default (the pattern's own colours)")
+
+        rig.engine.setScene(.pulse, look: steady(red), immediate: true)
+        XCTAssertEqual(wire(rig)[11], 8, "red")
+        rig.engine.setScene(.pulse, look: steady(dark), immediate: true)
+        XCTAssertEqual(wire(rig)[11], 8, "a dark frame keeps the last colour instead of flashing to multicolour")
+        rig.engine.setScene(.pulse, look: steady(green), immediate: true)
+        XCTAssertEqual(wire(rig)[11], 24, "green")
+
+        // A colour override on the group reaches the laser like any light of the group.
+        rig.engine.setGroupColor(LightColor(0, 0, 1), for: .center)
+        XCTAssertEqual(wire(rig)[11], 40, "blue")
+    }
+
+    // MARK: Laser alone in its group
+
+    func testAGroupWithOnlyALaserStillGetsOneColourSegment() {
+        let alone = PatchRig(patch: laserOnlyPatch(), library: library)
+        XCTAssertFalse(alone.isClassic)
+        XCTAssertEqual(alone.black.groups.map(\.id), [laserGroup])
+        XCTAssertEqual(alone.black.groups[0].light.rgb.count, 1, "the choreography's colour needs somewhere to land")
+        XCTAssertEqual(alone.black.groups[0].light.cob.count, 0)
+        XCTAssertEqual(alone.shadow(occupied: true).patch.fixtures.count, 0)
+        XCTAssertEqual(LaserFixture.profile.rgbSegmentCount, 0, "the profile itself still has no RGB segment")
+
+        // Other groups are sized as before: by the lights patched to them.
+        let bar = RigGroup(id: RigGroupID("bar"), name: "Bar", position: StagePoint(x: 0.2, y: 0.5))
+        var mixed = laserOnlyPatch()
+        mixed.layout?.groups.append(bar)
+        mixed.fixtures.append(PatchedFixture(label: "Par", profileID: "generic.rgbw4", universe: 0, address: 101, group: laserGroup))
+        mixed.fixtures.append(PatchedFixture(label: "Tri", profileID: "varytec.tri380.25", universe: 0, address: 201, group: bar.id))
+        let rig = PatchRig(patch: mixed, library: library)
+        XCTAssertEqual(rig.black.groups.map(\.light.rgb.count), [1, 6])
+        XCTAssertEqual(rig.black.groups.map(\.light.cob.count), [1, 3])
+    }
+
+    func testTheLaserAloneInItsGroupFollowsTheSceneColourAndBrightness() throws {
+        let rig = makeRig(patch: laserOnlyPatch(), scene: steady(red))
+        rig.engine.setLaserLook(look([12: .sceneColor], gate: .followScene))
+        var bytes = wire(rig)
+        XCTAssertEqual(bytes[0], 225, "the scene lights the laser's group")
+        XCTAssertEqual(bytes[11], 8, "and gives it its colour (red)")
+
+        // The built-in choreography of a plain pad reaches it too.
+        rig.engine.setScene(.ambra, look: nil, immediate: true)
+        rig.engine.setLaserLook(LaserFixture.calm)
+        var lit = 0
+        var colours = Set<UInt8>()
+        for _ in 0..<16 {
+            bytes = wire(rig)
+            if bytes[0] == 225 { lit += 1 }
+            colours.insert(bytes[11])
+            advance(rig, beats: 0.5)
+        }
+        XCTAssertGreaterThan(lit, 0, "a plain House pad lights a laser-only rig")
+        XCTAssertFalse(colours.contains(0), "the scene colour is never black: \(colours)")
+
+        let state = snapshot(rig)
+        XCTAssertEqual(state.fixtures.count, 1, "no preview-only light next to the laser")
+        XCTAssertEqual(state.fixtures[0].channels.count, 34)
+    }
+
+    // MARK: Setup test
+
+    func testTheSetupTestLightsTheLaserOnlyWhereItLightsItsGroup() {
+        let rig = makeRig(patch: laserOnlyPatch(), playing: false)
+        rig.engine.setLaserLook(look([12: .sceneColor], gate: .always))
+        XCTAssertEqual(wire(rig)[0], 0, "stopped")
+        rig.engine.runDiagnostic(LightColor(0, 1, 0), duration: 5, target: .all)
+        var bytes = wire(rig)
+        XCTAssertEqual(bytes[0], 225, "testing every light tests the laser")
+        XCTAssertEqual(bytes[11], 24, "in the test colour")
+        rig.engine.runDiagnostic(LightColor(0, 1, 0), duration: 5, target: .segment(0))
+        bytes = wire(rig)
+        XCTAssertEqual(bytes[0], 0, "a segment test of the bars leaves the laser dark, whatever the look's gate")
+        rig.engine.cancelDiagnostic()
+        XCTAssertEqual(wire(rig)[0], 0)
+    }
+}
+
+// MARK: - Session
+
+/// `ShowSession` choosing the look of the pad that starts, and editing the saved looks.
+@MainActor
+final class LaserSessionTests: XCTestCase {
+    private var engine = RecordingShowEngine()
+    private var store = FakeShowStore()
+    private var presets = FakePresetStore()
+    private var scheduler = ManualSaveScheduler()
+    private let calm = LaserFixture.calm, groove = LaserFixture.groove, drop = LaserFixture.drop
+
+    private func makeSession(
+        bank: String = "house", prefs: Preferences = Preferences(), laser: LaserSettings = LaserSettings()
+    ) -> ShowSession {
+        let name = "LaserSessionTests.\(UUID().uuidString)"
+        addTeardownBlock { UserDefaults().removePersistentDomain(forName: name) }
+        let defaults = UserDefaults(suiteName: name)!
+        defaults.set(bank, forKey: DefaultsKey.sceneBank)
+        return ShowSession(
+            engine: engine, store: store, presets: presets, defaults: defaults, saveScheduler: scheduler, preferences: prefs,
+            showSettings: ShowSettings(), laserSettings: laser)
+    }
+
+    private var sent: [String?] { engine.laserLooks.map { $0?.name } }
+
+    func testLaunchAppliesTheLookOfTheSavedPad() {
+        var prefs = Preferences()
+        prefs.scene = .respiro
+        let session = makeSession(prefs: prefs)
+        XCTAssertTrue(engine.laserLooks.isEmpty, "nothing reaches the engine before launch")
+        session.applyLaunchState()
+        XCTAssertEqual(sent, ["Drop"])
+        XCTAssertEqual(session.laserPad, LaserPad(bank: .house, slot: .respiro))
+        XCTAssertEqual(session.laserLook, drop)
+    }
+
+    func testPadsSwitchLooksByAssignmentAndFallBackToTheDefault() {
+        let session = makeSession()
+        session.applyLaunchState()
+        XCTAssertEqual(sent, ["Calm"], "Amber has no look of its own")
+        session.selectScene(.pulse)
+        XCTAssertEqual(sent, ["Calm"], "the same look is not sent twice")
+        session.selectScene(.aurora)
+        session.selectScene(.respiro)
+        session.selectScene(.chase)
+        XCTAssertEqual(sent, ["Calm", "Groove", "Drop", "Calm"])
+        XCTAssertEqual(session.laserPad, LaserPad(bank: .house, slot: .chase))
+
+        // The same slots of another built-in bank have their own assignments.
+        session.setSceneBank(.club)
+        XCTAssertEqual(sent.count, 4, "browsing banks starts nothing")
+        session.selectScene(.aurora)
+        XCTAssertEqual(session.laserPad, LaserPad(bank: .club, slot: .aurora))
+        session.assignLaserLook(drop.id, toBank: .club, slot: .pulse)
+        session.selectScene(.pulse)
+        XCTAssertEqual(sent, ["Calm", "Groove", "Drop", "Calm", "Groove", "Drop"])
+        XCTAssertEqual(session.laserSettings.assignments["club/pulse"], drop.id)
+        XCTAssertEqual(session.laserSettings.assignments["house/pulse"], nil)
+    }
+
+    func testBuildDropGestureSwitchesLooks() {
+        let session = makeSession()
+        session.applyLaunchState()
+        session.setBuildDropHeld(true)
+        XCTAssertEqual(sent, ["Calm", "Groove"])
+        XCTAssertEqual(session.laserPad, LaserPad(bank: .house, slot: .aurora))
+        session.setBuildDropHeld(false)
+        XCTAssertEqual(sent, ["Calm", "Groove", "Drop"])
+        XCTAssertEqual(session.laserPad, LaserPad(bank: .house, slot: .respiro))
+        session.setBuildDropHeld(false)
+        XCTAssertEqual(sent.count, 3, "a release without a hold does nothing")
+
+        session.perform(.buildHold(true))
+        session.perform(.scene(.sunset))
+        XCTAssertEqual(sent, ["Calm", "Groove", "Drop", "Groove", "Calm"], "MIDI pads take the same path")
+    }
+
+    func testPersonalScenesUseTheDefaultLookAndPadEditsUseTheirPad() {
+        let session = makeSession()
+        session.applyLaunchState()
+        session.selectScene(.respiro)
+        session.useCustomScene(CustomScene(name: "Mine", base: .respiro))
+        XCTAssertNil(session.laserPad, "a personal scene is no pad")
+        XCTAssertEqual(sent, ["Calm", "Drop", "Calm"])
+
+        let edit = presets.upsert(CustomScene(name: "My build", presetSlot: .aurora, presetBank: .house, base: .aurora))
+        session.selectScene(.aurora)
+        XCTAssertEqual(session.activeCustomSceneID, edit.id)
+        XCTAssertEqual(session.laserPad, LaserPad(bank: .house, slot: .aurora))
+        XCTAssertEqual(sent.last, "Groove")
+    }
+
+    func testEditorPreviewUsesTheDraftsPadAndCancelRestoresTheLook() {
+        let session = makeSession()
+        session.applyLaunchState()
+        session.selectScene(.pulse)
+        XCTAssertTrue(session.beginEditing())
+        session.previewCustomScene(session.presetDraft(.respiro))
+        XCTAssertEqual(sent, ["Calm", "Drop"], "the editor shows the pad with its laser look")
+        XCTAssertTrue(session.cancelEditing())
+        XCTAssertEqual(sent, ["Calm", "Drop", "Calm"])
+        XCTAssertEqual(session.laserPad, LaserPad(bank: .house, slot: .pulse))
+
+        XCTAssertTrue(session.beginEditing())
+        let draft = session.presetDraft(.aurora)
+        session.previewCustomScene(draft)
+        XCTAssertTrue(session.finishEditing(draft))
+        XCTAssertEqual(sent.last, "Groove")
+        XCTAssertEqual(session.laserPad, LaserPad(bank: .house, slot: .aurora))
+    }
+
+    func testCancellingAQueuedPadReturnsToTheLookOfWhatKeepsPlaying() {
+        let session = makeSession()
+        session.applyLaunchState()
+        session.selectScene(.respiro)
+        XCTAssertEqual(sent, ["Calm", "Drop"])
+        session.cancelPendingLaunch()
+        engine.pendingCancel?(.ambra, nil)
+        XCTAssertEqual(sent, ["Calm", "Drop", "Calm"])
+        XCTAssertEqual(session.laserPad, LaserPad(bank: .house, slot: .ambra))
+
+        session.selectScene(.pulse)
+        session.cancelPendingLaunch()
+        engine.pendingCancel?(.aurora, ClubSceneBank.scene(for: .aurora))
+        XCTAssertEqual(session.laserPad, LaserPad(bank: .club, slot: .aurora))
+        XCTAssertEqual(sent.last, "Groove")
+    }
+
+    func testAssigningTheRunningPadSwitchesAtOnceAndIsSavedDebounced() {
+        let session = makeSession()
+        var changes = 0
+        session.onChange = { changes += 1 }
+        session.applyLaunchState()
+        session.selectScene(.pulse)
+        changes = 0
+        session.assignLaserLook(drop.id, toBank: .house, slot: .pulse)
+        XCTAssertEqual(sent, ["Calm", "Drop"])
+        XCTAssertGreaterThan(changes, 0, "the UI hears about it")
+        XCTAssertTrue(store.lasers.isEmpty, "saved after the debounce")
+        scheduler.fire()
+        XCTAssertEqual(store.lasers.count, 1)
+        XCTAssertEqual(store.lasers.last, session.laserSettings)
+        XCTAssertEqual(store.lasers.last?.assignments["house/pulse"], drop.id)
+
+        // Another pad's assignment changes nothing on stage.
+        session.assignLaserLook(groove.id, toBank: .house, slot: .chase)
+        XCTAssertEqual(sent.count, 2)
+        // nil removes the assignment: back to the default look.
+        session.assignLaserLook(nil, toBank: .house, slot: .pulse)
+        XCTAssertEqual(sent, ["Calm", "Drop", "Calm"])
+        XCTAssertNil(session.laserSettings.assignments["house/pulse"])
+        // An unknown look cannot be assigned.
+        session.assignLaserLook(UUID(), toBank: .house, slot: .pulse)
+        XCTAssertNil(session.laserSettings.assignments["house/pulse"])
+
+        // Later saves do not write laser.json again while nothing changed.
+        scheduler.fire()
+        let written = store.lasers.count
+        session.setMaster(0.5)
+        scheduler.fire()
+        XCTAssertEqual(store.lasers.count, written)
+    }
+
+    func testALaserSaveIsNotLostWhenAnotherSaveIsScheduledAfterIt() {
+        let session = makeSession()
+        session.applyLaunchState()
+        session.assignLaserLook(drop.id, toBank: .house, slot: .pulse)
+        session.setMaster(0.4)
+        scheduler.fire()
+        XCTAssertEqual(store.lasers.last?.assignments["house/pulse"], drop.id)
+        XCTAssertEqual(store.preferences.last?.master, 0.4)
+    }
+
+    func testUpsertAddsAndUpdatesLooksLive() {
+        let session = makeSession()
+        session.applyLaunchState()
+        var edited = calm
+        edited.controls[4] = .fixed(9)
+        session.upsertLaserLook(edited)
+        XCTAssertEqual(engine.laserLooks.last??.controls[4], .fixed(9), "editing the running look reaches the engine")
+        XCTAssertEqual(session.laserSettings.looks.count, 3)
+        XCTAssertEqual(session.laserSettings.looks[0], edited)
+
+        let sentBefore = engine.laserLooks.count
+        let added = session.upsertLaserLook(LaserLook(name: "  Tunnel \n", gate: .always, controls: [4: .fixed(30)]))
+        XCTAssertEqual(added.name, "Tunnel")
+        XCTAssertEqual(session.laserSettings.looks.map(\.name), ["Calm", "Groove", "Drop", "Tunnel"])
+        XCTAssertEqual(engine.laserLooks.count, sentBefore, "a look nobody plays changes nothing on stage")
+        scheduler.fire()
+        XCTAssertEqual(store.lasers.last?.looks.count, 4)
+    }
+
+    func testDeletingALookRemovesItsAssignmentsAndMovesTheDefault() {
+        let session = makeSession()
+        session.applyLaunchState()
+        session.selectScene(.respiro)
+        XCTAssertEqual(sent, ["Calm", "Drop"])
+
+        XCTAssertTrue(session.deleteLaserLook(drop.id))
+        XCTAssertEqual(session.laserSettings.looks.map(\.name), ["Calm", "Groove"])
+        XCTAssertNil(session.laserSettings.assignments["house/respiro"])
+        XCTAssertNil(session.laserSettings.assignments["club/respiro"])
+        XCTAssertEqual(session.laserSettings.assignments["house/aurora"], groove.id)
+        XCTAssertEqual(sent, ["Calm", "Drop", "Calm"], "the running pad falls back to the default look")
+
+        // Deleting the default look makes the first remaining look the default.
+        XCTAssertTrue(session.deleteLaserLook(calm.id))
+        XCTAssertEqual(session.laserSettings.defaultLook, groove.id)
+        XCTAssertEqual(sent.last, "Groove")
+        // The last look stays: there is always a default.
+        XCTAssertFalse(session.deleteLaserLook(groove.id))
+        XCTAssertFalse(session.deleteLaserLook(UUID()))
+        XCTAssertEqual(session.laserSettings.looks.map(\.name), ["Groove"])
+    }
+
+    func testDefaultLookCanBeChosenAndSettingsReplacedWhole() {
+        let session = makeSession()
+        session.applyLaunchState()
+        session.setDefaultLaserLook(drop.id)
+        XCTAssertEqual(session.laserSettings.defaultLook, drop.id)
+        XCTAssertEqual(sent, ["Calm", "Drop"], "Amber plays the default look")
+        session.setDefaultLaserLook(UUID())
+        XCTAssertEqual(session.laserSettings.defaultLook, drop.id, "an unknown look cannot be the default")
+
+        var settings = LaserSettings()
+        settings.assignments = ["house/ambra": groove.id]
+        settings.defaultLook = UUID()
+        session.setLaserSettings(settings)
+        XCTAssertEqual(session.laserSettings.defaultLook, calm.id, "replaced settings are sanitized")
+        XCTAssertEqual(sent.last, "Groove")
+        scheduler.fire()
+        XCTAssertEqual(store.lasers.last, session.laserSettings)
+    }
+
+    func testAnAssignmentToAMissingLookIsIgnored() {
+        var settings = LaserSettings()
+        settings.assignments["house/ambra"] = UUID()
+        let session = makeSession(laser: settings)
+        session.applyLaunchState()
+        XCTAssertEqual(sent, ["Calm"])
+        XCTAssertEqual(session.laserSettings.assignments.count, 5, "the entry itself is kept")
+    }
+
+    func testAFailedLaserSaveIsReported() {
+        let session = makeSession()
+        session.applyLaunchState()
+        store.fails = true
+        session.assignLaserLook(drop.id, toBank: .house, slot: .pulse)
+        scheduler.fire()
+        XCTAssertEqual(session.storageErrors, ["Could not save preferences: disk full", "Could not save the laser looks: disk full"])
+        store.fails = false
+        session.savePreferencesNow()
+        XCTAssertEqual(store.lasers.last?.assignments["house/pulse"], drop.id, "the next save writes it")
+    }
+}
+
+// MARK: - laser.json
+
+final class LaserSettingsTests: XCTestCase {
+    private let calm = LaserFixture.calm, groove = LaserFixture.groove, drop = LaserFixture.drop
+
+    private func decode(_ json: String) throws -> LaserSettings {
+        try JSONDecoder().decode(LaserSettings.self, from: Data(json.utf8))
+    }
+
+    func testDefaultsAreTheStartersWithBuildAndDropAssignedInEveryBuiltInBank() {
+        let settings = LaserSettings()
+        XCTAssertEqual(settings.looks, LaserLook.starters)
+        XCTAssertEqual(settings.defaultLook, calm.id)
+        XCTAssertEqual(
+            settings.assignments,
+            ["house/aurora": groove.id, "house/respiro": drop.id, "club/aurora": groove.id, "club/respiro": drop.id])
+        XCTAssertEqual(LaserSettings.key(bank: .club, slot: .respiro), "club/respiro")
+        XCTAssertEqual(settings.look(bank: .house, slot: .aurora), groove)
+        XCTAssertEqual(settings.look(bank: .club, slot: .respiro), drop)
+        XCTAssertEqual(settings.look(bank: .house, slot: .ambra), calm)
+        XCTAssertEqual(settings.look(bank: .user(), slot: .aurora), calm, "a user bank starts on the default look")
+        XCTAssertEqual(settings.look(bank: nil, slot: nil), calm)
+        XCTAssertEqual(settings.assignedLookID(bank: .house, slot: .aurora), groove.id)
+        XCTAssertNil(settings.assignedLookID(bank: .house, slot: .ambra))
+    }
+
+    func testAnEmptyObjectDecodesToTheDefaults() throws {
+        XCTAssertEqual(try decode("{}"), LaserSettings())
+    }
+
+    func testRoundTrip() throws {
+        var settings = LaserSettings()
+        settings.upsert(LaserLook(name: "Tunnel", gate: .always, controls: [4: .steps(values: [1, 2], everyBeats: 2), 12: .sceneColor]))
+        settings.assign(settings.looks[3].id, bank: .house, slot: .pulse)
+        settings.defaultLook = groove.id
+        let data = try JSONEncoder().encode(settings)
+        XCTAssertEqual(try JSONDecoder().decode(LaserSettings.self, from: data), settings)
+
+        let object = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        XCTAssertEqual(Set(object.keys), ["looks", "assignments", "defaultLook"])
+        XCTAssertEqual((object["assignments"] as? [String: String])?["house/pulse"], settings.looks[3].id.uuidString)
+        XCTAssertEqual(object["defaultLook"] as? String, groove.id.uuidString)
+    }
+
+    func testGarbledEntriesAreSkippedAndUnknownKeysIgnored() throws {
+        let json = """
+            {
+              "version": 9, "somethingNew": {"a": 1},
+              "looks": [
+                {"id": "\(calm.id.uuidString)", "name": "Calm", "gate": "followScene", "controls": {"4": {"fixed": 2}}, "extra": true},
+                {"name": "no id"},
+                17,
+                {"id": "not a uuid", "name": "Bad"},
+                {"id": "5A5E0000-0000-4000-8000-000000000001", "name": "Mine", "gate": "always",
+                 "controls": {"4": {"fixed": 7}, "zero": {"fixed": 1}, "6": {"warp": 3}}},
+                {"id": "\(calm.id.uuidString)", "name": "Duplicate"}
+              ],
+              "assignments": {
+                "house/pulse": "5A5E0000-0000-4000-8000-000000000001",
+                "house/chase": "nonsense",
+                "house/ambra": 12,
+                "club/aurora": "\(drop.id.uuidString)"
+              },
+              "defaultLook": "5A5E0000-0000-4000-8000-000000000001"
+            }
+            """
+        let settings = try decode(json)
+        XCTAssertEqual(settings.looks.map(\.name), ["Calm", "Mine"])
+        XCTAssertEqual(settings.looks[1].controls, [4: .fixed(7)])
+        let mine = settings.looks[1].id
+        XCTAssertEqual(settings.assignments, ["house/pulse": mine, "club/aurora": drop.id])
+        XCTAssertEqual(settings.defaultLook, mine)
+        XCTAssertEqual(settings.look(bank: .house, slot: .pulse)?.name, "Mine")
+        XCTAssertEqual(settings.look(bank: .club, slot: .aurora)?.name, "Mine", "Drop is not among the looks: the default plays")
+        XCTAssertNil(settings.assignedLookID(bank: .club, slot: .aurora))
+    }
+
+    func testBrokenDefaultsAndEmptyListsFallBackSafely() throws {
+        // A default that names no look becomes the first look; a missing one too.
+        let other = try decode(#"{"looks":[{"id":"5A5E0000-0000-4000-8000-000000000002","name":"Only"}],"defaultLook":"nope"}"#)
+        XCTAssertEqual(other.defaultLook, other.looks[0].id)
+        XCTAssertEqual(other.look(bank: .house, slot: .aurora)?.name, "Only", "the starter assignments name looks that are gone")
+        // No look at all would leave the laser without a look: the starters come back.
+        let none = try decode(#"{"looks":[],"assignments":{}}"#)
+        XCTAssertEqual(none.looks, LaserLook.starters)
+        XCTAssertEqual(none.defaultLook, calm.id)
+        XCTAssertEqual(none.assignments, [:])
+        // A nameless look gets a name.
+        XCTAssertEqual(try decode(#"{"looks":[{"id":"5A5E0000-0000-4000-8000-000000000003","name":"   "}]}"#).looks[0].name, "Look")
+        // A file that is not an object, or whose looks are not a list, is unreadable (and kept aside by the store).
+        XCTAssertThrowsError(try decode("[1, 2]"))
+        XCTAssertThrowsError(try decode(#"{"looks": "all of them"}"#))
+        XCTAssertThrowsError(try decode(#"{"assignments": [1]}"#))
+    }
+
+    func testEditingRules() {
+        var settings = LaserSettings()
+        settings.assign(UUID(), bank: .house, slot: .pulse)
+        XCTAssertNil(settings.assignments["house/pulse"], "only an existing look can be assigned")
+        settings.assign(drop.id, bank: .house, slot: .pulse)
+        XCTAssertEqual(settings.assignments["house/pulse"], drop.id)
+
+        var renamed = groove
+        renamed.name = String(repeating: "x", count: 100)
+        settings.upsert(renamed)
+        XCTAssertEqual(settings.looks[1].name.count, LaserSettings.maxNameLength)
+        XCTAssertEqual(settings.looks.count, 3)
+
+        XCTAssertTrue(settings.delete(drop.id))
+        XCTAssertEqual(settings.assignments, ["house/aurora": groove.id, "club/aurora": groove.id])
+        XCTAssertTrue(settings.delete(calm.id))
+        XCTAssertEqual(settings.defaultLook, groove.id)
+        XCTAssertFalse(settings.delete(groove.id), "the last look cannot be deleted")
+        XCTAssertEqual(settings, settings.sanitized)
+    }
+
+    // MARK: File
+
+    private func makeStore() throws -> ConfigStore {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("rays-laser-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        addTeardownBlock { try? FileManager.default.removeItem(at: directory) }
+        return ConfigStore(directory: directory)
+    }
+
+    func testMissingFileLoadsTheDefaultsWithoutAnIssue() throws {
+        let store = try makeStore()
+        XCTAssertEqual(store.laserURL.lastPathComponent, "laser.json")
+        XCTAssertEqual(store.laserURL.deletingLastPathComponent().path, store.showURL.deletingLastPathComponent().path)
+        var issue: String?
+        XCTAssertEqual(store.loadLaserSettings(issue: &issue), LaserSettings())
+        XCTAssertNil(issue)
+        XCTAssertEqual(store.loadLaserSettings(), LaserSettings())
+        XCTAssertFalse(FileManager.default.fileExists(atPath: store.laserURL.path), "loading writes nothing")
+    }
+
+    func testSavedFileLoadsBack() throws {
+        let store = try makeStore()
+        var settings = LaserSettings()
+        settings.upsert(LaserLook(name: "Tunnel", gate: .off, controls: [5: .energy(low: 10, high: 90)]))
+        settings.assign(drop.id, bank: .house, slot: .chase)
+        try store.saveLaserSettings(settings)
+        var issue: String?
+        XCTAssertEqual(store.loadLaserSettings(issue: &issue), settings)
+        XCTAssertNil(issue)
+        let text = try String(contentsOf: store.laserURL, encoding: .utf8)
+        XCTAssertTrue(text.contains("\"house\\/chase\"") || text.contains("\"house/chase\""))
+    }
+
+    func testDamagedFileIsKeptAsideAndReported() throws {
+        let store = try makeStore()
+        let damaged = Data("{\"looks\": [ this is not JSON".utf8)
+        try damaged.write(to: store.laserURL)
+        var issue: String?
+        XCTAssertEqual(store.loadLaserSettings(issue: &issue), LaserSettings())
+        let message = try XCTUnwrap(issue)
+        XCTAssertTrue(message.contains("laser.json"))
+        XCTAssertTrue(message.contains("laser.unreadable.json"))
+        let copy = store.directory.appendingPathComponent("laser.unreadable.json")
+        XCTAssertEqual(try Data(contentsOf: copy), damaged)
+        try store.saveLaserSettings(LaserSettings())
+        XCTAssertEqual(try Data(contentsOf: copy), damaged, "the next save keeps the damaged original")
+    }
+}

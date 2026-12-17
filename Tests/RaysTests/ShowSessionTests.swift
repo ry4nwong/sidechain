@@ -40,6 +40,12 @@ final class RecordingShowEngine: ShowEngine {
     func setManualIP(_ ip: IPv4Address?) { calls.append("manualIP \(ip?.description ?? "none")") }
     func setPreferredIdentity(_ identity: String?) { calls.append("preferred \(identity ?? "none")") }
     func useOutputDriver(_ id: String, registry: OutputDriverRegistry) { calls.append("driver \(id)") }
+
+    /// Laser looks and bench bytes are recorded apart from `calls`: every pad start sets a look.
+    var laserLooks: [LaserLook?] = []
+    var laserBenches: [[UInt8]?] = []
+    func setLaserLook(_ look: LaserLook?) { laserLooks.append(look) }
+    func setLaserBench(_ bytes: [UInt8]?) { laserBenches.append(bytes) }
 }
 
 struct DiskFullError: LocalizedError {
@@ -63,6 +69,12 @@ final class FakeShowStore: ShowStateStore {
     func saveMIDIMap(_ map: MIDIMap) throws {
         if fails { throw DiskFullError() }
         maps.append(map)
+    }
+
+    var lasers: [LaserSettings] = []
+    func saveLaserSettings(_ settings: LaserSettings) throws {
+        if fails { throw DiskFullError() }
+        lasers.append(settings)
     }
 }
 

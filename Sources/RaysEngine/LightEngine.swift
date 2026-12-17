@@ -97,6 +97,19 @@ public final class LightEngine: @unchecked Sendable {
     private var restoreStart: TimeInterval = 0
     private var previewBlendActive = false
     private var externalGrid = false
+    /// The look every patched laser renders; nil = none (profile defaults).
+    private var laserLook: LaserLook?
+    /// A look waiting for the queued scene to start (see `setLaserLook`); read only while `hasQueuedLaserLook`.
+    private var queuedLaserLook: LaserLook?
+    private var hasQueuedLaserLook = false
+    /// Raw control bytes from the laser bench: they replace the look's while set.
+    private var laserBench: [UInt8]?
+    /// Per patched fixture: the last scene colour of its group that was not dark, so a laser keeps its
+    /// colour between hits. Reset when the patch changes.
+    private var laserColors: [LightColor] = []
+    /// Per patched fixture: this frame's control bytes (nil without control channels). Kept between
+    /// frames so only the lasers' own bytes are allocated each frame.
+    private var laserControls: [[UInt8]?] = []
     private let runsTimer: Bool
 
     /// `runsTimer: false` lets tests drive frames manually with `stepForTesting()`.
@@ -387,6 +400,26 @@ public final class LightEngine: @unchecked Sendable {
     /// Drops every colour override, flash, solo and mute.
     public func clearGroupOverrides() { queue.async { self.overrides = GroupOverrides() } }
 
+    // MARK: Laser
+    //
+    // A laser is a patched fixture whose profile has `.control` channels. Its bytes come from a
+    // `LaserLook`, rendered every frame (see `laserControlsLocked`); blackout always wins.
+
+    /// The look every patched laser renders from now on; nil sends the profile defaults. While a scene
+    /// is queued for the grid the look waits and starts with it, so the laser changes on the same beat as
+    /// the lights; otherwise it is used from the next frame (live edits).
+    public func setLaserLook(_ look: LaserLook?) {
+        queue.async {
+            self.queuedLaserLook = look
+            self.hasQueuedLaserLook = true
+        }
+    }
+
+    /// The laser bench: raw control bytes (`bytes[0]` = channel 1) that replace the look's for every
+    /// patched laser while set, also with the show stopped. Blackout still zeroes everything, and master 0
+    /// or the group at 0 still closes the on/off channels. nil returns to the look.
+    public func setLaserBench(_ bytes: [UInt8]?) { queue.async { self.laserBench = bytes } }
+
     /// Set by the beat-source owner while an external grid (XDJ / Beat Link) drives the Link
     /// timeline. With it, or with Link peers, scene changes are quantised.
     public func setExternalBeatGrid(_ on: Bool) { queue.async { self.externalGrid = on } }
@@ -645,21 +678,82 @@ public final class LightEngine: @unchecked Sendable {
         }
     }
 
+    /// Output scale of a fixture in group `g`. The diagnostic ignores group masters and overrides; during
+    /// the restore blend the frames already carry the group masters.
+    private func outputScale(group g: Int, diagnostic: Bool) -> Double {
+        diagnostic ? master : mix.scale(group: g, master: master, groupMaster: !previewBlendActive)
+    }
+
+    /// Brightness of its group above which a `.followScene` look lights the laser.
+    static let laserFollowThreshold = 0.05
+    /// A scene colour darker than this has no hue to follow (see `LaserLook.nearestColor`): the last
+    /// brighter one is kept.
+    static let laserColorThreshold = 0.02
+
+    /// Control bytes of this frame for the real patch, index-aligned with `patch.fixtures`; empty when
+    /// the patch has no laser. Also starts a look that waited for its scene.
+    ///
+    /// For each fixture with control channels: the bench bytes while the bench is on (the composer
+    /// still applies blackout and the scale gate); otherwise the look rendered with the tick's beat, the
+    /// smoothed Energy and the colour of the fixture's group. The look is lit while a scene plays (never
+    /// after Stop, not even during its fade), the fixture's output scale is above 0 and its gate allows
+    /// it: `.always`, or `.followScene` with the group brighter than `laserFollowThreshold`. During a
+    /// setup test the test frame decides instead of the scene: the laser is lit only where the test
+    /// lights its group. Without a look there are no control bytes: the profile defaults go out.
+    private func laserControlsLocked(rig: RigFrame, beat: Double, diagnostic: Bool) -> [[UInt8]?] {
+        if hasQueuedLaserLook, sequencer.pendingScene == nil {
+            laserLook = queuedLaserLook
+            queuedLaserLook = nil
+            hasQueuedLaserLook = false
+        }
+        guard cache.hasControls, showsRealPatch else { return [] }
+        let playing = diagnostic || sequencer.targetScene != nil
+        for i in cache.controlProfiles.indices {
+            guard let profile = cache.controlProfiles[i] else { continue }
+            if let bench = laserBench {
+                laserControls[i] = bench
+                continue
+            }
+            guard let look = laserLook else {
+                laserControls[i] = nil
+                continue
+            }
+            let light = Self.light(of: rig, at: cache.groups[i], id: cache.groupIDs[i])
+            var r = 0.0, g = 0.0, b = 0.0, brightness = 0.0
+            for c in light.rgb {
+                r += c.r
+                g += c.g
+                b += c.b
+                brightness = max(brightness, c.peak)
+            }
+            for w in light.cob { brightness = max(brightness, w * levels.whiteLevel) }
+            if !light.rgb.isEmpty {
+                let n = Double(light.rgb.count)
+                let color = LightColor(r / n, g / n, b / n)
+                if color.isFinite, color.peak >= Self.laserColorThreshold { laserColors[i] = color }
+            }
+            let scale = outputScale(group: cache.groups[i], diagnostic: diagnostic)
+            let follows = diagnostic || look.gate == .followScene
+            let lit = playing && scale > 0 && !gate.blackout && (!follows || brightness > Self.laserFollowThreshold)
+            laserControls[i] = look.bytes(
+                profile: profile, beat: beat, energy: smoothedEnergy, sceneColor: laserColors[i], lit: lit)
+        }
+        return laserControls
+    }
+
     /// `groups[i]` is fixture i's group index in the frame and in `mix`, `ids[i]` its id (see `PatchCache`).
-    /// The diagnostic ignores group masters and overrides; during the restore blend the frames already
-    /// carry the group masters.
+    /// `controls` are the fixtures' control bytes (lasers), empty for a patch without any.
     private func compose(
-        _ p: Patch, groups: [Int], ids: [RigGroupID], rig: RigFrame, diagnostic: Bool
+        _ p: Patch, groups: [Int], ids: [RigGroupID], rig: RigFrame, diagnostic: Bool, controls: [[UInt8]?] = []
     ) -> [PortAddress: [UInt8]] {
         // Apply white brightness after crossfades too, so zero always silences COBs immediately.
         let lv = groups.indices.map { i -> FixtureLevels in
             let light = Self.light(of: rig, at: groups[i], id: ids[i])
             return FixtureLevels(rgb: light.rgb, cob: light.cob.map { $0 * levels.whiteLevel })
         }
-        let scales = groups.map { i in
-            diagnostic ? master : mix.scale(group: i, master: master, groupMaster: !previewBlendActive)
-        }
-        return DMXComposer.compose(patch: p, library: baseLibrary, levels: lv, scales: scales, blackout: gate.blackout)
+        let scales = groups.map { outputScale(group: $0, diagnostic: diagnostic) }
+        return DMXComposer.compose(
+            patch: p, library: baseLibrary, levels: lv, scales: scales, controls: controls, blackout: gate.blackout)
     }
 
     private static let noLight = RoleFrame(rgb: [], cob: [])
@@ -694,7 +788,10 @@ public final class LightEngine: @unchecked Sendable {
             // Stop transmitting until validation passes again, but retain the user's request.
             sendBlackFramesLocked(to: Self.blackFrameTarget(readiness, target))
         }
-        let real = showsRealPatch ? compose(patch, groups: cache.groups, ids: cache.groupIDs, rig: rig, diagnostic: diagnostic) : [:]
+        let controls = laserControlsLocked(rig: rig, beat: beat, diagnostic: diagnostic)
+        let real =
+            showsRealPatch
+            ? compose(patch, groups: cache.groups, ids: cache.groupIDs, rig: rig, diagnostic: diagnostic, controls: controls) : [:]
         if gate.armed, let target {
             sending = output.sendDMX(real, to: target)
             if sending { framesSent &+= 1 }
@@ -724,6 +821,8 @@ public final class LightEngine: @unchecked Sendable {
             var position: StagePoint
             var universe: Int
             var address: Int
+            /// A patched fixture whose profile has control channels: the preview gets its composed bytes.
+            var hasControls = false
         }
         /// Groups, frame sizes and fixture positions of the patch (ADR 0005).
         var rig = PatchRig.classic
@@ -739,6 +838,10 @@ public final class LightEngine: @unchecked Sendable {
         var freeLayout = false
         /// Real fixtures (when the patch is shown), then preview-only ones, sorted by group in layout order.
         var slots: [Slot] = []
+        /// Per real fixture: its profile when it has control channels (a laser), else nil.
+        var controlProfiles: [FixtureProfile?] = []
+        /// Some real fixture has control channels.
+        var hasControls = false
     }
 
     private func rebuildPatchCacheLocked() {
@@ -758,13 +861,22 @@ public final class LightEngine: @unchecked Sendable {
             let lib = p.library(base: baseLibrary)
             return p.fixtures.enumerated().map { i, f in
                 let group = rig.layout.groups[groups[i]]
+                let profile = lib.profile(id: f.profileID)
                 return PatchCache.Slot(
                     previewOnly: previewOnly, id: previewOnly ? "preview-\(group.id.rawValue)" : f.id.uuidString,
-                    label: f.label, profileID: f.profileID, profile: lib.profile(id: f.profileID),
+                    label: f.label, profileID: f.profileID, profile: profile,
                     port: PortAddress(f.universe), role: Self.role(of: group), group: groups[i], groupID: group.id,
-                    position: positions?[i] ?? group.position, universe: f.universe, address: f.address)
+                    position: positions?[i] ?? group.position, universe: f.universe, address: f.address,
+                    hasControls: !previewOnly && profile?.hasControls == true)
             }
         }
+        let realLibrary = patch.library(base: baseLibrary)
+        c.controlProfiles = patch.fixtures.map { fixture in
+            realLibrary.profile(id: fixture.profileID).flatMap { $0.hasControls ? $0 : nil }
+        }
+        c.hasControls = c.controlProfiles.contains { $0 != nil }
+        laserColors = Array(repeating: .black, count: patch.fixtures.count)
+        laserControls = Array(repeating: nil, count: patch.fixtures.count)
         let all =
             (shown ? slots(patch, groups: c.groups, positions: rig.fixturePositions, previewOnly: false) : [])
             + slots(shadow.patch, groups: shadow.groups, positions: nil, previewOnly: true)
@@ -798,12 +910,18 @@ public final class LightEngine: @unchecked Sendable {
                 slot.profile.flatMap { pr in
                     slot.port.flatMap { frames[$0] }.map { DMXComposer.decode(profile: pr, universe: $0, address: slot.address) }
                 } ?? .off
+            var channels: [UInt8] = []
+            if slot.hasControls, let profile = slot.profile, let universe = slot.port.flatMap({ real[$0] }) {
+                // The bytes as composed for the wire: the stage draws the laser from them.
+                let start = slot.address - 1, end = start + profile.footprint
+                if start >= 0, end <= universe.count { channels = Array(universe[start..<end]) }
+            }
             visuals.append(
                 FixtureVisual(
                     id: slot.id, label: slot.label, profileID: slot.profileID, role: slot.role, universe: slot.universe,
                     address: slot.address, rgb: levels.rgb, cob: levels.cob,
                     status: slot.previewOnly ? .previewOnly : (live ? .live : .off), group: slot.groupID,
-                    position: slot.position, appearance: slot.profile?.appearance))
+                    position: slot.position, appearance: slot.profile?.appearance, channels: channels))
         }
         return visuals
     }
@@ -835,6 +953,7 @@ public final class LightEngine: @unchecked Sendable {
         s.patternBeat = sequencer.patternBeat(beat: beat)
         s.sceneLook = sequencer.currentSceneLook
         s.sceneBeatAnchor = sequencer.currentSceneBeatAnchor
+        s.laserLookID = laserLook?.id
         s.levels = levels
         s.accentLevel = levels.accentLevel
         s.accentActive = (accentOn || accentReleaseFrom != nil) && !gate.blackout

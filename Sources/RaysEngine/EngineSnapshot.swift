@@ -56,15 +56,19 @@ public struct FixtureVisual: Equatable, Identifiable, Sendable {
     public var position: StagePoint?
     /// How the fixture is drawn: its profile's appearance, or the placeholder's for a preview-only light.
     public var appearance: FixtureAppearance?
+    /// The fixture's composed DMX bytes, one per profile channel (`channels[0]` = channel 1), exactly as
+    /// sent. Filled only for a patched fixture whose profile has control channels (a laser), for
+    /// `LaserMap.states(bytes:)`; empty for every other fixture and for preview-only lights.
+    public var channels: [UInt8]
 
     public init(
         id: String, label: String, profileID: String?, role: FixtureRole, universe: Int, address: Int,
         rgb: [LightColor], cob: [Double], status: Status, group: RigGroupID? = nil, position: StagePoint? = nil,
-        appearance: FixtureAppearance? = nil
+        appearance: FixtureAppearance? = nil, channels: [UInt8] = []
     ) {
         self.id = id; self.label = label; self.profileID = profileID; self.role = role
         self.universe = universe; self.address = address; self.rgb = rgb; self.cob = cob; self.status = status
-        self.group = group; self.position = position; self.appearance = appearance
+        self.group = group; self.position = position; self.appearance = appearance; self.channels = channels
     }
 
     /// Average RGB (convenience for simple views and tests).
@@ -128,6 +132,8 @@ public struct EngineSnapshot: Equatable, Sendable {
     public var movementLocked = false
     /// Pattern time of the running scene in scene beats (program step position); nil after Stop.
     public var patternBeat: Double?
+    /// The laser look the engine renders (`LightEngine.setLaserLook`); nil without one.
+    public var laserLookID: UUID?
 
     public init() {}
 
@@ -140,6 +146,7 @@ public struct EngineSnapshot: Equatable, Sendable {
             var fixture = fixture
             fixture.rgb = []
             fixture.cob = []
+            fixture.channels = []
             return fixture
         }
         key.framesSent = 0

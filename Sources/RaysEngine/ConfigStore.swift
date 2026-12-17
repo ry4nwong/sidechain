@@ -200,6 +200,22 @@ public struct ConfigStore: Sendable {
 
     public func savePreferences(_ prefs: Preferences) throws { try write(prefs, to: preferencesURL) }
 
+    /// Laser looks and their pad assignments, next to `show.json`.
+    public var laserURL: URL { directory.appendingPathComponent("laser.json") }
+
+    public func loadLaserSettings() -> LaserSettings {
+        var issue: String?
+        return loadLaserSettings(issue: &issue)
+    }
+
+    /// A missing `laser.json` gives the starter looks. One that exists and cannot be decoded is copied
+    /// aside first and reported through `issue`, so the next save cannot silently destroy the user's looks.
+    public func loadLaserSettings(issue: inout String?) -> LaserSettings {
+        decodeKeepingUnreadable(LaserSettings.self, from: laserURL, issue: &issue) ?? LaserSettings()
+    }
+
+    public func saveLaserSettings(_ settings: LaserSettings) throws { try write(settings, to: laserURL) }
+
     /// Decodes `url`. A missing file returns nil quietly; a file that exists but does not decode is
     /// preserved with `preserveUnreadable(_:)` and described in `issue`, then nil is returned.
     private func decodeKeepingUnreadable<T: Decodable>(_ type: T.Type, from url: URL, issue: inout String?) -> T? {

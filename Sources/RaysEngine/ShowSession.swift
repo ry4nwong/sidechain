@@ -16,6 +16,7 @@ public final class ShowSession {
         var subdivision: Subdivision
         var show: ShowSettings
         var custom: CustomScene?
+        var laserPad: LaserPad?
     }
 
     public private(set) var prefs: Preferences { didSet { onChange?() } }
@@ -23,6 +24,10 @@ public final class ShowSession {
     public private(set) var sceneBank: SceneBank { didSet { onChange?() } }
     public private(set) var activeCustomSceneID: UUID? { didSet { onChange?() } }
     public private(set) var storageErrors: [String] { didSet { onChange?() } }
+    /// The laser looks and their pad assignments (`laser.json`).
+    public private(set) var laserSettings: LaserSettings { didSet { onChange?() } }
+    /// The pad whose laser look is applied: the last pad started. nil for a personal scene (default look).
+    public private(set) var laserPad: LaserPad?
     /// The look the engine was last given (also while the editor previews a draft).
     public private(set) var previewedCustom: CustomScene?
     /// Latest engine frame, set by the app for every snapshot.
@@ -46,10 +51,16 @@ public final class ShowSession {
     private var handlingMIDI = false
     private var buildIsHeld = false
     private var sceneCommandID = UUID()
+    /// The look the engine was last given, to send only changes; `laserLookSent` is false until the first one.
+    private var sentLaserLook: LaserLook?
+    private var laserLookSent = false
+    /// `laserSettings` changed since they were last written.
+    private var laserDirty = false
 
     public init(
         engine: ShowEngine, store: ShowStateStore, presets: ScenePresetStore, defaults: UserDefaults,
-        saveScheduler: SaveScheduling, preferences: Preferences, showSettings: ShowSettings, storageErrors: [String] = []
+        saveScheduler: SaveScheduling, preferences: Preferences, showSettings: ShowSettings, storageErrors: [String] = [],
+        laserSettings: LaserSettings = LaserSettings()
     ) {
         self.engine = engine
         self.store = store
@@ -59,6 +70,7 @@ public final class ShowSession {
         self.prefs = preferences
         self.showSettings = showSettings
         self.storageErrors = storageErrors
+        self.laserSettings = laserSettings.sanitized
         let saved = SceneBank(rawValue: defaults.string(forKey: DefaultsKey.sceneBank) ?? "")
         self.sceneBank = saved.flatMap { id in presets.sceneBanks.contains { $0.id == id } ? id : nil } ?? .club
     }
@@ -82,6 +94,7 @@ public final class ShowSession {
     public func applyLaunchState() {
         let p = prefs
         engine.setScene(p.scene, immediate: true)
+        startLaserPad(LaserPad(bank: .house, slot: p.scene))
         engine.setMaster(p.master)
         engine.setEnergy(p.energy)
         engine.setSubdivision(p.subdivision, immediate: true)
@@ -154,6 +167,7 @@ public final class ShowSession {
         }
         // Scene and look together: the outgoing custom scene keeps its own look while it fades.
         engine.setScene(s, look: nil, immediate: false)
+        startLaserPad(LaserPad(bank: sceneBank, slot: s))
         scheduleSave()
     }
 
@@ -174,6 +188,7 @@ public final class ShowSession {
         } else {
             engine.setCustomScene(clean, relaunchingIfStoppedAs: clean.base)
         }
+        startLaserPad(Self.laserPad(of: clean))
         engine.setEnergy(clean.energy)
         if previewedCustom?.subdivision != clean.subdivision || immediate {
             engine.setSubdivision(clean.subdivision, immediate: immediate)
@@ -226,6 +241,7 @@ public final class ShowSession {
             self.prefs.scene = scene
             self.previewedCustom = look
             self.activeCustomSceneID = look?.id
+            self.startLaserPad(look.map(Self.laserPad(of:)) ?? LaserPad(bank: .house, slot: scene))
             if let id = look?.id {
                 self.defaults.set(id.uuidString, forKey: DefaultsKey.customScene)
             } else {
@@ -255,6 +271,7 @@ public final class ShowSession {
         }
         prefs.scene = slot
         engine.setBuildDropGesture(held, look: modified)
+        startLaserPad(LaserPad(bank: sceneBank, slot: slot))
         scheduleSave()
     }
 
@@ -339,7 +356,7 @@ public final class ShowSession {
         guard editorBackup == nil else { return false }
         editorBackup = EditorBackup(
             scene: prefs.scene, energy: prefs.energy, subdivision: prefs.subdivision, show: showSettings,
-            custom: previewedCustom)
+            custom: previewedCustom, laserPad: laserPad)
         engine.beginScenePreview()
         return true
     }
@@ -373,6 +390,7 @@ public final class ShowSession {
         previewedCustom = before.custom
         activeCustomSceneID = before.custom?.id
         engine.finishScenePreview(restore: true)
+        startLaserPad(before.laserPad)
         onResetTakeover?(nil)
         scheduleSave()
         return true
@@ -546,6 +564,83 @@ public final class ShowSession {
         savePreferencesNow()
     }
 
+    // MARK: Laser
+
+    /// The look the laser plays now: the one assigned to `laserPad`, or the default look.
+    public var laserLook: LaserLook? { laserSettings.look(for: laserPad) }
+
+    /// The pad a scene belongs to for the laser: its bank and slot, nil for a personal scene.
+    static func laserPad(of scene: CustomScene) -> LaserPad? {
+        scene.presetSlot.map { LaserPad(bank: scene.presetBank, slot: $0) }
+    }
+
+    /// A pad starts (nil: a personal scene): its laser look goes to the engine, which switches when the
+    /// pad's scene starts on the grid.
+    private func startLaserPad(_ pad: LaserPad?) {
+        laserPad = pad
+        applyLaserLook()
+    }
+
+    /// Sends the current look to the engine when it differs from the one last sent.
+    private func applyLaserLook() {
+        let look = laserLook
+        guard !laserLookSent || look != sentLaserLook else { return }
+        laserLookSent = true
+        sentLaserLook = look
+        engine.setLaserLook(look)
+    }
+
+    /// The settings changed: the running pad follows at once, the file is written after the debounce.
+    private func laserSettingsDidChange() {
+        laserDirty = true
+        applyLaserLook()
+        scheduleSave()
+    }
+
+    /// Replaces looks, assignments and default look (sanitized, see `LaserSettings`).
+    public func setLaserSettings(_ settings: LaserSettings) {
+        let clean = settings.sanitized
+        guard clean != laserSettings else { return }
+        laserSettings = clean
+        laserSettingsDidChange()
+    }
+
+    /// Gives a pad its look; nil removes the assignment, so the pad plays the default look. A look that
+    /// does not exist is ignored.
+    public func assignLaserLook(_ id: UUID?, toBank bank: SceneBank, slot: SceneID) {
+        var next = laserSettings
+        next.assign(id, bank: bank, slot: slot)
+        setLaserSettings(next)
+    }
+
+    /// Saves a new look or replaces the one with the same id; a look that is playing changes live.
+    /// Returns the stored copy.
+    @discardableResult
+    public func upsertLaserLook(_ look: LaserLook) -> LaserLook {
+        var next = laserSettings
+        let stored = next.upsert(look)
+        setLaserSettings(next)
+        return stored
+    }
+
+    /// Deletes a look and its assignments; pads that used it play the default look. Deleting the
+    /// default look makes the first remaining look the default. False for an unknown look and for the
+    /// last look, which cannot be deleted.
+    @discardableResult
+    public func deleteLaserLook(_ id: UUID) -> Bool {
+        var next = laserSettings
+        guard next.delete(id) else { return false }
+        setLaserSettings(next)
+        return true
+    }
+
+    /// Makes an existing look the one every pad without an assignment plays.
+    public func setDefaultLaserLook(_ id: UUID) {
+        var next = laserSettings
+        guard next.setDefault(id) else { return }
+        setLaserSettings(next)
+    }
+
     // MARK: MIDI
 
     /// Runs a controller command. Values it sets are not "moved on screen", so they keep soft takeover.
@@ -598,6 +693,19 @@ public final class ShowSession {
             try store.saveShowSettings(savedShow)
         } catch {
             storageErrors.append(Self.preferencesSaveError(error))
+        }
+        saveLaserSettingsIfChanged()
+    }
+
+    /// Writes `laser.json` when the looks or assignments changed since the last write. Part of every
+    /// preferences save, because a later scheduled save replaces the one still pending.
+    private func saveLaserSettingsIfChanged() {
+        guard laserDirty else { return }
+        do {
+            try store.saveLaserSettings(laserSettings)
+            laserDirty = false
+        } catch {
+            storageErrors.append(String(localized: "Could not save the laser looks: \(String(describing: error.localizedDescription))"))
         }
     }
 

@@ -29,15 +29,20 @@ public protocol ShowEngine: AnyObject {
     func setManualIP(_ ip: IPv4Address?)
     func setPreferredIdentity(_ identity: String?)
     func useOutputDriver(_ id: String, registry: OutputDriverRegistry)
+    /// The look every patched laser renders from now on (nil: profile defaults). See `LightEngine.setLaserLook`.
+    func setLaserLook(_ look: LaserLook?)
+    /// Raw control bytes that replace the look while set (the laser bench); nil returns to the look.
+    func setLaserBench(_ bytes: [UInt8]?)
 }
 
 extension LightEngine: ShowEngine {}
 
-/// Where preferences, show levels and the MIDI map are written. `ConfigStore` in the app.
+/// Where preferences, show levels, the MIDI map and the laser looks are written. `ConfigStore` in the app.
 public protocol ShowStateStore {
     func savePreferences(_ prefs: Preferences) throws
     func saveShowSettings(_ show: ShowSettings) throws
     func saveMIDIMap(_ map: MIDIMap) throws
+    func saveLaserSettings(_ settings: LaserSettings) throws
 }
 
 extension ConfigStore: ShowStateStore {}

@@ -10,6 +10,9 @@ import Foundation
 ///   centre whatever is patched, and each fixture's profile resamples it as before: saved scene masks and
 ///   DMX output stay byte-identical. On any other layout a group has the largest segment and COB counts
 ///   of the fixtures patched to it; a group without a fixture has the counts of its placeholder light.
+/// - A group whose fixtures have control channels (a laser) gets at least one RGB segment even when none
+///   of them has an RGB channel, so the choreography's colour and brightness still reach the group: the
+///   engine reads them for the laser's scene colour and its gate.
 public struct PatchRig: Equatable, Sendable {
     /// The groups the frames follow (the patch layout, duplicates dropped, missing groups appended).
     public let layout: RigLayout
@@ -53,7 +56,8 @@ public struct PatchRig: Equatable, Sendable {
                     let profiles = patch.fixtures.indices.filter { fixtureGroups[$0] == g }
                         .compactMap { lib.profile(id: patch.fixtures[$0].profileID) }
                     let counts = profiles.isEmpty ? [Self.placeholder(for: group.shape)] : profiles
-                    let rgb = counts.map(\.rgbSegmentCount).max() ?? 0
+                    let needsColor = profiles.contains(where: \.hasControls)
+                    let rgb = max(counts.map(\.rgbSegmentCount).max() ?? 0, needsColor ? 1 : 0)
                     let cob = counts.map(\.cobCount).max() ?? 0
                     return GroupFrame(id: group.id, light: .black(rgb: rgb, cob: cob))
                 })

@@ -123,10 +123,12 @@ final class AppModel: ObservableObject {
         engine = LightEngine(
             tempo: lightingTempo, transport: UDPSocket(), library: lib,
             outputDrivers: p.output.registry, outputDriverID: p.output.driverID)
+        var laserIssue: String?
+        let laserSettings = store.loadLaserSettings(issue: &laserIssue)
         let session = ShowSession(
             engine: engine, store: store, presets: customScenes, defaults: .standard,
             saveScheduler: DebouncedSaveScheduler(), preferences: p, showSettings: store.loadShowSettings(),
-            storageErrors: errors)
+            storageErrors: errors + (laserIssue.map { [$0] } ?? []), laserSettings: laserSettings)
         self.session = session
         midi = MIDIService(map: midiMap, profiles: controllers) { [weak session] map in session?.saveMIDIMap(map) }
 
