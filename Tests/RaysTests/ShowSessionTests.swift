@@ -46,6 +46,10 @@ final class RecordingShowEngine: ShowEngine {
     var laserBenches: [[UInt8]?] = []
     func setLaserLook(_ look: LaserLook?) { laserLooks.append(look) }
     func setLaserBench(_ bytes: [UInt8]?) { laserBenches.append(bytes) }
+
+    /// The music's boost arrives ten times a second: recorded apart from `calls` too.
+    var energyBoosts: [Double] = []
+    func setEnergyBoost(_ v: Double) { energyBoosts.append(v) }
 }
 
 struct DiskFullError: LocalizedError {
