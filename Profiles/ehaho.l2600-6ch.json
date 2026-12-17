@@ -1,0 +1,18 @@
+{
+  "id": "ehaho.l2600-6ch",
+  "name": "L2600 RGB animation laser",
+  "manufacturer": "Ehaho",
+  "mode": "6 CH (simple DMX)",
+  "isGeneric": false,
+  "isVerified": false,
+  "notes": "Starter profile from the user manual, p.5 (Simple DMX mode). CH1 on/off follows the light's level, so master at 0 and blackout switch the laser off. CH2 stays 0 (preset effects, AUTO), CH3/CH4 stay 0 (group 1, first pattern), CH5 stays 0 (full colour), CH6 speed is fixed at 100. Pattern and colour do not change with the scene yet. Class 3B laser: never aim it at people. Not verified on hardware.",
+  "visual": { "kind": "spot" },
+  "channels": [
+    { "kind": "dimmer", "value": 0 },
+    { "kind": "ignore", "value": 0 },
+    { "kind": "ignore", "value": 0 },
+    { "kind": "ignore", "value": 0 },
+    { "kind": "ignore", "value": 0 },
+    { "kind": "constant", "value": 100 }
+  ]
+}

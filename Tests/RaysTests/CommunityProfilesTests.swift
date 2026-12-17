@@ -78,6 +78,7 @@ final class CommunityProfilesTests: XCTestCase {
             "varytec.event-par-ip65-4ch": par, "varytec.event-par-ip65-7ch": par, "varytec.event-par-ip65-9ch": par,
             "varytec.pad7-rgbwa-5ch": par, "varytec.pad7-rgbwa-6ch": par, "varytec.pad7-rgbwa-9ch": par,
             "varytec.pad7-rgbwauv-10ch": par, "varytec.pad7-rgbwauv-6ch": par, "varytec.pad7-rgbwauv-7ch": par,
+            "ehaho.l2600-6ch": FixtureAppearance(kind: .spot),
         ]
         let all = ProfileLibrary.builtIn + ProfileLibrary.loadProfiles(in: profilesDirectory).profiles
         let listed = all.filter { !$0.id.hasPrefix("ofl.") }
