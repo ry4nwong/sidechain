@@ -1,5 +1,6 @@
 import Foundation
 import RaysOutput
+import RaysTempo
 import RaysCore
 import RaysControl
 
@@ -83,15 +84,40 @@ public struct Preferences: Codable, Equatable, Sendable {
     private var storedAudioChannel: Int?
     /// Channel pairs that can be saved (up to 64 channels).
     public static let audioChannels = 0...31
+    /// "Listen": moves the lights against the beats heard, in milliseconds. Positive = lights later,
+    /// negative = lights earlier (for the delay of the DMX output, or of the speakers). 0 by default.
+    public var audioOffsetMs: Double {
+        get { storedAudioOffsetMs ?? 0 }
+        set {
+            let limited = newValue.isFinite ? min(max(newValue, Self.audioOffsetRange.lowerBound), Self.audioOffsetRange.upperBound) : 0
+            storedAudioOffsetMs = limited == 0 ? nil : limited
+        }
+    }
+    /// Nil at 0, so preferences that never moved the offset are written without the key.
+    private var storedAudioOffsetMs: Double?
+    public static let audioOffsetRange = AudioBeatFollower.offsetRange
+    /// "Listen": how far the music's bass energy pushes Energy above the fader, 0…1. 0 = off.
+    public var audioEnergyAmount: Double {
+        get { storedAudioEnergyAmount ?? Self.defaultAudioEnergyAmount }
+        set {
+            let limited = newValue.isFinite ? min(max(newValue, 0), 1) : Self.defaultAudioEnergyAmount
+            storedAudioEnergyAmount = limited == Self.defaultAudioEnergyAmount ? nil : limited
+        }
+    }
+    /// Nil at the default, so the key is only written once the user chose another amount.
+    private var storedAudioEnergyAmount: Double?
+    public static let defaultAudioEnergyAmount = 0.4
 
     public init() {}
 
-    /// Listed by hand because `storedAudioChannel` is saved as `audioChannel`. A value without a
-    /// case here would be neither saved nor loaded.
+    /// Listed by hand because the `stored…` values are saved under the names of their public
+    /// properties. A value without a case here would be neither saved nor loaded.
     enum CodingKeys: String, CodingKey {
         case scene, master, energy, subdivision, preferredNodeIdentity, manualIP, startStopSync, beatSource, xdjDeck
         case outputEnabled, blackout, output, audioDeviceUID
         case storedAudioChannel = "audioChannel"
+        case storedAudioOffsetMs = "audioOffsetMs"
+        case storedAudioEnergyAmount = "audioEnergyAmount"
     }
 
     public init(from decoder: Decoder) throws {
@@ -113,6 +139,8 @@ public struct Preferences: Codable, Equatable, Sendable {
         let device = try? c.decodeIfPresent(String.self, forKey: .audioDeviceUID)
         audioDeviceUID = device?.isEmpty == false ? device : nil
         audioChannel = (try? c.decodeIfPresent(Int.self, forKey: .storedAudioChannel)) ?? d.audioChannel
+        audioOffsetMs = (try? c.decodeIfPresent(Double.self, forKey: .storedAudioOffsetMs)) ?? d.audioOffsetMs
+        audioEnergyAmount = (try? c.decodeIfPresent(Double.self, forKey: .storedAudioEnergyAmount)) ?? d.audioEnergyAmount
     }
 }
 
