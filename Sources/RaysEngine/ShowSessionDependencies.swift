@@ -33,6 +33,8 @@ public protocol ShowEngine: AnyObject {
     func setLaserLook(_ look: LaserLook?)
     /// Raw control bytes that replace the look while set (the laser bench); nil returns to the look.
     func setLaserBench(_ bytes: [UInt8]?)
+    /// 0…1 the music adds on top of the Energy fader ("Music drives Energy"). See `LightEngine.setEnergyBoost`.
+    func setEnergyBoost(_ v: Double)
 }
 
 extension LightEngine: ShowEngine {}

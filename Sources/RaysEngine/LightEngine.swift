@@ -52,6 +52,8 @@ public final class LightEngine: @unchecked Sendable {
     private var lastScene: SceneID = .ambra
     private var params = SceneParameters()
     private var smoothedEnergy = 0.5
+    /// 0…1 added to the Energy fader before smoothing (see `setEnergyBoost`). Never saved, never in the snapshot.
+    private var energyBoost = 0.0
     private var lastTick: TimeInterval?
     private var master = 0.8
     private var levels = ShowSettings() {
@@ -322,6 +324,12 @@ public final class LightEngine: @unchecked Sendable {
 
     public func setMaster(_ v: Double) { queue.async { self.master = clamp01(v) } }
     public func setEnergy(_ v: Double) { queue.async { self.params.energy = clamp01(v) } }
+
+    /// "Music drives Energy": 0…1 that the music adds on top of the Energy fader (the Listen beat
+    /// source sends the bass energy it hears, about ten times a second). The lights and the laser are
+    /// rendered with `fader + boost`, limited to 1 and smoothed like a fader move. The fader itself,
+    /// its saved value and `EngineSnapshot.energy` do not change. 0 switches it off.
+    public func setEnergyBoost(_ v: Double) { queue.async { self.energyBoost = clamp01(v) } }
 
     public func setSubdivision(_ s: Subdivision, immediate: Bool = false) {
         queue.async {
@@ -632,8 +640,9 @@ public final class LightEngine: @unchecked Sendable {
     private func rigFrame(now: TimeInterval, beat: Double, tempo t: TempoSnapshot) -> RigFrame {
         let dt = lastTick.map { now - $0 } ?? 0
         lastTick = now
-        if dt > 0 { smoothedEnergy += (params.energy - smoothedEnergy) * (1 - exp(-dt / Self.energySmoothing)) }
-        if !smoothedEnergy.isFinite { smoothedEnergy = params.energy }
+        let energyTarget = clamp01(params.energy + energyBoost)
+        if dt > 0 { smoothedEnergy += (energyTarget - smoothedEnergy) * (1 - exp(-dt / Self.energySmoothing)) }
+        if !smoothedEnergy.isFinite { smoothedEnergy = energyTarget }
         sequencer.advance(beat: beat, bpm: t.bpm, now: now, gridTrusted: gridTrusted(t))
         if let s = sequencer.targetScene { lastScene = s }
         previewBlendActive = false

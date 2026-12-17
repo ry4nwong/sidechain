@@ -165,4 +165,90 @@ final class BeatSourceCompatibilityTests: XCTestCase {
         let empty = try JSONDecoder().decode(Preferences.self, from: Data(#"{"audioDeviceUID":""}"#.utf8))
         XCTAssertNil(empty.audioDeviceUID, "an empty identifier means the system output")
     }
+
+    // MARK: Listen tuning (offset and "Music drives Energy")
+
+    func testListenTuningDefaults() {
+        let p = Preferences()
+        XCTAssertEqual(p.audioOffsetMs, 0, "lights exactly on the beats heard")
+        XCTAssertEqual(p.audioEnergyAmount, 0.4)
+    }
+
+    func testPreferencesFromBeforeListenTuningDecodeAndGainNoKeys() throws {
+        // preferences.json as written by the build that could only show the level.
+        let old = #"""
+            {"scene":"pulse","master":0.4,"energy":0.7,"subdivision":"one","startStopSync":false,"beatSource":"audio",
+             "xdjDeck":0,"outputEnabled":false,"blackout":false,"audioDeviceUID":"BuiltInSpeakerDevice","audioChannel":1}
+            """#
+        let p = try JSONDecoder().decode(Preferences.self, from: Data(old.utf8))
+        XCTAssertEqual(p.beatSource, .audio)
+        XCTAssertEqual(p.audioDeviceUID, "BuiltInSpeakerDevice")
+        XCTAssertEqual(p.audioChannel, 1)
+        XCTAssertEqual(p.audioOffsetMs, 0)
+        XCTAssertEqual(p.audioEnergyAmount, 0.4)
+
+        let data = try JSONEncoder().encode(p)
+        let keys = Set(try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any]).keys)
+        let expected: Set<String> = [
+            "scene", "master", "energy", "subdivision", "startStopSync", "beatSource", "xdjDeck", "outputEnabled", "blackout",
+            "output", "audioDeviceUID", "audioChannel",
+        ]
+        XCTAssertEqual(keys, expected, "untouched tuning is not written")
+        XCTAssertEqual(try JSONDecoder().decode(Preferences.self, from: data), p)
+    }
+
+    func testListenTuningRoundTripsAndDefaultsAreNotWritten() throws {
+        var p = Preferences()
+        p.audioOffsetMs = -35
+        p.audioEnergyAmount = 0.75
+        let data = try JSONEncoder().encode(p)
+        let json = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        XCTAssertEqual(json["audioOffsetMs"] as? Double, -35)
+        XCTAssertEqual(json["audioEnergyAmount"] as? Double, 0.75)
+        let back = try JSONDecoder().decode(Preferences.self, from: data)
+        XCTAssertEqual(back, p)
+        XCTAssertEqual(back.audioOffsetMs, -35)
+        XCTAssertEqual(back.audioEnergyAmount, 0.75)
+
+        // "Off" is a choice, not the default: it is written.
+        p.audioEnergyAmount = 0
+        let off = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(p)) as? [String: Any])
+        XCTAssertEqual(off["audioEnergyAmount"] as? Double, 0)
+        XCTAssertEqual(try JSONDecoder().decode(Preferences.self, from: JSONEncoder().encode(p)).audioEnergyAmount, 0)
+
+        p.audioOffsetMs = 0
+        p.audioEnergyAmount = 0.4
+        let reset = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(p)) as? [String: Any])
+        XCTAssertNil(reset["audioOffsetMs"], "back at the default: not written")
+        XCTAssertNil(reset["audioEnergyAmount"], "back at the default: not written")
+        XCTAssertEqual(p, Preferences())
+    }
+
+    func testListenTuningIsLimited() {
+        var p = Preferences()
+        p.audioOffsetMs = 400
+        XCTAssertEqual(p.audioOffsetMs, 150)
+        p.audioOffsetMs = -400
+        XCTAssertEqual(p.audioOffsetMs, -150)
+        p.audioOffsetMs = .nan
+        XCTAssertEqual(p.audioOffsetMs, 0)
+        p.audioEnergyAmount = 3
+        XCTAssertEqual(p.audioEnergyAmount, 1)
+        p.audioEnergyAmount = -1
+        XCTAssertEqual(p.audioEnergyAmount, 0)
+        p.audioEnergyAmount = .infinity
+        XCTAssertEqual(p.audioEnergyAmount, 0.4, "not a number: the default")
+        XCTAssertEqual(Preferences.audioOffsetRange, AudioBeatFollower.offsetRange, "the follower applies the same limits")
+    }
+
+    func testGarbledListenTuningFallsBackToDefaults() throws {
+        let bad = #"{"beatSource":"audio","audioOffsetMs":"late","audioEnergyAmount":[1]}"#
+        let p = try JSONDecoder().decode(Preferences.self, from: Data(bad.utf8))
+        XCTAssertEqual(p.beatSource, .audio)
+        XCTAssertEqual(p.audioOffsetMs, 0)
+        XCTAssertEqual(p.audioEnergyAmount, 0.4)
+        let far = try JSONDecoder().decode(Preferences.self, from: Data(#"{"audioOffsetMs":9000,"audioEnergyAmount":-2}"#.utf8))
+        XCTAssertEqual(far.audioOffsetMs, 150)
+        XCTAssertEqual(far.audioEnergyAmount, 0)
+    }
 }

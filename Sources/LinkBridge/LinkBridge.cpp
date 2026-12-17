@@ -4,6 +4,7 @@
 #include <ableton/Link.hpp>
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <new>
 
@@ -16,6 +17,33 @@ struct LSLink
 
   ableton::Link link;
 };
+
+namespace
+{
+
+// Sets the tempo and moves the timeline so that the nearest beat at bar position
+// `beatInBar` (0..3) falls on `time` (Link clock). `time` may be a little in the
+// past or in the future: the timeline is linear, so the beat at "now" follows.
+void followBeatAt(LSLink &link, double bpm, int beatInBar, std::chrono::microseconds time)
+{
+  if (!std::isfinite(bpm) || beatInBar < 0 || beatInBar > 3)
+  {
+    return;
+  }
+  const double quantum = 4.0;
+  auto session = link.link.captureAppSessionState();
+  session.setTempo(std::clamp(bpm, 20.0, 999.0), time);
+  const double beat = session.beatAtTime(time, quantum);
+  const double target = std::round((beat - beatInBar) / quantum) * quantum + beatInBar;
+  // This is only fed by a fresh external beat source chosen by the user (the
+  // console's master deck, MIDI Clock, or the music heard by "Listen"). External
+  // clock bridging is the documented use of forceBeatAtTime; requestBeatAtTime
+  // would not align peers already in Link.
+  session.forceBeatAtTime(target, time, quantum);
+  link.link.commitAppSessionState(session);
+}
+
+} // namespace
 
 extern "C" {
 
@@ -99,21 +127,19 @@ void ls_link_set_tempo(LSLink *link, double bpm)
 
 void ls_link_follow_beat(LSLink *link, double bpm, int beatInBar)
 {
-  if (!link || !std::isfinite(bpm) || beatInBar < 0 || beatInBar > 3)
+  if (link)
   {
-    return;
+    followBeatAt(*link, bpm, beatInBar, link->link.clock().micros());
   }
-  const double quantum = 4.0;
-  const auto now = link->link.clock().micros();
-  auto session = link->link.captureAppSessionState();
-  session.setTempo(std::clamp(bpm, 20.0, 999.0), now);
-  const double beat = session.beatAtTime(now, quantum);
-  const double target = std::round((beat - beatInBar) / quantum) * quantum + beatInBar;
-  // This call is only fed by fresh, playing console-master beats (or an
-  // explicitly selected deck). External clock bridging is the documented use
-  // of forceBeatAtTime; requestBeatAtTime would not align peers already in Link.
-  session.forceBeatAtTime(target, now, quantum);
-  link->link.commitAppSessionState(session);
+}
+
+void ls_link_follow_beat_at(LSLink *link, double bpm, int beatInBar, int64_t hostTimeMicros)
+{
+  // Link's darwin clock cannot represent a time before the host clock started.
+  if (link && hostTimeMicros >= 0)
+  {
+    followBeatAt(*link, bpm, beatInBar, std::chrono::microseconds{hostTimeMicros});
+  }
 }
 
 } // extern "C"

@@ -94,6 +94,15 @@ fed into the Link timeline (`followBeat`) so the lights, Ableton Live and other 
 one grid. `MIDIClockParser` / `MIDIClockTempoSource` (RaysTempo) decode 24 ppqn clock; the app's
 `MIDIClockListener` runs only when the beat source is MIDI Clock.
 
+"Listen" follows the music the Mac plays. `AudioTapListener` (RaysApp, Core Audio process tap) hands
+mono audio with its host time to `AudioBeatPipeline` on the tap's analysis queue. There
+`AudioBeatAnalyzer` (RaysTempo) finds tempo and beats, and `AudioBeatFollower` (RaysTempo) decides
+for each beat whether the Link timeline already agrees or has to be moved. Beats go to Link with
+their own time (`LinkTempoSource.followBeat(bpm:beatInBar:atHostTime:)`, `ls_link_follow_beat_at`):
+audio host time in seconds and Link's clock in microseconds are the same mach clock. The bass
+energy the analyser hears reaches the engine as `setEnergyBoost`, added to the Energy fader before
+smoothing.
+
 ### Controllers
 
 Layouts are data: `Controllers/*.json` is bundled into `Resources/Controllers`, and

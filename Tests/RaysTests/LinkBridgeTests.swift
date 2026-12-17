@@ -47,6 +47,64 @@ final class LinkBridgeTests: XCTestCase {
         XCTAssertEqual(ls_link_capture(link, 4).tempo, 128, accuracy: 0.0001)
     }
 
+    /// A beat heard a moment ago (or due in a moment) is pinned to its own time, not to "now".
+    /// Not enabled, so the session is isolated from live peers.
+    func testFollowBeatAtPinsTheBeatToItsHostTime() throws {
+        let link = try XCTUnwrap(ls_link_create(120))
+        defer { ls_link_destroy(link) }
+        let start = ls_link_capture(link, 4).hostTimeMicros
+
+        /// Bar position Link must show in `state` when beat `beatInBar` (0...3) fell on `micros`.
+        func expected(_ state: LSLinkState, beatInBar: Double, at micros: Int64, bpm: Double) -> Double {
+            let beats = beatInBar + Double(state.hostTimeMicros - micros) / 1_000_000 * bpm / 60
+            let phase = beats.truncatingRemainder(dividingBy: 4)
+            return phase < 0 ? phase + 4 : phase
+        }
+        /// Distance between two bar positions, around the bar.
+        func distance(_ a: Double, _ b: Double) -> Double {
+            let d = abs(a - b).truncatingRemainder(dividingBy: 4)
+            return min(d, 4 - d)
+        }
+
+        // 300 ms in the past: by now the bar has moved on by 0.3 s of beats.
+        let past = start - 300_000
+        ls_link_follow_beat_at(link, 150, 2, past)
+        var state = ls_link_capture(link, 4)
+        XCTAssertEqual(state.tempo, 150, accuracy: 0.0001)
+        XCTAssertLessThan(distance(state.phase, expected(state, beatInBar: 2, at: past, bpm: 150)), 0.001)
+
+        // 200 ms in the future: the bar is still half a beat short of it.
+        let future = ls_link_capture(link, 4).hostTimeMicros + 200_000
+        ls_link_follow_beat_at(link, 150, 1, future)
+        state = ls_link_capture(link, 4)
+        XCTAssertLessThan(distance(state.phase, expected(state, beatInBar: 1, at: future, bpm: 150)), 0.001)
+
+        // Following again with the same beat changes nothing: the nearest matching beat is kept.
+        let beatBefore = state.beat, timeBefore = state.hostTimeMicros
+        ls_link_follow_beat_at(link, 150, 1, future)
+        state = ls_link_capture(link, 4)
+        let elapsedBeats = Double(state.hostTimeMicros - timeBefore) / 1_000_000 * 150 / 60
+        XCTAssertEqual(state.beat, beatBefore + elapsedBeats, accuracy: 0.001)
+
+        // Invalid input is ignored.
+        ls_link_follow_beat_at(link, 128, 7, future)
+        ls_link_follow_beat_at(link, .nan, 1, future)
+        ls_link_follow_beat_at(link, 128, 1, -5)
+        XCTAssertEqual(ls_link_capture(link, 4).tempo, 150, accuracy: 0.0001)
+    }
+
+    /// Link's clock on macOS is the mach host clock in microseconds: the clock of `systemUptime`,
+    /// which the audio tap and the beat analyser use in seconds.
+    func testLinkClockIsTheHostClockInMicroseconds() throws {
+        let link = try XCTUnwrap(ls_link_create(120))
+        defer { ls_link_destroy(link) }
+        let before = ProcessInfo.processInfo.systemUptime
+        let micros = ls_link_capture(link, 4).hostTimeMicros
+        let after = ProcessInfo.processInfo.systemUptime
+        XCTAssertGreaterThanOrEqual(Double(micros) / 1_000_000, before - 0.001)
+        XCTAssertLessThanOrEqual(Double(micros) / 1_000_000, after + 0.001)
+    }
+
     func testInvalidExternalTempoCannotPoisonTimeline() throws {
         let link = try XCTUnwrap(ls_link_create(.nan))
         defer { ls_link_destroy(link) }
