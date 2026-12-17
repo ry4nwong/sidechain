@@ -285,11 +285,30 @@ struct TempoFollower: Sendable {
     /// Mean onset strength below which the audio counts as having no beat at all.
     static let minActivity = 0.01
 
+    /// A different tempo has to score at least this share of what the current one usually scores.
+    static let jumpShare = 0.5
+    /// Share of the usual score below which a close measurement does not move the tempo, and
+    /// from which it moves it fully.
+    static let doubtfulScore = 0.5
+    static let clearScore = 0.8
+    /// Measurements (30 s) the held tempo is averaged over, and how far (BPM) the tempo may be
+    /// from that mean before the mean starts over.
+    static let steadyLength = 60
+    static let steadyRange = 0.3
+
     private(set) var bpm: Double?
     private var candidate = 0.0
     private var candidateCount = 0
+    /// What a close measurement usually scores (running mean).
+    private var usualScore = 0.0
+    /// Mean of the tempo over up to `steadyLength` measurements, restarted when the tempo moves.
+    private var steady = 0.0
+    private var steadyCount = 0
 
-    mutating func update(_ measurement: TempoMeasurement) -> Outcome {
+    /// `holding`: the beat grid is trusted but the music is not confirming it right now (a
+    /// breakdown). The tempo then rests at its long-term mean, unless a measurement is as clear
+    /// as they usually are.
+    mutating func update(_ measurement: TempoMeasurement, holding: Bool = false) -> Outcome {
         guard measurement.activity >= Self.minActivity else {
             candidateCount = 0
             return bpm == nil ? .searching : .unreliable
@@ -308,10 +327,10 @@ struct TempoFollower: Sendable {
         let closeFits = measurement.closeScore >= Self.keepScore
         if closeFits, abs(measurement.bestBPM - current) <= Self.closeRange {
             candidateCount = 0
-            bpm = current + 0.5 * (measurement.bestBPM - current)
+            follow(measurement.bestBPM, score: measurement.bestScore, holding: holding)
             return .steady
         }
-        if strong {
+        if strong, measurement.bestScore >= Self.jumpShare * usualScore {
             let near = abs(measurement.bestBPM / current - 1) <= Self.faderRange
             let convincing = near || !closeFits || measurement.bestScore >= Self.farAdvantage * measurement.closeScore
             if convincing {
@@ -323,8 +342,31 @@ struct TempoFollower: Sendable {
             candidateCount = 0
         }
         guard closeFits, let close = measurement.closeBPM else { return .unreliable }
-        bpm = current + 0.5 * (close - current)
+        follow(close, score: measurement.closeScore, holding: holding)
         return .steady
+    }
+
+    /// Moves towards a tempo measured close by: half way when the measurement scores as it
+    /// usually does, less when it scores worse, not at all at half the usual score. A window
+    /// that is mostly breakdown, or in which the beat has only just come back, says little about
+    /// the tempo; a fader move in the middle of a drop keeps scoring well.
+    private mutating func follow(_ measured: Double, score: Double, holding: Bool) {
+        guard let current = bpm else { return }
+        let usual = usualScore > 0 ? score / usualScore : 1
+        let clear = min(1, max(0, (usual - Self.doubtfulScore) / (Self.clearScore - Self.doubtfulScore)))
+        if holding, clear < 1 {
+            bpm = steady
+            return
+        }
+        let next = current + 0.5 * clear * (measured - current)
+        bpm = next
+        usualScore += (usualScore > 0 ? 0.1 * clear : 1) * (score - usualScore)
+        guard clear > 0 else { return }
+        // The mean of the tempo since it last moved for real. Single measurements wander by a
+        // tenth of a BPM with the drum pattern; over 55 s of coasting that would be 40 ms.
+        if abs(next - steady) > Self.steadyRange { steadyCount = 0 }
+        steadyCount = min(steadyCount + 1, Self.steadyLength)
+        steady += (next - steady) / Double(steadyCount)
     }
 
     /// Counts consecutive measurements that agree on a candidate.
@@ -340,6 +382,9 @@ struct TempoFollower: Sendable {
 
     private mutating func adopt(_ value: Double) -> Outcome {
         bpm = value
+        steady = value
+        steadyCount = 1
+        usualScore = 0
         candidateCount = 0
         return .jumped
     }

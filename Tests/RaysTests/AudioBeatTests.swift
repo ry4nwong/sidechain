@@ -66,6 +66,17 @@ struct DrumSynth {
         }
     }
 
+    /// Noise that grows from nothing to `gain`: the sweep before a drop.
+    mutating func riser(from: Double, to: Double, gain: Float) {
+        let start = max(0, Int(from * Self.sampleRate))
+        let end = min(samples.count, Int(to * Self.sampleRate))
+        guard start < end else { return }
+        for i in start..<end {
+            let progress = Float(i - start) / Float(end - start)
+            samples[i] += gain * progress * progress * noise()
+        }
+    }
+
     mutating func whiteNoise(gain: Float = 0.3) {
         for i in samples.indices { samples[i] += gain * noise() }
     }
@@ -417,4 +428,167 @@ final class AudioBeatTests: XCTestCase {
         XCTAssertTrue(analyzer.status.level.isFinite)
         XCTAssertTrue(analyzer.status.energy.isFinite)
     }
+
+    // Holding the grid.
+
+    /// Feeds `samples` and returns the beats, the times at which `locked` was false, and the
+    /// range of tempos reported, all from `after` on.
+    private func observe(
+        _ analyzer: inout AudioBeatAnalyzer, _ samples: [Float], after: Double
+    ) -> (events: [AudioBeatEvent], unlocked: [Double], bpm: ClosedRange<Double>) {
+        var events: [AudioBeatEvent] = []
+        var unlocked: [Double] = []
+        var lowest = Double.infinity
+        var highest = -Double.infinity
+        var index = 0
+        while index < samples.count {
+            let end = min(index + 512, samples.count)
+            events += analyzer.process(Array(samples[index..<end]), at: Double(index) / sampleRate)
+            let time = Double(end) / sampleRate
+            if time >= after {
+                if !analyzer.status.locked { unlocked.append(time) }
+                if let bpm = analyzer.status.bpm {
+                    lowest = min(lowest, bpm)
+                    highest = max(highest, bpm)
+                }
+            }
+            index = end
+        }
+        return (events.filter { $0.time >= after }, unlocked, lowest...max(lowest, highest))
+    }
+
+    /// Distance of every event from a grid of `bpm` through `anchor`: the largest, in seconds.
+    private func worstGridError(_ events: [AudioBeatEvent], bpm: Double, anchor: Double) -> Double {
+        let period = 60 / bpm
+        var worst = 0.0
+        for event in events {
+            let beats = (event.time - anchor) / period
+            worst = max(worst, abs(beats - beats.rounded()) * period)
+        }
+        return worst
+    }
+
+    /// Loud hits that belong to no grid: snares and kicks at irregular places between the beats.
+    private func scatter(_ synth: inout DrumSynth, from start: Double, to end: Double, bpm: Double, anchor: Double) {
+        let period = 60 / bpm
+        let places: [Double] = [0.31, 1.64, 2.42, 4.71, 5.28, 7.6, 8.37, 10.69, 11.45, 13.3, 14.72, 16.36]
+        var bar = ((start - anchor) / period / 16).rounded(.up) * 16
+        while anchor + bar * period < end {
+            for (index, place) in places.enumerated() {
+                let time = anchor + (bar + place) * period
+                guard time >= start, time < end else { continue }
+                if index % 3 == 0 { synth.kick(at: time, gain: 0.7) } else { synth.snare(at: time, gain: 0.45) }
+            }
+            bar += 16
+        }
+    }
+
+    func testAFillARiserAndSilenceDoNotMoveTheGrid() {
+        // 20 s of beat, a 4 s fill of off-grid hits under a noise riser, 6 s of silence, then the
+        // beat again where it would have been.
+        let bpm = 140.0
+        let anchor = 0.1
+        var synth = DrumSynth(seconds: 42)
+        let beats = DrumSynth.beats(bpm: bpm, from: anchor, to: 42)
+        let first = beats.filter { $0 < 20 }
+        let returning = beats.filter { $0 >= 30 }
+        synth.halfTime(beats: first, bpm: bpm)
+        synth.halfTime(beats: returning, bpm: bpm, firstIndex: first.count + beats.filter { $0 >= 20 && $0 < 30 }.count)
+        scatter(&synth, from: 20, to: 24, bpm: bpm, anchor: anchor)
+        synth.riser(from: 20, to: 24, gain: 0.3)
+        var analyzer = AudioBeatAnalyzer(sampleRate: sampleRate)
+        let seen = observe(&analyzer, synth.samples, after: 8)
+        XCTAssertLessThan(worstGridError(seen.events, bpm: bpm, anchor: anchor), 0.025)
+        XCTAssertEqual(seen.unlocked, [], "the grid stays trusted through the fill and the silence")
+        XCTAssertEqual(Double(seen.events.count), 34 * bpm / 60, accuracy: 1.5, "one beat per beat, also while holding")
+        for (a, b) in zip(seen.events, seen.events.dropFirst()) { XCTAssertEqual(b.beatIndex, a.beatIndex + 1) }
+        XCTAssertGreaterThan(seen.bpm.lowerBound, bpm - 0.3)
+        XCTAssertLessThan(seen.bpm.upperBound, bpm + 0.3)
+    }
+
+    func testScatteredHitsDoNotDragAHeldGrid() {
+        // The drums stop and 16 s of loud hits at irregular places follow: nothing to follow.
+        let bpm = 128.0
+        let anchor = 0.1
+        var synth = DrumSynth(seconds: 40)
+        let beats = DrumSynth.beats(bpm: bpm, from: anchor, to: 40)
+        for beat in beats where beat < 16 || beat >= 32 {
+            synth.kick(at: beat)
+            synth.hat(at: beat + 30 / bpm)
+        }
+        scatter(&synth, from: 16, to: 32, bpm: bpm, anchor: anchor)
+        var analyzer = AudioBeatAnalyzer(sampleRate: sampleRate)
+        let seen = observe(&analyzer, synth.samples, after: 8)
+        XCTAssertLessThan(worstGridError(seen.events, bpm: bpm, anchor: anchor), 0.025)
+        XCTAssertEqual(seen.unlocked, [])
+    }
+
+    func testAPhaseJumpIsFoundWithinSeconds() {
+        // Same tempo, but the music restarts a third or half a beat later (a cue jump, a new track).
+        for (shift, fourOnTheFloor) in [(1.0 / 3, false), (0.5, false), (1.0 / 3, true), (0.5, true)] {
+            let bpm = 140.0
+            let period = 60 / bpm
+            let jumpAt = 16.0
+            var synth = DrumSynth(seconds: jumpAt + 10)
+            let before = DrumSynth.beats(bpm: bpm, from: 0.1, to: jumpAt - 0.2)
+            let newAnchor = 0.1 + (Double(before.count) + shift) * period
+            let after = DrumSynth.beats(bpm: bpm, from: newAnchor, to: jumpAt + 10)
+            if fourOnTheFloor {
+                for beat in before + after {
+                    synth.kick(at: beat)
+                    synth.hat(at: beat + period / 2)
+                }
+            } else {
+                synth.halfTime(beats: before, bpm: bpm)
+                synth.halfTime(beats: after, bpm: bpm)
+            }
+            var analyzer = AudioBeatAnalyzer(sampleRate: sampleRate)
+            let split = Int((jumpAt + 4) * sampleRate)
+            _ = observe(&analyzer, Array(synth.samples[..<split]), after: 0)
+            var late: [AudioBeatEvent] = []
+            var unlocked = 0
+            var index = split
+            while index < synth.samples.count {
+                let end = min(index + 512, synth.samples.count)
+                late += analyzer.process(Array(synth.samples[index..<end]), at: Double(index) / sampleRate)
+                if !analyzer.status.locked { unlocked += 1 }
+                index = end
+            }
+            let what = "jump of \(shift) beat, four on the floor: \(fourOnTheFloor)"
+            XCTAssertEqual(unlocked, 0, "locked from 4 s after a \(what)")
+            XCTAssertGreaterThan(late.count, 8)
+            XCTAssertLessThan(worstGridError(late, bpm: bpm, anchor: newAnchor), 0.025, "on the new grid 4 s after a \(what)")
+        }
+    }
+
+    func testTheLockIsGivenUpAfterALongHoldAndFoundAgain() {
+        // 128 beats without any confirmation is the limit (55 s at 140 BPM).
+        let bpm = 140.0
+        var synth = DrumSynth(seconds: 90)
+        let beats = DrumSynth.beats(bpm: bpm, from: 0.1, to: 90)
+        synth.halfTime(beats: beats.filter { $0 < 14 }, bpm: bpm)
+        // The music comes back a third of a beat off the old grid.
+        let again = DrumSynth.beats(bpm: bpm, from: 78 + 0.14, to: 90)
+        synth.halfTime(beats: again, bpm: bpm)
+        var analyzer = AudioBeatAnalyzer(sampleRate: sampleRate)
+        var lockedAt: [Double: Bool] = [:]
+        var index = 0
+        var events: [AudioBeatEvent] = []
+        while index < synth.samples.count {
+            let end = min(index + 512, synth.samples.count)
+            events += analyzer.process(Array(synth.samples[index..<end]), at: Double(index) / sampleRate)
+            lockedAt[(Double(end) / sampleRate).rounded()] = analyzer.status.locked
+            index = end
+        }
+        XCTAssertEqual(lockedAt[13], true)
+        XCTAssertEqual(lockedAt[40], true, "26 s into the silence the grid is still trusted")
+        XCTAssertEqual(lockedAt[64], true, "50 s into the silence")
+        XCTAssertEqual(lockedAt[74], false, "60 s into the silence it no longer is")
+        XCTAssertEqual(lockedAt[77], false)
+        XCTAssertEqual(lockedAt[86], true, "found again 8 s after the music returns")
+        XCTAssertLessThan(worstGridError(events.filter { $0.time >= 86 }, bpm: bpm, anchor: 78.14), 0.025)
+        // Beats never stop coming.
+        XCTAssertEqual(Double(events.filter { $0.time >= 14 && $0.time < 78 }.count), 64 * bpm / 60, accuracy: 2)
+    }
+
 }

@@ -52,6 +52,8 @@ public struct AudioBeatAnalyzer: Sendable {
     /// Seconds from the start of a drum hit to the frame its onset is counted in: the hop that
     /// contains it, plus the filters. Measured with synthetic kicks; real ones differ by a few ms.
     static let onsetLatency = 0.011
+    /// A change of the tempo between two measurements (BPM) that is more than measurement noise.
+    static let tempoMove = 0.15
     /// A buffer time further than this from the expected one is a gap, not jitter.
     static let clockTolerance = 0.05
 
@@ -144,12 +146,16 @@ public struct AudioBeatAnalyzer: Sendable {
         highHistory.append(frame.high)
         let due = lowHistory.total % measureEvery == 0
         if due, let measurement = estimator.measure(low: lowHistory, high: highHistory, near: follower.bpm) {
-            let outcome = follower.update(measurement)
+            let before = follower.bpm
+            let outcome = follower.update(measurement, holding: tracker.locked && tracker.confirmation == 0)
             if let bpm = follower.bpm {
+                let period = 60 / bpm * frameRate
+                // A tempo on the move (the fader) is followed closely, not held against.
+                if let before, abs(bpm - before) > Self.tempoMove { tracker.loosen() }
                 if outcome == .unreliable {
-                    tracker.miss()
+                    tracker.hold(newest: lowHistory.total - 1, period: period)
                 } else {
-                    tracker.correct(low: lowHistory, high: highHistory, period: 60 / bpm * frameRate, snap: outcome == .jumped)
+                    tracker.correct(low: lowHistory, high: highHistory, period: period, restart: outcome == .jumped)
                 }
             }
         }
