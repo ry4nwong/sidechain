@@ -196,8 +196,11 @@ struct EnergyMeter: Sendable {
     /// 0…1: recent bass level against its running peak.
     private(set) var energy = 0.0
 
-    /// Bass quieter than this (RMS, -40 dBFS) never reads as full energy.
-    static let bassFloor = 0.01
+    /// Bass quieter than this (RMS, about -22 dBFS) never reads as full energy. Without a floor this
+    /// high the first bass of a track reads as 1.0 until a louder section arrives: measured on a
+    /// mastered dubstep track, the intro's bass is near 0.02 and the drop's above 0.2. A set played
+    /// 10 dB quieter than that still reaches 1.0 on its drops.
+    static let bassFloor = 0.08
 
     private var window: [Double]
     private var index = 0
