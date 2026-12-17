@@ -81,7 +81,9 @@ UDP sends are non-blocking already; `DMXUSBProDriver` and `OpenDMXDriver` hand e
 their own serial writer queue (latest frame only, through `LatestMailbox`) and return at once. A write error is
 reported as `sendError` on the next frame, which closes the driver so the engine reopens it;
 `close()` writes the last queued frame before closing the port, so the black frames sent on
-disarm, sleep and quit reach the widget.
+disarm, sleep and quit reach the widget. An Open DMX cable has no memory, so `OpenDMXDriver`'s
+writer also sends the last frame again when the engine has sent nothing for 38 ms, from the
+first frame until `close()`: with output off the fixtures keep receiving black.
 
 ### Tempo sources
 

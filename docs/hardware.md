@@ -33,10 +33,12 @@ What is and isn't known:
   millisecond each); the FTDI latency timer can only be tuned through FTDI's proprietary D2XX
   library, which RAYS does not use. Long breaks are legal, but if the built-in driver handles
   them badly the result is flicker, dropped channels or no output at all.
-- The cable only carries a signal while the output is on. When it is turned off (or RAYS quits)
-  a black frame is sent and then the line goes silent. A fixture then does what it is set to do
-  without DMX: hold the last frame, go dark, or run its own programme. Check that setting,
-  above all on lasers.
+- The cable has no memory, so RAYS keeps the line alive: from the first time the output is
+  turned on, the last frame is sent again about 26 times a second for as long as RAYS is open
+  (a black frame while the output is off). Before that first time, when RAYS quits or the Mac
+  sleeps, and after the cable was unplugged, the line is silent until the output is on again.
+  A fixture without DMX does what it is set to do: hold the last frame, go dark, or run its own
+  programme. Check that setting, above all on lasers.
 - A DMX USB Pro and an Open DMX cable can't be told apart in the device list. With the wrong
   type chosen nothing useful reaches the lights.
 - If a frame can't be sent within 100 ms the port is closed and reopened two seconds later; the

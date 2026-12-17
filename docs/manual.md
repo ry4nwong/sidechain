@@ -66,7 +66,7 @@ Open **Setup → Network** and pick a **Protocol**:
 - **DMX USB Pro** for ENTTEC DMX USB Pro and compatible widgets (DMXking ultraDMX Pro/Micro).
 - **Open DMX cable** for FTDI cables without a processor (ENTTEC Open DMX USB, DSD TECH SH-RS09B).
   Experimental and not yet tested on hardware: [docs/hardware.md](hardware.md#dmx-outputs) says what
-  to expect.
+  to expect, and when the DMX line is silent.
 
 Changing protocol turns the output off. Turn it back on when you're ready.
 

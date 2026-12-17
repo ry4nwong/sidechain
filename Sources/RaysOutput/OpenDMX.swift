@@ -5,8 +5,9 @@ import Foundation
 /// wired straight to an RS-485 driver). They have no processor: the computer makes the DMX512
 /// signal itself, as plain serial at 250000 baud, 8 data bits, no parity, 2 stop bits. Every
 /// frame is a break (line held low), a mark-after-break (line high), the start code 0x00 and up
-/// to 512 slots. Fixtures expect the frame again and again; the engine sends one 30 times a
-/// second while output is on, and nothing leaves the cable otherwise.
+/// to 512 slots. Fixtures expect the frame again and again: the engine sends one 30 times a
+/// second while output is on, and from then on the driver repeats the last one for as long as
+/// the port is open. Nothing leaves the cable before the engine's first frame.
 ///
 /// Experimental: written from the DMX512 standard (ANSI E1.11) and not yet tested on hardware.
 public enum OpenDMX {
@@ -37,6 +38,13 @@ public enum OpenDMX {
     /// frame fails, the port closes and the engine reopens it later. This also bounds how long
     /// blackout or shutdown can wait for the cable.
     public static let frameTimeout: TimeInterval = 0.1
+    /// When no frame was sent for this long, the last one is sent again: about 26 frames a second
+    /// while the engine is not sending (output turned off). It is longer than an engine frame
+    /// (33 ms), so nothing is repeated while the engine sends, and longer than a frame needs on
+    /// the wire. A cable has no memory: without this the DMX line goes silent the moment output
+    /// is turned off, and a fixture without DMX may start its own programme. For a laser that is
+    /// the wrong thing to happen when the lights are switched off.
+    public static let repeatInterval: TimeInterval = 0.038
 
     /// Time `bytes` bytes take on the wire. A full frame (start code + 512 slots) is 22.6 ms, so
     /// a cable carries about 38 frames a second at most.
@@ -275,38 +283,69 @@ public final class POSIXOpenDMXPort: OpenDMXPort, @unchecked Sendable {
     }
 }
 
-/// Sends Open DMX frames through a port on its own serial queue, newest frame only.
+/// Sends Open DMX frames through a port on its own serial queue, newest frame only, and keeps
+/// the line alive by repeating the last one.
 ///
 /// `submit` stores the slots in a `LatestMailbox` and returns at once: a frame not yet sent is
 /// replaced by the next one. A full frame takes about 23 ms on the wire and the engine makes one
 /// every 33 ms, so the cable keeps up when all is well; when it doesn't, frames are skipped
-/// instead of piling up, and the engine never waits. The port is only touched on `queue`. A
-/// send error closes the port and is kept, under `lock`, until the driver collects it with
-/// `takeFailure()`.
+/// instead of piling up, and the engine never waits.
 ///
-/// `@unchecked Sendable`: `port` is only used on `queue` (every method reaches it through
-/// `queue.sync` or a drain scheduled on `queue`), `failure` only under `lock`, and `mailbox` is
-/// itself thread-safe. The other stored properties are immutable.
+/// Keep-alive: every frame sent re-arms one one-shot timer for `repeatInterval` after the moment
+/// that send began. If nothing else was sent by then, the timer sends the newest frame again
+/// (and so re-arms itself). There is only ever that one timer and one mailbox drain waiting on
+/// the queue, however slow the cable is. Nothing is repeated before the first `submit`, after
+/// `close`, or after a send error; `open` starts silent.
+///
+/// The port is only touched on `queue`. A send error closes the port and is kept, under `lock`,
+/// until the driver collects it with `takeFailure()`.
+///
+/// `@unchecked Sendable`: `port` and `lastFrame` are only used on `queue` (every method reaches
+/// them through `queue.sync`, a drain scheduled on `queue`, or the timer, whose handler runs on
+/// `queue`), `failure` and `stopping` only under `lock`, and `mailbox` is itself thread-safe.
+/// The other stored properties are immutable; `timer` is only rescheduled on `queue`.
 final class OpenDMXFrameWriter: @unchecked Sendable {
     private let port: OpenDMXPort
     private let queue = DispatchQueue(label: "rays.opendmx.writer", qos: .userInteractive)
     private let mailbox = LatestMailbox<[UInt8]>()
     private let lock = NSLock()
     private var failure: String?
+    /// True from the moment `close` is called until the next `open`: a repeat that is already
+    /// due then does nothing, so `close` never waits for an extra frame.
+    private var stopping = false
+    /// nil = never repeat.
+    private let repeatInterval: TimeInterval?
+    private let timer: DispatchSourceTimer
+    /// The frame to repeat: the last one sent. nil before the first frame, after `close` and
+    /// after an error.
+    private var lastFrame: [UInt8]?
 
-    init(port: OpenDMXPort) { self.port = port }
+    init(port: OpenDMXPort, repeatInterval: TimeInterval? = OpenDMX.repeatInterval) {
+        self.port = port
+        self.repeatInterval = repeatInterval.flatMap { $0 > 0 ? $0 : nil }
+        timer = DispatchSource.makeTimerSource(queue: queue)
+        timer.schedule(deadline: .distantFuture)
+        timer.setEventHandler { [weak self] in self?.repeatLastFrame() }
+        timer.resume()
+    }
+
+    deinit { timer.cancel() }
 
     func open(path: String) throws {
         try queue.sync {
             _ = mailbox.take()
-            lock.lock(); failure = nil; lock.unlock()
+            stopRepeating()
+            lock.lock()
+            failure = nil
+            stopping = false
+            lock.unlock()
             try port.open(path: path)
         }
     }
 
     /// Queues the slots of one universe; never waits for the cable.
     func submit(_ slots: [UInt8]) {
-        mailbox.post(slots, on: queue) { [self] in send($0) }
+        mailbox.post(slots, on: queue) { [self] in send(OpenDMX.frame($0)) }
     }
 
     /// The first send error since the last call, if any.
@@ -317,12 +356,14 @@ final class OpenDMXFrameWriter: @unchecked Sendable {
         return f
     }
 
-    /// Sends the frame still queued (the blackout frame when output was just disarmed), then
-    /// closes the port. Waits at most for the frame being sent, that last one, and the port's
-    /// own close, each bounded by the port's frame budget.
+    /// Sends the frame still queued (the blackout frame when output was just disarmed), stops
+    /// the repeat, then closes the port. Waits at most for the frame being sent, that last one,
+    /// and the port's own close, each bounded by the port's frame budget.
     func close() {
+        lock.lock(); stopping = true; lock.unlock()
         queue.sync {
-            if let last = mailbox.take() { send(last) }
+            if let last = mailbox.take() { send(OpenDMX.frame(last)) }
+            stopRepeating()
             port.close()
         }
     }
@@ -330,17 +371,51 @@ final class OpenDMXFrameWriter: @unchecked Sendable {
     /// Returns once every frame submitted so far has been sent or dropped.
     func waitUntilIdle() { queue.sync {} }
 
+    /// Whether a frame is being kept alive (tests). Waits for the writer queue.
+    var isRepeating: Bool { queue.sync { lastFrame != nil && repeatInterval != nil } }
+
+    /// Whether `close` has been called since the last `open`. Never waits.
+    var isStopping: Bool {
+        lock.lock(); defer { lock.unlock() }
+        return stopping
+    }
+
+    /// Queues the repeat as if its timer had fired just now (tests): it runs behind whatever
+    /// the writer is doing, which is how a repeat comes due during a slow send.
+    func fireRepeatTimerForTesting() { queue.async { [self] in repeatLastFrame() } }
+
     /// On `queue` only.
-    private func send(_ slots: [UInt8]) {
+    private func send(_ frame: [UInt8]) {
         guard port.isOpen else { return }
+        let began = DispatchTime.now()
         do {
-            try port.send(frame: OpenDMX.frame(slots))
+            try port.send(frame: frame)
+            lastFrame = frame
+            if let repeatInterval { timer.schedule(deadline: began + repeatInterval, leeway: .milliseconds(1)) }
         } catch {
             lock.lock()
             if failure == nil { failure = error.localizedDescription }
             lock.unlock()
+            stopRepeating()
             port.close()  // unplugged or stalled: later frames are dropped until the driver reopens
         }
+    }
+
+    /// Timer handler, on `queue` only. A frame the engine has just submitted goes out instead of
+    /// the old one, so a repeat never delays new data.
+    private func repeatLastFrame() {
+        guard !isStopping, port.isOpen else { return }
+        if let newer = mailbox.take() {
+            send(OpenDMX.frame(newer))
+        } else if let lastFrame {
+            send(lastFrame)
+        }
+    }
+
+    /// On `queue` only.
+    private func stopRepeating() {
+        lastFrame = nil
+        timer.schedule(deadline: .distantFuture)
     }
 }
 
@@ -352,9 +427,11 @@ final class OpenDMXFrameWriter: @unchecked Sendable {
 /// `sendDMX`, which then closes the driver so the engine reopens it later. `close()` sends the
 /// last queued frame first, so the black frames sent on disarm reach the cable.
 ///
-/// Opening sends nothing, and the cable only carries a signal while the engine calls `sendDMX`:
-/// when output is off the DMX line is silent, and each fixture then does what it is set to do
-/// without DMX.
+/// Opening sends nothing. From the first `sendDMX` on, the writer repeats the last frame (see
+/// `OpenDMX.repeatInterval`) until the driver is closed, so the black frame sent on disarm keeps
+/// reaching the fixtures while output is off. The line is silent before the first frame, after
+/// `close` (quit, sleep, another driver or device chosen) and after a reopen, until the engine
+/// sends again; each fixture then does what it is set to do without DMX.
 ///
 /// DMX USB Pro widgets and Open DMX cables both appear as `/dev/cu.usbserial-*` and can't be told
 /// apart from there, so the user chooses the driver in Setup.
@@ -388,11 +465,12 @@ public final class OpenDMXDriver: OutputDriver {
     public private(set) var availableDevices: [String] = []
     private var lastScan: TimeInterval = -.infinity
 
+    /// `repeatInterval`: how long after the last frame it is sent again; nil never repeats.
     public init(
         port: OpenDMXPort = POSIXOpenDMXPort(), devices: @escaping () -> [String] = { DMXUSBPro.candidateDevices() },
-        configuration: Configuration = Configuration()
+        configuration: Configuration = Configuration(), repeatInterval: TimeInterval? = OpenDMX.repeatInterval
     ) {
-        self.writer = OpenDMXFrameWriter(port: port)
+        self.writer = OpenDMXFrameWriter(port: port, repeatInterval: repeatInterval)
         self.devices = devices
         self.configuration = configuration
     }
@@ -426,7 +504,14 @@ public final class OpenDMXDriver: OutputDriver {
         openPath = nil
     }
 
+    /// Called by the engine every frame, output on or off. While output is off nobody calls
+    /// `sendDMX`, so this is where a repeat that failed (cable unplugged) is noticed: the driver
+    /// closes and the engine reopens it on its retry interval.
     public func pollIfDue(now: TimeInterval) {
+        if isOpen, let failure = writer.takeFailure() {
+            sendError = failure
+            close()
+        }
         guard now - lastScan >= 2 else { return }
         lastScan = now
         availableDevices = devices()
@@ -470,6 +555,12 @@ public final class OpenDMXDriver: OutputDriver {
 
     /// Returns once every frame sent so far has reached the port (tests).
     func waitForPendingWrites() { writer.waitUntilIdle() }
+    /// Whether the writer is keeping a frame alive (tests).
+    var isRepeatingLastFrame: Bool { writer.isRepeating }
+    /// Whether `close` has reached the writer (tests; safe from any thread).
+    var isWriterStopping: Bool { writer.isStopping }
+    /// Makes the repeat come due now, behind the frame being sent (tests).
+    func fireRepeatTimerForTesting() { writer.fireRepeatTimerForTesting() }
 
     public func diagnosis(now: TimeInterval) -> [String] {
         var out: [String] = []

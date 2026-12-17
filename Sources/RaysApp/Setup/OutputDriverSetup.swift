@@ -111,7 +111,7 @@ struct OutputDriverSetup: View {
         serialDevicePicker(output.openDMX.devicePath) { path in update { $0.openDMX.devicePath = path } }
         patchUniversePicker(output.openDMX.universe) { universe in update { $0.openDMX.universe = universe } }
         Text(
-            "Open DMX cables (ENTTEC Open DMX USB, DSD TECH SH-RS09B and other FTDI cables without a processor) through macOS's FTDI serial driver. The Mac makes the DMX signal itself, and only while the output is on."
+            "Open DMX cables (ENTTEC Open DMX USB, DSD TECH SH-RS09B and other FTDI cables without a processor) through macOS's FTDI serial driver. The Mac makes the DMX signal itself: from the first time the output is turned on, the cable keeps sending the last frame for as long as RAYS is open (black while the output is off). Before that, and when RAYS quits, the line is silent and each fixture does whatever it does without DMX."
         )
         .font(.system(size: 11.5)).foregroundStyle(Theme.tertiary).fixedSize(horizontal: false, vertical: true)
         Text(
