@@ -130,6 +130,12 @@ struct PatchEditor: View {
                     PresetRow(title: VarytecRig.fullRigTitle, lines: VarytecRig.fullRigInstructions) {
                         draft = VarytecRig.referenceRig(universe: nodeUniverse)
                     }
+                    // Offered only when the laser's profile is installed (it ships in Profiles/).
+                    if library.profile(id: LaserRig.profileID) != nil {
+                        PresetRow(title: LaserRig.laserOnlyTitle, lines: LaserRig.laserOnlyInstructions) {
+                            draft = LaserRig.laserOnlyPatch(universe: nodeUniverse)
+                        }
+                    }
                 }
                 .padding(.top, 8)
             }

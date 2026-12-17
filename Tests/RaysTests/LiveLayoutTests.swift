@@ -6,7 +6,7 @@ final class LiveLayoutTests: XCTestCase {
         let layout = LiveLayout.standard
         XCTAssertEqual(layout.visiblePanels, [.tempo, .stage, .scenes, .customScenes, .performance])
         XCTAssertEqual(layout.rows.map { $0.map(\.panel) }, [[.tempo, .stage], [.scenes], [.customScenes], [.performance]])
-        XCTAssertTrue(layout.hiddenPanels.isEmpty)
+        XCTAssertEqual(layout.hiddenPanels, [.laser], "the Laser panel is added by hand in Layout mode")
     }
 
     func testRowsWrapWhenTheNextPanelDoesNotFit() {
@@ -48,7 +48,7 @@ final class LiveLayoutTests: XCTestCase {
         layout.hide(.performance)
         XCTAssertTrue(layout.contains(.performance))
         layout.hide(.tempo)
-        XCTAssertEqual(layout.hiddenPanels, [.tempo])
+        XCTAssertEqual(layout.hiddenPanels, [.tempo, .laser])
         layout.show(.tempo)
         XCTAssertEqual(layout.visiblePanels.last, .tempo)
 
@@ -78,6 +78,44 @@ final class LiveLayoutTests: XCTestCase {
 
     /// The raw values are written to the preferences: renaming a case would reset saved layouts.
     func testStoredPanelNamesAreStable() {
-        XCTAssertEqual(LivePanel.allCases.map(\.rawValue), ["tempo", "stage", "scenes", "customScenes", "performance"])
+        XCTAssertEqual(LivePanel.allCases.map(\.rawValue), ["tempo", "stage", "scenes", "customScenes", "performance", "laser"])
+    }
+
+    /// The Laser panel is in no preset: it is shown from Layout mode, lands at the end at full width, can
+    /// be hidden again, and is saved with the layout.
+    func testLaserPanelStartsHiddenAndCanBeAdded() throws {
+        for preset in LiveLayout.Preset.allCases { XCTAssertFalse(preset.layout.contains(.laser), "\(preset)") }
+        XCTAssertTrue(LivePanel.laser.canHide)
+        XCTAssertFalse(LivePanel.laser.fillsHeight)
+
+        var layout = LiveLayout.standard
+        layout.show(.laser)
+        XCTAssertEqual(layout.visiblePanels.last, .laser)
+        XCTAssertEqual(layout.span(of: .laser), LiveLayout.columns)
+        XCTAssertTrue(layout.hiddenPanels.isEmpty)
+        let data = try JSONEncoder().encode(layout)
+        XCTAssertEqual(try JSONDecoder().decode(LiveLayout.self, from: data), layout)
+        layout.hide(.laser)
+        XCTAssertEqual(layout, .standard)
+    }
+
+    /// A layout saved before the Laser panel existed opens exactly as it was, with the new panel hidden,
+    /// and is written back without it.
+    func testLayoutsSavedBeforeTheLaserPanelStillDecode() throws {
+        let old =
+            #"{"slots":[{"panel":"stage","span":9},{"panel":"tempo","span":3},{"panel":"scenes","span":12},"#
+            + #"{"panel":"customScenes","span":12},{"panel":"performance","span":12}]}"#
+        let decoded = LiveLayout.decodeSaved(Data(old.utf8))
+        XCTAssertEqual(decoded, LiveLayout.Preset.tempoRight.layout)
+        XCTAssertEqual(decoded.hiddenPanels, [.laser])
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys]
+        let written = try XCTUnwrap(String(data: try encoder.encode(decoded), encoding: .utf8))
+        XCTAssertFalse(written.contains("laser"))
+        XCTAssertEqual(try JSONDecoder().decode(LiveLayout.self, from: Data(written.utf8)), decoded)
+
+        // And one saved with the panel by this version.
+        let new = #"{"slots":[{"panel":"stage","span":12},{"panel":"laser","span":6},{"panel":"performance","span":6}]}"#
+        XCTAssertEqual(LiveLayout.decodeSaved(Data(new.utf8)).visiblePanels, [.stage, .laser, .performance])
     }
 }
