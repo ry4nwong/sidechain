@@ -72,7 +72,10 @@ public enum Choreography {
         let gains: (center: Double, side: Double)
         switch scene {
         case .ambra:
-            gains = (1 / ((0.72 + 0.16 * c.e) * (0.80 + 0.20 * cos(.pi / 6))), 1 / 0.70)
+            // Split into typed steps: Swift 6.3 gives up type-checking this as a single expression.
+            let energyTerm: Double = 0.72 + 0.16 * c.e
+            let crestTerm: Double = 0.80 + 0.20 * cos(Double.pi / 6)
+            gains = (1 / (energyTerm * crestTerm), 1 / 0.70)
         case .sunset: gains = (1 / 0.8011, 1 / (0.48 + 0.27 * c.e))
         case .pulse: gains = (1, 1 / 0.82)
         default: gains = (1, 1)

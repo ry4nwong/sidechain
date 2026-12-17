@@ -45,9 +45,13 @@ else
   echo "Warning: Vendor/BeatLinkHelper is missing; building without Pro DJ Link (see Scripts/bootstrap.sh)." >&2
 fi
 
-echo "==> swift build -c release"
-swift build -c release --product LightSystem
-BIN_DIR="$(swift build -c release --show-bin-path)"
+# RAYS_ARCH=x86_64 builds for Intel Macs (or arm64 for Apple silicon); empty means this Mac's own.
+ARCH_FLAGS=()
+if [ -n "${RAYS_ARCH:-}" ]; then ARCH_FLAGS=(--arch "$RAYS_ARCH"); fi
+
+echo "==> swift build -c release ${ARCH_FLAGS[*]:-}"
+swift build -c release --product LightSystem ${ARCH_FLAGS[@]+"${ARCH_FLAGS[@]}"}
+BIN_DIR="$(swift build -c release ${ARCH_FLAGS[@]+"${ARCH_FLAGS[@]}"} --show-bin-path)"
 
 echo "==> Assembling the bundle"
 rm -rf "$APP"

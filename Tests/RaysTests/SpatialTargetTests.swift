@@ -58,8 +58,10 @@ final class SpatialTargetTests: XCTestCase {
     func testClassicLayoutReproducesTheFormerFixedTablesExactly() {
         let rig = SpatialRig.classic
         let rgb = rig.rgb.map { (rig.groups[$0.group].id, $0.index, $0.x) }
-        let oldRGB: [(RigGroupID, Int, Double)] =
-            [(.left, 0, 0)] + (0..<6).map { (.center, 5 - $0, Double($0 + 1) / 7) } + [(.right, 0, 1)]
+        // Built in steps: Swift 6.3 gives up type-checking this as a single expression.
+        var oldRGB: [(RigGroupID, Int, Double)] = [(.left, 0, 0)]
+        for i in 0..<6 { oldRGB.append((.center, 5 - i, Double(i + 1) / 7)) }
+        oldRGB.append((.right, 0, 1))
         XCTAssertEqual(rgb.count, oldRGB.count)
         for (a, b) in zip(rgb, oldRGB) {
             XCTAssertEqual(a.0, b.0); XCTAssertEqual(a.1, b.1)
