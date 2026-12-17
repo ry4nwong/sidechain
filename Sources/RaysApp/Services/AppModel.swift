@@ -25,6 +25,11 @@ final class AppModel: ObservableObject {
     @Published private(set) var activeCustomSceneID: UUID?
     @Published private(set) var sceneBank = SceneBank.club
     @Published private(set) var showSettings = ShowSettings()
+    /// The laser looks and the pad whose look plays, republished from the session (see `AppModel+Laser.swift`).
+    @Published private(set) var laserSettings = LaserSettings()
+    @Published private(set) var laserPad: LaserPad?
+    /// The laser bench window: its draft look and its Live switch.
+    let laserBench = LaserBenchModel()
     let customScenes = CustomScenesStore()
     /// Show decisions (scenes, banks, presets, editor checkpoint, levels, saving). This model forwards
     /// UI events to it and republishes its state.
@@ -170,6 +175,8 @@ final class AppModel: ObservableObject {
         if sceneBank != session.sceneBank { sceneBank = session.sceneBank }
         if activeCustomSceneID != session.activeCustomSceneID { activeCustomSceneID = session.activeCustomSceneID }
         if storageErrors != session.storageErrors { storageErrors = session.storageErrors }
+        if laserSettings != session.laserSettings { laserSettings = session.laserSettings }
+        if laserPad != session.laserPad { laserPad = session.laserPad }
     }
 
     private func sendFeedback() {
@@ -255,6 +262,7 @@ final class AppModel: ObservableObject {
 
     func shutdown() {
         if session.isEditing { cancelSceneEditing(animated: false) }
+        closeLaserBench()  // the bench bytes never outlive the app
         started = false
         cableTimer?.invalidate()
         if let keyMonitor { NSEvent.removeMonitor(keyMonitor) }

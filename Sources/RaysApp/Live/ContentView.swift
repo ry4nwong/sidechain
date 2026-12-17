@@ -63,6 +63,7 @@ struct ContentView: View {
                 case .scenes: SceneGrid(store: model.customScenes)
                 case .customScenes: CustomSceneBar(store: model.customScenes)
                 case .performance: ControlBar()
+                case .laser: LaserPanel()
                 }
             }
             if !layoutStore.layout.contains(.stage) && stageHeight == nil { Spacer(minLength: 0) }
