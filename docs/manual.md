@@ -110,6 +110,7 @@ Open **Setup → Controller** and choose the **Beat source**:
 - **Console**: Pro DJ Link only.
 - **MIDI Clock** (experimental): RAYS listens to MIDI Clock on every MIDI input; Start marks the first
   beat of the bar.
+- **Listen**: RAYS follows the music this Mac plays. See below.
 
 With no source at all, the internal clock runs. Set it with **TAP**, the arrows next to the BPM, or by
 typing a value.
@@ -117,6 +118,29 @@ typing a value.
 Tempo shows at the top of the Live window, with four beat marks. If the lights hit on the wrong beat of
 the bar, press **R** (or ↺) on the downbeat: the running scene restarts from its first beat. Ableton Link's
 tempo and phase are not changed.
+
+**Listen** is for DJ software that cannot send its tempo, such as rekordbox with a controller. RAYS hears
+what the Mac plays to one audio output (no microphone, no cable; macOS asks once for permission to
+capture audio), finds the tempo and the beats in the music, and keeps the lights and the laser looks on
+them, also while you move the tempo fader. To set it up:
+
+1. Choose **Listen**, then the audio output the music goes to. With a DJ controller, pick the controller
+   and channels **1–2** (the master output; 3–4 is usually the headphone cue). The meter moves when RAYS
+   hears the music.
+2. Play a track. After a few seconds the status shows the tempo and **Locked**; at the top of the Live
+   window it reads **Listen · 140.0 BPM**.
+3. RAYS hears the beats but not where a bar starts: press **R** on the "one".
+4. **Lights earlier / later** moves the lights against the beat, up to 150 ms each way. If they hit
+   after the beat you hear, move it left; if they hit before it, move it right.
+5. **Music drives Energy** lets loud bass push Energy up on top of your fader, so a drop gets more
+   intense by itself and a breakdown calms down. The fader stays where you put it. **Off** switches it off.
+
+What to expect: in a breakdown without drums the lights keep running at the last tempo
+and lock again when the beat returns; the status reads **Listen · searching** while there is sound without
+a steady beat and **Listen · no signal** in silence. After a jump in tempo, such as a cut to a track at
+another speed, RAYS needs about 4–5 seconds. While you ride the tempo fader the lights trail the beat a
+little and settle a few seconds after you stop. The tempo is looked for between 100 and 190 BPM, so slower
+or faster music reads as a multiple (85 BPM as 170). Half-time dubstep at 140 reads as 140.
 
 ## Play a show
 

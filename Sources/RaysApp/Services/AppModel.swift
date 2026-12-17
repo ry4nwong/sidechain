@@ -50,8 +50,12 @@ final class AppModel: ObservableObject {
     let midi: MIDIService
     let xdj = XDJBeatListener()
     let midiClock = MIDIClockListener()
-    /// "Listen": hears the music this Mac plays (only while that beat source is chosen).
+    /// "Listen": hears the music this Mac plays (only while that beat source is chosen) and sends
+    /// its beats to the Link timeline.
     let audioTap = AudioTapListener()
+    /// The Energy boost last sent to the engine: the listener reports ten times a second, the
+    /// engine only hears about a value that changed.
+    private var sentEnergyBoost = 0.0
 
     let store = ConfigStore(directory: ConfigStore.defaultDirectory)
     private let link: LinkTempoSource
@@ -155,6 +159,10 @@ final class AppModel: ObservableObject {
         let link = self.link
         xdj.onBeat = { beat in link.followBeat(bpm: beat.bpm, beatInBar: beat.beatWithinBar) }
         midiClock.onBeat = { bpm, beatInBar in link.followBeat(bpm: bpm, beatInBar: beatInBar) }
+        // Listen: beats go from the audio analysis queue straight to Link, each with its own time.
+        audioTap.timeline = link
+        audioTap.offsetMs = p.audioOffsetMs
+        audioTap.onUpdate = { [weak self] in self?.listenUpdated() }
         xdj.deck = p.xdjDeck
         session.onChange = { [weak self] in self?.publishSession() }
         session.onResetTakeover = { [weak self] action in self?.midi.resetTakeover(action) }
@@ -272,7 +280,9 @@ final class AppModel: ObservableObject {
         midi.stop()
         xdj.stop()
         midiClock.stop()
-        audioTap.stop()  // removes the tap and its private audio device
+        audioTap.onUpdate = nil
+        audioTap.stop()  // removes the tap and its private audio device; no beat is sent afterwards
+        applyEnergyBoost(0)
         engine.shutdown()  // synchronous zero frames + close
         let tempo = link.capture()
         if tempo.peers == 0 && !tempo.externalClock {
@@ -359,12 +369,19 @@ final class AppModel: ObservableObject {
     // MARK: Beat source
 
     func setBeatSource(_ source: BeatSource) {
+        let wasListening = session.prefs.beatSource == .audio
         if source.usesProDJLink { xdj.start() } else { xdj.stop() }
         if source == .midiClock { midiClock.start() } else { midiClock.stop() }
-        // Listen does not send beats yet, so the external clock is released like for Link only.
-        if !source.usesProDJLink && source != .midiClock { link.clearExternalClock() }
+        // `stop()` waits for the analysis queue: after it no beat from the music reaches Link.
+        if source != .audio { audioTap.stop() }
+        // Console, MIDI Clock and Listen feed the Link timeline as an external clock. It is
+        // released for Link only, and when Listen is entered or left, so the beats of one source
+        // never count for the other. Choosing Listen again while it runs releases nothing.
+        let external = source.usesProDJLink || source == .midiClock || source == .audio
+        if !external || wasListening != (source == .audio) { link.clearExternalClock() }
+        if wasListening, source != .audio { applyEnergyBoost(0) }
         session.updatePreferences { $0.beatSource = source }
-        if source == .audio { startAudioTap() } else { audioTap.stop() }
+        if source == .audio { startAudioTap() }
     }
 
     /// The audio output "Listen" hears; nil follows the system output.
@@ -379,9 +396,37 @@ final class AppModel: ObservableObject {
         if prefs.beatSource == .audio { startAudioTap() }
     }
 
+    /// "Lights earlier / later" for Listen, in milliseconds (−150…150); positive = lights later.
+    func setAudioOffset(_ milliseconds: Double) {
+        session.updatePreferences { $0.audioOffsetMs = milliseconds }
+        audioTap.offsetMs = session.prefs.audioOffsetMs
+    }
+
+    /// "Music drives Energy" for Listen: 0 (off) … 1.
+    func setAudioEnergyAmount(_ amount: Double) {
+        session.updatePreferences { $0.audioEnergyAmount = amount }
+        listenUpdated()
+    }
+
     private func startAudioTap() {
         let saved = session.prefs
         audioTap.start(deviceUID: saved.audioDeviceUID, channel: saved.audioChannel)
+    }
+
+    /// The listener's report, about ten times a second and once when it stops: the music's bass
+    /// pushes Energy while the beat is locked, and a listener that stopped releases the Link
+    /// timeline (its beats were the external clock).
+    private func listenUpdated() {
+        let saved = session.prefs
+        let listening = saved.beatSource == .audio && audioTap.isRunning
+        if saved.beatSource == .audio, !audioTap.isRunning { link.clearExternalClock() }
+        applyEnergyBoost(listening && audioTap.locked ? audioTap.energy * saved.audioEnergyAmount : 0)
+    }
+
+    private func applyEnergyBoost(_ boost: Double) {
+        guard boost != sentEnergyBoost else { return }
+        sentEnergyBoost = boost
+        engine.setEnergyBoost(boost)
     }
 
     func setXDJDeck(_ deck: Int) {

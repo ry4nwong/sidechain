@@ -13,9 +13,12 @@ import RaysTempo
 /// Threads:
 /// - Main actor: this class, every published value, start and stop.
 /// - Audio IO thread (realtime): averages the chosen pair into a ring buffer, nothing else.
-/// - Analysis queue (serial): empties the ring every 10 ms and calls `onSamples`.
+/// - Analysis queue (serial): empties the ring every 10 ms, runs the beat analysis
+///   (`AudioBeatPipeline`), which tells the timeline about beats, and calls `onSamples`.
 ///
-/// This step does not find beats yet: it shows a level and hands the samples on.
+/// The beats go straight from the analysis queue to `timeline` (the Link session) with their
+/// own time stamps, so nothing waits for the main thread. The screen gets the level, the tempo
+/// and the lock about ten times a second.
 @MainActor
 final class AudioTapListener: ObservableObject {
     typealias OutputDevice = (uid: String, name: String, channels: Int)
@@ -44,6 +47,31 @@ final class AudioTapListener: ObservableObject {
     @Published private(set) var source: Source?
     /// Audio outputs to choose from, refreshed when devices come and go while listening.
     @Published private(set) var devices: [OutputDevice] = []
+    /// Tempo heard in the music, to a tenth of a BPM; nil until one is found. It stays through a
+    /// breakdown (the last tempo) and is forgotten when listening restarts.
+    @Published private(set) var bpm: Double?
+    /// True while the beats heard are steady: only then are they sent to `timeline`.
+    @Published private(set) var locked = false
+    /// 0…1 in steps of 0.01: the bass against the loudest bass heard recently. A drop reads near 1,
+    /// a breakdown near 0. Updated about ten times a second.
+    @Published private(set) var energy: Double = 0
+
+    /// Sound is arriving on the chosen channels (not silence, not a tap without buffers).
+    var hearsSound: Bool { isRunning && isReceiving && level > 0 }
+
+    /// Called on the main actor after `bpm`, `locked`, `energy` and `level` were refreshed: about
+    /// ten times a second while listening, and once when listening stops.
+    var onUpdate: (() -> Void)?
+
+    /// Where the beats go (the Link session). Called on the analysis queue.
+    var timeline: AudioBeatTimeline? {
+        didSet { pipeline.setTimeline(timeline) }
+    }
+
+    /// "Lights earlier / later" in milliseconds; positive puts the lights later.
+    var offsetMs: Double = 0 {
+        didSet { pipeline.setOffset(offsetMs) }
+    }
 
     /// Called on the analysis queue (never the main thread, never the audio IO thread) with
     /// `(samples, hostTime, sampleRate)`:
@@ -64,6 +92,7 @@ final class AudioTapListener: ObservableObject {
     }
 
     private let sink = AudioSampleSink()
+    private let pipeline = AudioBeatPipeline()
     private var session: AudioTapSession?
     private var wanted = false
     private var wantedUID: String?
@@ -141,7 +170,7 @@ final class AudioTapListener: ObservableObject {
 
         generation += 1
         let current = generation
-        let opened = AudioTapSession(target: target, sink: sink) { [weak self] status in
+        let opened = AudioTapSession(target: target, sink: sink, pipeline: pipeline) { [weak self] status in
             DispatchQueue.main.async {
                 MainActor.assumeIsolated { self?.receive(status, generation: current) }
             }
@@ -163,19 +192,35 @@ final class AudioTapListener: ObservableObject {
     }
 
     private func closeSession() {
+        let wasOpen = session != nil
+        // `close()` waits for the analysis queue, so no beat is sent after this line.
         session?.close()
         session = nil
         generation += 1
+        // The next audio is other audio: the tempo and the bar count start again.
+        pipeline.restart()
         if isRunning { isRunning = false }
         if isReceiving { isReceiving = false }
         if level != 0 { level = 0 }
         if source != nil { source = nil }
+        if bpm != nil { bpm = nil }
+        if locked { locked = false }
+        if energy != 0 { energy = 0 }
+        if wasOpen { onUpdate?() }
     }
 
     private func receive(_ status: AudioTapSession.Status, generation: Int) {
         guard generation == self.generation, session != nil else { return }
         if level != status.level { level = status.level }
         if isReceiving != status.receiving { isReceiving = status.receiving }
+        // Rounded to what the screen shows, so a tempo that wanders in the third decimal and a
+        // steady bass do not redraw anything.
+        let tempo = status.bpm.map { ($0 * 10).rounded() / 10 }
+        let bass = (status.energy * 100).rounded() / 100
+        if bpm != tempo { bpm = tempo }
+        if locked != status.locked { locked = status.locked }
+        if energy != bass { energy = bass }
+        onUpdate?()
     }
 
     // MARK: Device changes
@@ -318,17 +363,25 @@ private final class AudioSampleSink: @unchecked Sendable {
 ///
 /// `@unchecked Sendable`: `open` and `close` are called on the main thread and own the Core Audio
 /// identifiers. `ring` and `sampleRate` are set in `open` before the timer and the IOProc start
-/// and never change afterwards. `peak`, `lastAudio`, `lastStatus` and `started` belong to `queue`.
+/// and never change afterwards. `peak`, `lastAudio`, `lastStatus`, `started` and `heard` belong
+/// to `queue`.
 private final class AudioTapSession: @unchecked Sendable {
     struct Status: Sendable {
         var level: Double
         var receiving: Bool
+        /// Tempo heard; nil until one is found.
+        var bpm: Double?
+        /// The beats are steady and are being sent to the timeline.
+        var locked: Bool
+        /// 0…1 bass against its recent peak.
+        var energy: Double
     }
 
     let target: AudioTapTarget
     private(set) var sampleRate: Double = 0
 
     private let sink: AudioSampleSink
+    private let pipeline: AudioBeatPipeline
     private let onStatus: @Sendable (Status) -> Void
     private let queue = DispatchQueue(label: "rays.audio-tap.analysis", qos: .userInitiated)
     private var ring: AudioSampleRing?
@@ -342,10 +395,15 @@ private final class AudioTapSession: @unchecked Sendable {
     private var started: TimeInterval = 0
     private var lastAudio: TimeInterval?
     private var lastStatus: TimeInterval = 0
+    /// What the beat analysis said after the latest block of audio.
+    private var heard = AudioAnalysisStatus(bpm: nil, locked: false, level: 0, energy: 0)
 
-    init(target: AudioTapTarget, sink: AudioSampleSink, onStatus: @escaping @Sendable (Status) -> Void) {
+    init(
+        target: AudioTapTarget, sink: AudioSampleSink, pipeline: AudioBeatPipeline, onStatus: @escaping @Sendable (Status) -> Void
+    ) {
         self.target = target
         self.sink = sink
+        self.pipeline = pipeline
         self.onStatus = onStatus
     }
 
@@ -532,7 +590,8 @@ private final class AudioTapSession: @unchecked Sendable {
         timer.resume()
     }
 
-    /// Empties the ring, hands the samples on, and reports the level ten times a second.
+    /// Empties the ring, runs the beat analysis on the samples (which sends the beats to the
+    /// timeline), hands the samples on, and reports the level and the tempo ten times a second.
     private func drain() {
         let now = ProcessInfo.processInfo.systemUptime
         if let chunk = ring?.read() {
@@ -543,6 +602,8 @@ private final class AudioTapSession: @unchecked Sendable {
                 if size > loudest { loudest = size }
             }
             peak = loudest
+            // `chunk.time` is the host time of the first sample: the beats come out on that clock.
+            heard = pipeline.process(chunk.samples, at: chunk.time, sampleRate: sampleRate)
             sink.deliver(chunk.samples, chunk.time, sampleRate)
         }
         guard now - lastStatus >= 0.1 else { return }
@@ -551,7 +612,11 @@ private final class AudioTapSession: @unchecked Sendable {
         // the start) means the tap is not running.
         let quiet = now - (lastAudio ?? started)
         let receiving = lastAudio == nil ? quiet < 1.5 : quiet < 1
-        onStatus(Status(level: Self.meter(peak), receiving: receiving))
+        // Without buffers the analysis stands still at its last answer: nothing is locked then.
+        onStatus(
+            Status(
+                level: Self.meter(peak), receiving: receiving, bpm: heard.bpm, locked: receiving && heard.locked,
+                energy: receiving ? heard.energy : 0))
         peak = 0
     }
 
