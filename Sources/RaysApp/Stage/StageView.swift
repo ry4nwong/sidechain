@@ -77,6 +77,8 @@ final class StageRendererView: NSView {
             }
             freeLayout = snapshot.freeLayout
             fixtures = snapshot.fixtures
+            // A laser that turns, breathes or moves needs every frame, also while its bytes stay the same.
+            if laserBeams.isAnimating { needsDisplay = true }
         }
     }
 
@@ -116,7 +118,11 @@ final class StageRendererView: NSView {
     }
 
     private var cache: Cache?
-    var library: ProfileLibrary?
+    var library: ProfileLibrary? {
+        didSet { laserBeams.forgetProfiles() }
+    }
+    /// The lasers' beam figures, drawn over the fixtures (see `LaserBeams`).
+    private let laserBeams = LaserBeams()
     /// Drawing specs of `fixtures`, rebuilt only when a profile or a zone count changes.
     private var specs: (key: [SpecKey], value: [StageFixtureSpec]) = ([], [])
 
@@ -193,6 +199,7 @@ final class StageRendererView: NSView {
                 fixture.status == .previewOnly ? String(localized: "\(String(describing: fixture.label)) · preview") : fixture.label,
                 at: cache.layout.fixtures[index].labelCenter)
         }
+        laserBeams.draw(ctx, fixtures: fixtures, layout: cache.layout, library: library)
     }
 
     private func currentSpecs() -> [StageFixtureSpec] {
