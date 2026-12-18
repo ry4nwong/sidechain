@@ -77,10 +77,17 @@ public enum RopeRig {
     /// smaller arch), with the laser drawn as the preset draws it today; nil for every other patch.
     ///
     /// Only the two drawing values change, and only when both are exactly the earlier preset's and the
-    /// rope's arch is in the patch: a laser the user placed or sized differently is left alone. Addresses,
+    /// rope's arch is in the patch as the preset draws it: a laser or a rope the user placed or sized
+    /// differently is left alone. Addresses,
     /// groups, roles and the confirmation are untouched (the drawing is not part of what is confirmed).
     public static func redrawn(_ patch: Patch) -> Patch? {
-        guard var layout = patch.layout, layout.groups.contains(where: { $0.id == group && $0.shape == .arch }) else { return nil }
+        // The arch itself must be where and as large as the preset draws it: a rope the user moved,
+        // turned or sized has its corner somewhere else.
+        guard var layout = patch.layout,
+            layout.groups.contains(where: {
+                $0.id == group && $0.shape == .arch && $0.position == centre && $0.scale == 1 && $0.rotation == 0
+            })
+        else { return nil }
         var fixtures = patch.fixtures
         var changed = false
         for index in fixtures.indices where fixtures[index].offset == earlierLaserOffset {

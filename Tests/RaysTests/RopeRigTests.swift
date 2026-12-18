@@ -733,6 +733,12 @@ final class RopeRigTests: XCTestCase {
         var aimed = saved
         aimed.layout?.groups[0].rotation = 20
         XCTAssertNil(RopeRig.redrawn(aimed), "a laser the user aimed is theirs")
+        var ropeMoved = saved
+        ropeMoved.layout?.groups[1].position = StagePoint(x: 0.3, y: 0.5)
+        XCTAssertNil(RopeRig.redrawn(ropeMoved), "an arch the user moved has its corner somewhere else")
+        var ropeSized = saved
+        ropeSized.layout?.groups[1].scale = 0.6
+        XCTAssertNil(RopeRig.redrawn(ropeSized), "and so has one they sized")
         var withoutRope = saved
         withoutRope.fixtures.removeLast()
         withoutRope.layout?.groups.removeLast()

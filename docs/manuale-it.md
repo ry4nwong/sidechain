@@ -82,7 +82,7 @@ Provati fisicamente Mac → ODE MK3 → TRI180 08CH A008: rosso fisso confermato
 
 Console XDJ-XZ, cambio master, Xone K2 e rig completo restano da provare insieme quando collegati. Il componente Beat Link si avvia in circa 0,8 s senza console; testati errore porta occupata e chiusura con il processo padre. La preview è un modello vettoriale delle facce triangolari a specchio e delle strisce COB, con valori decodificati dagli stessi byte DMX. Non è una simulazione fotometrica; l’ordine fisico dei sei segmenti centrali richiede verifica sulla TRI380.
 
-Scorciatoie: Esc blackout; B alterna blackout; Spazio uscita luci; 1–6 scene; R imposta il primo beat; ⌘. annulla l’editor o chiude Configurazione. In Configurazione → Luci ci sono prove rosso/bianco di 5 secondi.
+Scorciatoie: Esc blackout; B alterna blackout; Spazio uscita luci; 1–6 scene (1–4 nel banco EDM); R imposta il primo beat; ⌘. annulla l’editor o chiude Configurazione. In Configurazione → Luci ci sono prove rosso/bianco di 5 secondi.
 
 ## Sviluppo
 
