@@ -782,6 +782,16 @@ public final class ShowSession {
         if prefs.autoScenes { prefs.autoScenes = false }
     }
 
+    // MARK: Bluetooth light
+
+    /// The Bluetooth light as chosen in Setup: on or off, the controller and the mirrored light. The
+    /// app's Bluetooth service acts on it; here it is only kept and saved.
+    public func setBluetoothLight(_ settings: BluetoothLightSettings) {
+        guard settings != prefs.bluetoothLight else { return }
+        prefs.bluetoothLight = settings
+        scheduleSave()
+    }
+
     // MARK: MIDI
 
     /// Runs a controller command. Values it sets are not "moved on screen", so they keep soft takeover.

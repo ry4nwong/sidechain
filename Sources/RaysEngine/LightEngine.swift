@@ -112,6 +112,13 @@ public final class LightEngine: @unchecked Sendable {
     /// Per patched fixture: this frame's control bytes (nil without control channels). Kept between
     /// frames so only the lasers' own bytes are allocated each frame.
     private var laserControls: [[UInt8]?] = []
+    /// The patched fixture mirrored to a light outside the DMX wire, and where its colour goes each
+    /// frame (see `setMirror`). The sink is only ever called on `queue`.
+    private var mirrorFixture: UUID?
+    private var mirrorSink: (@Sendable (RGB8) -> Void)?
+    /// Index of the mirrored fixture in `cache.slots`, and so in the frame's visuals; nil when it is not
+    /// in the shown patch. Looked up when the patch or the mirror changes, never per frame.
+    private var mirrorSlot: Int?
     private let runsTimer: Bool
 
     /// `runsTimer: false` lets tests drive frames manually with `stepForTesting()`.
@@ -157,6 +164,8 @@ public final class LightEngine: @unchecked Sendable {
     /// `effects` comes from the gate's stop transition (black frames while still armed).
     private func stopLocked(_ effects: OutputGate.Effects) {
         perform(effects)
+        // No frame follows: the mirrored light must not stay on its last colour.
+        mirrorSink?(.black)
         timer?.cancel()
         timer = nil
         output.close()
@@ -427,6 +436,25 @@ public final class LightEngine: @unchecked Sendable {
     /// patched laser while set, also with the show stopped. Blackout still zeroes everything, and master 0
     /// or the group at 0 still closes the on/off channels. nil returns to the look.
     public func setLaserBench(_ bytes: [UInt8]?) { queue.async { self.laserBench = bytes } }
+
+    // MARK: Mirror
+
+    /// Mirrors one patched fixture to a light outside the DMX wire. Every tick `sink` gets the
+    /// colour the engine composed for that fixture (master, group fader, Energy, overrides, Stop
+    /// and Blackout already applied), or black when lights are not wanted. Called on the engine
+    /// queue: it must return at once. Pass a nil sink to stop.
+    ///
+    /// Lights are wanted while the output is asked for or armed (no DMX interface is needed for
+    /// that), the patch is valid and confirmed and the engine runs. A nil `id`, or one that is not in
+    /// the patch, is black. When the engine stops (sleep, quit) the sink gets black once more.
+    /// This call itself never calls a sink, neither the new one nor the one it replaces.
+    public func setMirror(fixture id: UUID?, sink: (@Sendable (RGB8) -> Void)?) {
+        queue.async {
+            self.mirrorFixture = id
+            self.mirrorSink = sink
+            self.mirrorSlot = self.mirrorSlotLocked()
+        }
+    }
 
     /// Set by the beat-source owner while an external grid (XDJ / Beat Link) drives the Link
     /// timeline. With it, or with Link peers, scene changes are quantised.
@@ -808,6 +836,7 @@ public final class LightEngine: @unchecked Sendable {
         let shadowFrames = compose(
             cache.shadow, groups: cache.shadowGroups, ids: cache.shadowIDs, rig: rig, diagnostic: diagnostic)
         let visuals = visualsLocked(real: real, shadow: shadowFrames, live: gate.armed && sending)
+        if let sink = mirrorSink { sink(mirrorColorLocked(visuals)) }
         publish(
             snapshotLocked(
                 visuals: visuals, now: now, beat: beat, tempo: t, readiness: readiness, target: target, sending: sending))
@@ -892,6 +921,7 @@ public final class LightEngine: @unchecked Sendable {
         c.slots = all.enumerated().sorted { ($0.element.group, $0.offset) < ($1.element.group, $1.offset) }.map(\.element)
         let moved = rig.spatial != cache.rig.spatial
         cache = c
+        mirrorSlot = mirrorSlotLocked()
         if moved {
             // Looks are compiled for one rig: compile the playing ones again, off the 30 Hz path.
             sequencer.retarget(rig.spatial)
@@ -933,6 +963,32 @@ public final class LightEngine: @unchecked Sendable {
                     position: slot.position, appearance: slot.profile?.appearance, channels: channels))
         }
         return visuals
+    }
+
+    /// Where the mirrored fixture stands in `cache.slots`; nil without one or when it is not in the shown patch.
+    private func mirrorSlotLocked() -> Int? {
+        guard let id = mirrorFixture?.uuidString else { return nil }
+        return cache.slots.firstIndex { !$0.previewOnly && $0.id == id }
+    }
+
+    /// The mirrored fixture's colour in this frame's `visuals` (index-aligned with `cache.slots`): the
+    /// mean of its RGB segments as decoded from the bytes composed for DMX, so every fader, override,
+    /// Stop and Blackout is already in it. White and COB levels are left out. Black when the fixture is
+    /// not in the shown patch, has no RGB channel, or lights are not wanted: output neither asked for
+    /// nor armed, patch not confirmed, or the engine stopped (sleep, quit).
+    private func mirrorColorLocked(_ visuals: [FixtureVisual]) -> RGB8 {
+        guard let i = mirrorSlot, i < visuals.count, gate.running, gate.wantsOutput, showsRealPatch, patchConfirmed
+        else { return .black }
+        let rgb = visuals[i].rgb
+        guard !rgb.isEmpty else { return .black }
+        var r = 0.0, g = 0.0, b = 0.0
+        for c in rgb {
+            r += c.r
+            g += c.g
+            b += c.b
+        }
+        let n = Double(rgb.count)
+        return RGB8(red: r / n, green: g / n, blue: b / n)
     }
 
     /// Zero frames, three times. Only called when the gate disarms an armed output.

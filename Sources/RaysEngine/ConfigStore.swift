@@ -159,6 +159,13 @@ public struct Preferences: Codable, Equatable, Sendable {
     public static let defaultStreamDeckBrightness = 70
     /// Never below 10 %: darker keys cannot be read and look like a deck that is off.
     public static let streamDeckBrightnessRange = 10...100
+    /// Bluetooth light: one patched light mirrored to a Bluetooth controller. Off until the user turns it on.
+    public var bluetoothLight: BluetoothLightSettings {
+        get { storedBluetoothLight ?? BluetoothLightSettings() }
+        set { storedBluetoothLight = newValue == BluetoothLightSettings() ? nil : newValue }
+    }
+    /// Nil at the defaults, so preferences that never used the Bluetooth light are written without the key.
+    private var storedBluetoothLight: BluetoothLightSettings?
 
     public init() {}
 
@@ -175,6 +182,7 @@ public struct Preferences: Codable, Equatable, Sendable {
         case storedAutoThresholds = "autoThresholds"
         case storedStreamDeckEnabled = "streamDeckEnabled"
         case storedStreamDeckBrightness = "streamDeckBrightness"
+        case storedBluetoothLight = "bluetoothLight"
     }
 
     public init(from decoder: Decoder) throws {
@@ -203,6 +211,7 @@ public struct Preferences: Codable, Equatable, Sendable {
         autoThresholds = (try? c.decodeIfPresent(AutoThresholds.self, forKey: .storedAutoThresholds)) ?? d.autoThresholds
         streamDeckEnabled = (try? c.decodeIfPresent(Bool.self, forKey: .storedStreamDeckEnabled)) ?? d.streamDeckEnabled
         streamDeckBrightness = (try? c.decodeIfPresent(Int.self, forKey: .storedStreamDeckBrightness)) ?? d.streamDeckBrightness
+        bluetoothLight = (try? c.decodeIfPresent(BluetoothLightSettings.self, forKey: .storedBluetoothLight)) ?? d.bluetoothLight
     }
 }
 
