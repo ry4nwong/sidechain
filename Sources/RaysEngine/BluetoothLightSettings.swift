@@ -40,4 +40,18 @@ public struct BluetoothLightSettings: Codable, Equatable, Sendable {
         }
         return nil
     }
+
+    /// The patched lights that could be mirrored: those with an RGB channel, in patch order.
+    public static func mirrorChoices(in patch: Patch, library: ProfileLibrary) -> [PatchedFixture] {
+        let profiles = patch.library(base: library)
+        return patch.fixtures.filter { (profiles.profile(id: $0.profileID)?.rgbSegmentCount ?? 0) > 0 }
+    }
+
+    /// Whether Setup has a choice to offer: more than one light could be mirrored, or one could and
+    /// none is (a light outside the rope's group is never picked automatically). With a rope as the
+    /// only light of its kind there is nothing to choose, and Setup only names it.
+    public func offersMirrorChoice(in patch: Patch, library: ProfileLibrary) -> Bool {
+        let choices = Self.mirrorChoices(in: patch, library: library)
+        return choices.count > 1 || (!choices.isEmpty && mirroredFixture(in: patch, library: library) == nil)
+    }
 }

@@ -56,12 +56,11 @@ struct AutoScenesSetup: View {
         let bank = model.sceneBankInfo
         return HStack(spacing: 10) {
             Text(title).font(small).frame(width: 150, alignment: .leading)
-            Picker(title, selection: padBinding(level, in: bank)) {
-                ForEach(bank.pads) { slot in
-                    Text(verbatim: "\(bank.key(for: slot)) · \(model.sceneTitle(slot))").tag(slot)
-                }
-            }
-            .labelsHidden().frame(width: 220)
+            Dropdown(
+                options: bank.pads, selection: padBinding(level, in: bank),
+                label: { slot in "\(bank.key(for: slot)) · \(model.sceneTitle(slot))" }, title: title
+            )
+            .frame(width: 220)
         }
     }
 

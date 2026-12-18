@@ -220,29 +220,33 @@ private struct AudioListenStatusBody: View {
         .onAppear { tap.refreshDevices() }
     }
 
+    /// System output, the devices found, and the saved one while it is unplugged.
+    private var outputChoices: [String] {
+        let found = tap.devices.map(\.uid)
+        let saved = model.prefs.audioDeviceUID.map { found.contains($0) ? [] : [$0] } ?? []
+        return [""] + found + saved
+    }
+
     private var pickers: some View {
         HStack(spacing: 14) {
-            Picker(
-                "Audio output",
+            Dropdown(
+                options: outputChoices,
                 selection: Binding(
-                    get: { model.prefs.audioDeviceUID ?? "" }, set: { model.setAudioDevice($0.isEmpty ? nil : $0) })
-            ) {
-                Text("System output").tag("")
-                ForEach(tap.devices, id: \.uid) { device in Text(device.name).tag(device.uid) }
-                if let saved = model.prefs.audioDeviceUID, !tap.devices.contains(where: { $0.uid == saved }) {
-                    Text("Saved output · disconnected").tag(saved)
-                }
-            }
-            .labelsHidden().frame(width: 260)
-            Picker(
-                "Channels",
-                selection: Binding(get: { model.prefs.audioChannel }, set: { model.setAudioChannel($0) })
-            ) {
-                ForEach(pairs, id: \.self) { pair in
-                    Text("Channels \(String(describing: AudioTapListener.channelLabel(pair: pair)))").tag(pair)
-                }
-            }
-            .labelsHidden().frame(width: 150)
+                    get: { model.prefs.audioDeviceUID ?? "" }, set: { model.setAudioDevice($0.isEmpty ? nil : $0) }),
+                label: { uid in
+                    if uid.isEmpty { return String(localized: "System output") }
+                    return tap.devices.first { $0.uid == uid }?.name ?? String(localized: "Saved output · disconnected")
+                },
+                title: String(localized: "Audio output")
+            )
+            .frame(width: 260)
+            Dropdown(
+                options: pairs,
+                selection: Binding(get: { model.prefs.audioChannel }, set: { model.setAudioChannel($0) }),
+                label: { pair in String(localized: "Channels \(String(describing: AudioTapListener.channelLabel(pair: pair)))") },
+                title: String(localized: "Channels")
+            )
+            .frame(width: 150)
             .help(
                 String(
                     localized:

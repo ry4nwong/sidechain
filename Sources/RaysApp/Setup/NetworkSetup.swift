@@ -48,12 +48,14 @@ struct NetworkSetup: View {
                 VStack(alignment: .leading, spacing: 10) {
                     SectionLabel("Mac → ENTTEC cable")
                     HStack(spacing: 12) {
-                        Picker("Adapter", selection: $cable.selectedInterface) {
-                            Text("Choose…").tag("")
-                            ForEach(cable.adapters) { a in
-                                Text("\(a.name) · \(a.id)" + (a.active ? "" : String(localized: " · disconnected"))).tag(a.id)
-                            }
-                        }
+                        Dropdown(
+                            options: [""] + cable.adapters.map(\.id), selection: $cable.selectedInterface,
+                            label: { id in
+                                guard let a = cable.adapters.first(where: { $0.id == id }) else { return String(localized: "Choose…") }
+                                return "\(a.name) · \(a.id)" + (a.active ? "" : String(localized: " · disconnected"))
+                            },
+                            title: String(localized: "Adapter")
+                        )
                         .frame(width: 330)
                         .onChange(of: cable.selectedInterface) { _, _ in cable.evaluateSelection() }
                         Button {
@@ -66,7 +68,7 @@ struct NetworkSetup: View {
                             Button(cable.busy ? String(localized: "Preparing…") : String(localized: "Prepare light network")) {
                                 model.prepareLightNetwork()
                             }
-                            .buttonStyle(.borderedProminent).tint(Theme.amber.opacity(0.75))
+                            .buttonStyle(ControlButtonStyle(kind: .accent(Theme.amber)))
                             .disabled(cable.busy)
                         }
                     }
@@ -84,7 +86,7 @@ struct NetworkSetup: View {
                 VStack(alignment: .leading, spacing: 8) {
                     HStack {
                         TextField("e.g. 192.168.0.10", text: $manualText)
-                            .textFieldStyle(.roundedBorder).frame(width: 200)
+                            .fieldStyle().frame(width: 200)
                             .onSubmit(applyManual)
                         Button("Use manual IP", action: applyManual)
                         if net.manualIP != nil {
@@ -170,7 +172,7 @@ struct NodeRow: View {
             if selected {
                 Label("In use", systemImage: "checkmark.circle.fill").foregroundStyle(Theme.good)
             } else {
-                Button("Use this one") { model.selectNode(node.id) }.buttonStyle(.borderedProminent).tint(Theme.amber.opacity(0.7))
+                Button("Use this one") { model.selectNode(node.id) }.buttonStyle(ControlButtonStyle(kind: .accent(Theme.amber)))
             }
         }
         .padding(12)

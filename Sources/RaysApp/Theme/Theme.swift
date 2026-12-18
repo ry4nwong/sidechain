@@ -33,6 +33,8 @@ enum Theme {
         static let bar: CGFloat = 40
         /// Performance buttons: lights, Build → Drop, Flash, Stop / Play.
         static let performance: CGFloat = 44
+        /// Buttons, dropdowns and fields of a panel.
+        static let control: CGFloat = 26
     }
 }
 

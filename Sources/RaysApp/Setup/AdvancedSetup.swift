@@ -41,7 +41,7 @@ struct AdvancedSetup: View {
                         isOn: Binding(
                             get: { model.prefs.startStopSync }, set: { model.setStartStopSync($0) })
                     )
-                    .toggleStyle(.switch)
+                    .font(.system(size: 12))
                     Text(
                         String(
                             localized:

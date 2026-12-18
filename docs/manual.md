@@ -46,8 +46,8 @@ A fresh install of this fork starts with one light on the stage, the laser (Ehah
 mode, address 1), the **Open DMX cable** as the output and **Listen** as the beat source. Because of
 Listen, macOS asks at once for permission to capture audio; if you refuse, RAYS runs on its internal
 tempo and the status reads **Listen · no signal**. The laser's patch is saved but not confirmed: nothing
-is sent to it until you tick **The lights are set like this** in *Setup › Lights* and turn the lights
-on. Everything can be changed in Setup, and RAYS keeps what you choose.
+is sent to it until you tick **I've set the mode and address on each light to match this list** in
+*Setup › Lights* and turn the lights on. Everything can be changed in Setup, and RAYS keeps what you choose.
 
 The status at the top tells you what the output is doing:
 
@@ -88,15 +88,16 @@ address** takes it away again. With a switch or a router you don't need this.
 Open **Setup → Lights**. The patch is the list of your fixtures: for each one a **Profile** (brand,
 model and DMX mode), a DMX **Address** and an Art-Net **Universe**.
 
-1. Under **Add lights**, pick each fixture's **Profile** (around 320 modes from 112 lights are built in),
+1. Press **Add light**: in the form that opens, pick each fixture's **Profile** (around 320 modes from 112 lights are built in),
    its universe and address, and **Add** it. **Quick presets** fill the reference Varytec rig in one click,
    with the line to copy onto each light, such as *Mode → DMX, CH Mode → 08CH, Address → 008*.
 2. Set the address exactly as it is on the fixture's display, and set the fixture to the same DMX mode
    (channel count) as the profile. The editor refuses fixtures whose channels overlap in a universe.
 3. **Quick test · 5 seconds**: **Solid red** or **Warm white** confirms the address and the mode on the
    real light. Tests never clear a blackout.
-4. Tick **The lights are set like this (Mode DMX, CH Mode, Address)** and **Save**. Any later change
-   clears the tick, so a patch that wasn't checked on the lights is never sent.
+4. Tick **I've set the mode and address on each light to match this list** and **Save**. DMX is one-way:
+   the app cannot see the lights, so it sends nothing until you say the real ones match. Any later
+   change clears the tick, so a patch that wasn't checked on the lights is never sent.
 
 Your light is missing? A profile is one JSON file: see [Add a fixture](adding-a-fixture.md). You can
 also build one in the app with **Create profile**, choosing what each channel does. Fixtures' internal

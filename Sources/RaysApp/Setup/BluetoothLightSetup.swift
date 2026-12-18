@@ -12,36 +12,107 @@ struct BluetoothLightSetup: View {
     @EnvironmentObject private var model: AppModel
 
     var body: some View {
-        BluetoothLightPanel(light: model.bluetoothLight)
+        BluetoothLightLink(light: model.bluetoothLight)
     }
 }
 
-/// Observes the link itself, so a status change redraws only this block.
-private struct BluetoothLightPanel: View {
+/// Reads the app's state for `BluetoothLightPanel`. Observes the link itself, so a status change
+/// redraws only this block.
+private struct BluetoothLightLink: View {
     @EnvironmentObject private var model: AppModel
+    /// In Setup this is the change-only snapshot: enough for lights, Blackout, Stop and the master.
+    @EnvironmentObject private var live: LiveState
     @ObservedObject var light: BluetoothLightService
 
-    private var enabled: Bool { model.prefs.bluetoothLight.enabled }
+    var body: some View {
+        let settings = model.prefs.bluetoothLight
+        let choices = BluetoothLightSettings.mirrorChoices(in: model.patch, library: model.library)
+        let mirrored = model.bluetoothLightFixture
+        let automatic = BluetoothLightSettings().mirroredFixture(in: model.patch, library: model.library)
+        func name(_ id: UUID?) -> String? { choices.first { $0.id == id }?.label }
+        return BluetoothLightPanel(
+            enabled: settings.enabled,
+            status: light.status,
+            hold: light.isConnected ? .some(BluetoothLightHold.reason(hasLight: mirrored != nil, snapshot: live.snapshot)) : nil,
+            devices: light.devices,
+            chosenDevice: settings.deviceID.flatMap { UUID(uuidString: $0) },
+            isFinding: light.isFinding,
+            canFind: light.canFind,
+            lights: choices.map { .init(id: $0.id, name: $0.label) },
+            // A saved light that left the patch is mirrored as Automatic, and shown as that.
+            savedLight: choices.contains { $0.id == settings.fixtureID } ? settings.fixtureID : nil,
+            mirroredName: name(mirrored),
+            automaticName: name(automatic),
+            offersChoice: settings.offersMirrorChoice(in: model.patch, library: model.library),
+            canTest: light.isConnected,
+            blackout: live.snapshot.blackout,
+            setEnabled: { model.setBluetoothLightEnabled($0) },
+            find: { light.find() },
+            use: { model.chooseBluetoothLight($0) },
+            setLight: { model.setBluetoothLightFixture($0) },
+            test: { model.testBluetoothLight($0) })
+    }
+}
+
+/// The Bluetooth light block, drawn from plain values.
+struct BluetoothLightPanel: View {
+    struct MirrorLight: Identifiable, Equatable {
+        let id: UUID
+        let name: String
+    }
+
+    let enabled: Bool
+    let status: BluetoothLightService.Status
+    /// Outer nil: not connected, so nothing to say about the show. Inner nil: the show is on the light.
+    let hold: BluetoothLightHold??
+    let devices: [BluetoothLightService.Device]
+    let chosenDevice: UUID?
+    let isFinding: Bool
+    let canFind: Bool
+    /// The patched lights that could be mirrored.
+    let lights: [MirrorLight]
+    /// The saved choice; nil is Automatic.
+    let savedLight: UUID?
+    /// The light on the controller now; nil when none is mirrored.
+    let mirroredName: String?
+    /// The light Automatic picks; nil when it finds none.
+    let automaticName: String?
+    /// More than one light could be mirrored (`BluetoothLightSettings.offersMirrorChoice`).
+    let offersChoice: Bool
+    let canTest: Bool
+    let blackout: Bool
+    let setEnabled: (Bool) -> Void
+    let find: () -> Void
+    let use: (BluetoothLightService.Device) -> Void
+    let setLight: (UUID?) -> Void
+    let test: (RGB8) -> Void
+
+    /// Find was pressed since this block appeared: an empty list then means "none heard".
+    @State private var searched = false
 
     var body: some View {
         Panel {
-            VStack(alignment: .leading, spacing: 10) {
-                HStack {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(spacing: 12) {
                     SectionLabel("Bluetooth light")
                     Spacer()
+                    // The title names it: the switch stands alone, and is read out with its full name.
+                    Toggle(isOn: Binding(get: { enabled }, set: setEnabled)) { EmptyView() }
+                        .accessibilityLabel(String(localized: "Mirror a light over Bluetooth"))
                 }
-                Toggle(
-                    String(localized: "Mirror a light over Bluetooth"),
-                    isOn: Binding(get: { enabled }, set: { model.setBluetoothLightEnabled($0) })
-                )
-                .font(small)
-                BluetoothLightStatusLine(status: light.status)
-                if enabled, light.isConnected { BluetoothLightShowLine() }
+                BluetoothLightStatusLine(status: status)
+                if enabled, let hold { BluetoothLightShowLine(hold: hold) }
                 if enabled {
-                    BluetoothLightFinder(light: light, chosen: chosen)
-                    BluetoothLightMirrorPicker()
-                    BluetoothLightTest(light: light)
-                    BluetoothLightNotes()
+                    finder
+                    mirror
+                    tests
+                    MoreInfo {
+                        Text("Close the phone app while RAYS uses the light: the controller accepts one connection at a time.")
+                        Text(
+                            "If Bluetooth drops, the light keeps its last colour until RAYS reconnects. Blackout cannot reach it during that time."
+                        )
+                        Text("The light follows Lights on, Blackout, Stop and the faders like every other light.")
+                    }
                 } else {
                     Text(
                         "For an LED strip or rope with an ELK-BLEDOM Bluetooth controller (the kind the duoCo Strip and Lotus Lantern phone apps use). It shows the colour of one light of the rig, with or without a DMX interface."
@@ -49,12 +120,93 @@ private struct BluetoothLightPanel: View {
                     .font(note).foregroundStyle(Theme.tertiary).fixedSize(horizontal: false, vertical: true)
                 }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 
-    /// The saved controller's identifier on this Mac.
-    private var chosen: UUID? {
-        model.prefs.bluetoothLight.deviceID.flatMap { UUID(uuidString: $0) }
+    // MARK: The controller
+
+    @ViewBuilder private var finder: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 10) {
+                Button {
+                    searched = true
+                    find()
+                } label: {
+                    Label("Find", systemImage: "magnifyingglass")
+                }
+                .disabled(isFinding || !canFind)
+                if isFinding { ProgressView().controlSize(.small) }
+            }
+            ForEach(devices) { device in
+                BluetoothLightDeviceRow(device: device, chosen: device.id == chosenDevice) { use(device) }
+            }
+            if !devices.isEmpty {
+                Text("The strongest one is usually the one in the room.")
+                    .font(note).foregroundStyle(Theme.tertiary)
+            } else if searched, !isFinding {
+                Text("No controller heard. Plug the light in, close its phone app and press Find again.")
+                    .font(note).foregroundStyle(Theme.warn).fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    // MARK: The mirrored light
+
+    /// Which patched light the controller shows: a plain line when there is nothing to choose.
+    @ViewBuilder private var mirror: some View {
+        if offersChoice {
+            FieldColumn("Shows the colour of") {
+                Dropdown(
+                    options: [UUID?.none] + lights.map { UUID?.some($0.id) },
+                    selection: Binding(get: { savedLight }, set: setLight),
+                    label: lightName,
+                    title: String(localized: "Shows the colour of")
+                )
+                .frame(width: 300)
+            }
+        } else if let name = mirroredName {
+            Label(String(localized: "Shows the colour of \(name)"), systemImage: "arrow.triangle.branch")
+                .font(small).foregroundStyle(Theme.secondary)
+        }
+        if mirroredName == nil {
+            Text("No light to mirror yet: load “Rope only” in Setup › Lights, or choose a light above.")
+                .font(note).foregroundStyle(Theme.warn).fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private func lightName(_ id: UUID?) -> String {
+        if let id { return lights.first { $0.id == id }?.name ?? "" }
+        guard let name = automaticName else { return String(localized: "Automatic") }
+        return String(localized: "Automatic (\(name))")
+    }
+
+    // MARK: Test colours
+
+    /// Red, green and blue on the light for two seconds each, in place of the show.
+    private var tests: some View {
+        HStack(spacing: 8) {
+            Text("Test").font(.system(size: 11, weight: .medium)).foregroundStyle(Theme.secondary)
+            swatch(String(localized: "Red"), RGB8(r: 255, g: 0, b: 0))
+            swatch(String(localized: "Green"), RGB8(r: 0, g: 255, b: 0))
+            swatch(String(localized: "Blue"), RGB8(r: 0, g: 0, b: 255))
+            Text(blackout ? String(localized: "Blackout on") : String(localized: "2 seconds each"))
+                .font(note).foregroundStyle(blackout ? Theme.warn : Theme.tertiary)
+        }
+        // Blackout always wins: no test colour while it is on.
+        .disabled(!canTest || blackout)
+    }
+
+    private func swatch(_ name: String, _ color: RGB8) -> some View {
+        Button {
+            test(color)
+        } label: {
+            HStack(spacing: 6) {
+                Circle().fill(Color(red: Double(color.r) / 255, green: Double(color.g) / 255, blue: Double(color.b) / 255))
+                    .frame(width: 9, height: 9)
+                Text(name)
+            }
+        }
     }
 }
 
@@ -108,18 +260,15 @@ private struct BluetoothLightStatusLine: View {
 /// Connected is not the same as lit: whether the show reaches the light now, or what keeps it dark
 /// and what to press (`BluetoothLightHold`).
 private struct BluetoothLightShowLine: View {
-    @EnvironmentObject private var model: AppModel
-    /// In Setup this is the change-only snapshot: enough for lights, Blackout, Stop and the master.
-    @EnvironmentObject private var live: LiveState
+    let hold: BluetoothLightHold?
 
     var body: some View {
-        let hold = BluetoothLightHold.reason(hasLight: model.bluetoothLightFixture != nil, snapshot: live.snapshot)
-        Label(text(hold), systemImage: hold == nil ? "play.circle.fill" : "moon.fill")
+        Label(text, systemImage: hold == nil ? "play.circle.fill" : "moon.fill")
             .font(small).foregroundStyle(hold == nil ? Theme.good : Theme.warn)
             .fixedSize(horizontal: false, vertical: true)
     }
 
-    private func text(_ hold: BluetoothLightHold?) -> String {
+    private var text: String {
         switch hold {
         case nil: return String(localized: "The show is on the light.")
         case .noLight:
@@ -131,44 +280,6 @@ private struct BluetoothLightShowLine: View {
         case .blackout: return String(localized: "Dark because Blackout is on.")
         case .masterAtZero: return String(localized: "Dark because the master fader is at zero.")
         case .stopped: return String(localized: "Dark because no scene is playing: press a pad or Play.")
-        }
-    }
-}
-
-/// The Find button and the controllers it heard.
-private struct BluetoothLightFinder: View {
-    @EnvironmentObject private var model: AppModel
-    @ObservedObject var light: BluetoothLightService
-    let chosen: UUID?
-    /// Find was pressed since this block appeared: an empty list then means "none heard".
-    @State private var searched = false
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 10) {
-                Button {
-                    searched = true
-                    light.find()
-                } label: {
-                    Label("Find", systemImage: "magnifyingglass")
-                }
-                .disabled(light.isFinding || !light.canFind)
-                if light.isFinding { ProgressView().controlSize(.small) }
-            }
-            ForEach(light.devices) { device in
-                BluetoothLightDeviceRow(device: device, chosen: device.id == chosen) { model.chooseBluetoothLight(device) }
-            }
-            hint
-        }
-    }
-
-    @ViewBuilder private var hint: some View {
-        if !light.devices.isEmpty {
-            Text("The strongest one is usually the one in the room.")
-                .font(note).foregroundStyle(Theme.tertiary)
-        } else if searched, !light.isFinding {
-            Text("No controller heard. Plug the light in, close its phone app and press Find again.")
-                .font(note).foregroundStyle(Theme.warn).fixedSize(horizontal: false, vertical: true)
         }
     }
 }
@@ -193,72 +304,5 @@ private struct BluetoothLightDeviceRow: View {
         }
         .padding(.horizontal, 10).padding(.vertical, 6)
         .background(RoundedRectangle(cornerRadius: Theme.Radius.control).fill(Theme.panelRaised))
-    }
-}
-
-/// Which patched light the controller shows.
-private struct BluetoothLightMirrorPicker: View {
-    @EnvironmentObject private var model: AppModel
-
-    /// Patched lights with a colour to show.
-    private var lights: [PatchedFixture] {
-        let profiles = model.patch.library(base: model.library)
-        return model.patch.fixtures.filter { (profiles.profile(id: $0.profileID)?.rgbSegmentCount ?? 0) > 0 }
-    }
-
-    var body: some View {
-        let lights = lights
-        let saved = model.prefs.bluetoothLight.fixtureID
-        // A saved light that left the patch is mirrored as Automatic, and shown as that.
-        let shown: UUID? = lights.contains { $0.id == saved } ? saved : nil
-        VStack(alignment: .leading, spacing: 6) {
-            Picker(
-                String(localized: "Light to mirror"),
-                selection: Binding(get: { shown }, set: { model.setBluetoothLightFixture($0) })
-            ) {
-                Text("Automatic (the rope)").tag(UUID?.none)
-                ForEach(lights) { fixture in
-                    Text(verbatim: fixture.label).tag(UUID?.some(fixture.id))
-                }
-            }
-            .frame(width: 380)
-            if model.bluetoothLightFixture == nil {
-                Text("No light to mirror yet: load “Rope only” in Setup › Lights, or choose a light above.")
-                    .font(note).foregroundStyle(Theme.warn).fixedSize(horizontal: false, vertical: true)
-            }
-        }
-    }
-}
-
-/// Red, green and blue on the light for two seconds each, in place of the show.
-private struct BluetoothLightTest: View {
-    @EnvironmentObject private var model: AppModel
-    /// In Setup this is the change-only snapshot: enough for Blackout.
-    @EnvironmentObject private var live: LiveState
-    @ObservedObject var light: BluetoothLightService
-
-    var body: some View {
-        let blackout = live.snapshot.blackout
-        HStack(spacing: 8) {
-            Text("Test for 2 seconds").font(small)
-            Button("Red") { model.testBluetoothLight(RGB8(r: 255, g: 0, b: 0)) }
-            Button("Green") { model.testBluetoothLight(RGB8(r: 0, g: 255, b: 0)) }
-            Button("Blue") { model.testBluetoothLight(RGB8(r: 0, g: 0, b: 255)) }
-            if blackout { Text("Blackout on").font(note).foregroundStyle(Theme.warn) }
-        }
-        .buttonStyle(.bordered)
-        // Blackout always wins: no test colour while it is on.
-        .disabled(!light.isConnected || blackout)
-    }
-}
-
-private struct BluetoothLightNotes: View {
-    var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text("Close the phone app while RAYS uses the light: the controller accepts one connection at a time.")
-            Text("If Bluetooth drops, the light keeps its last colour until RAYS reconnects. Blackout cannot reach it during that time.")
-            Text("The light follows Lights on, Blackout, Stop and the faders like every other light.")
-        }
-        .font(note).foregroundStyle(Theme.tertiary).fixedSize(horizontal: false, vertical: true)
     }
 }
