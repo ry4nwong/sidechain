@@ -206,8 +206,8 @@ scenes are the three parts of such a track, and each scene loops for as long as 
 
 - **Breakdown** is dim and calm: it breathes slowly between about 20 % and 45 % and drifts through
   three cool colors. No hits, no white.
-- **Build** pulses on every beat, each pulse a little higher and warmer than the last, rolls in eighths
-  in the fourth bar up to full, then starts again from low. Between the pulses it comes back to 30 %,
+- **Build** pulses on every beat, each pulse a little higher and warmer than the last, reaches full on
+  the last beat of the fourth bar, then starts again from low. The pulse stays one per beat throughout. Between the pulses it comes back to 30 %,
   never lower.
 - **Drop** hits at full on beats 1 and 3, with softer hits on 2 and 4 that follow Energy, one color per
   bar and a gold impact every 16 beats. Between the hits it comes back to 35 %, never lower, and it

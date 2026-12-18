@@ -108,9 +108,11 @@ public enum ClubSceneBank {
     /// than the last and climbing cyan → magenta → gold, over a cyan floor of 30 % that keeps every
     /// light on between the pulses. The pulses of the first two bars are gentle lifts above that floor
     /// (to 40 % on the first beat, 61 % on the eighth) that take the beat to come down. Under the last
-    /// two bars a gold lift raises the level the pulses fall back to, and the last bar rolls in eighths
-    /// up to full. Then the loop starts again from low. On a rig of bars the pulses bloom from the
-    /// centre and the roll alternates left and right. No white: that is kept for the drop.
+    /// two bars a gold lift raises the level the pulses fall back to, and the last bar's four pulses
+    /// are gold and reach full on the last beat. Then the loop starts again from low. The pulse stays
+    /// one per beat from start to end: a faster last bar reads as flashing out of nowhere whenever the
+    /// first beat is counted wrong. On a rig of bars the pulses bloom from the centre. No white: that
+    /// is kept for the drop.
     private static var build: (String, [SceneRGB], [ProgramTrack]) {
         let cyan = rgb(0, 0.72, 1), magenta = rgb(1, 0.08, 0.62), gold = rgb(1, 0.72, 0.2)
         let floor = 0.3
@@ -128,12 +130,8 @@ public enum ClubSceneBank {
             [
                 pulse("Rise 1", ramp(16, from: 0, lifts), floor, .first),
                 pulse("Rise 2", ramp(16, from: 8, [0.66, 0.71, 0.76, 0.81]), 0, .second),
-                ProgramTrack(
-                    name: "Roll", sound: .hat, stepsPerBeat: 2, lengthBeats: 16,
-                    steps: ramp(32, from: 24, [0.84, 0.86, 0.88, 0.90, 0.93, 0.96, 1, 1]),
-                    target: .all, motion: .alternate,
-                    attack: 0.04, hold: 0.06, release: 0.6, color: .third, softFollowsEnergy: false),
-                // Rises through bar 3, holds under the roll and lets go just before the loop starts again.
+                pulse("Rise 3", ramp(16, from: 12, [0.86, 0.91, 0.96, 1]), 0, .third),
+                // Rises through bar 3, holds under the last bar and lets go just before the loop starts again.
                 ProgramTrack(
                     name: "Lift", sound: .free, stepsPerBeat: 1, lengthBeats: 16, steps: grid(16, [14]),
                     target: .all, attack: 4, hold: 1.8, release: 0.25, peak: 0.55, color: .third),

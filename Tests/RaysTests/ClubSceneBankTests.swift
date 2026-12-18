@@ -209,7 +209,8 @@ final class ClubSceneBankTests: XCTestCase {
     }
 
     /// Build: a 16-beat loop that keeps rising. The peak of every bar is higher than the bar before,
-    /// the last bar plays eighths up to full, then it starts again; it is the same loop at any Energy.
+    /// the last bar reaches full, then it starts again; it is the same loop at any Energy. One pulse per
+    /// beat in every bar: the last bar does not speed up.
     func testBuildOnTheRopeRisesBarByBarThroughALoopOfSixteenBeats() {
         for energy in [0, 0.7, 1.0] {
             let levels = ropeSteps(.aurora, beats: 32, energy: energy).map(\.peak)
@@ -232,12 +233,12 @@ final class ClubSceneBankTests: XCTestCase {
             XCTAssertEqual(Array(levels[0..<64]), Array(levels[64..<128]), "the loop repeats")
             XCTAssertEqual(levels, ropeSteps(.aurora, beats: 32, energy: 0.7).map(\.peak), "Energy changes nothing")
         }
-        // Quarters in the first three bars, eighths in the last.
+        // Quarters in all four bars: no faster pulse anywhere in the loop.
         func crests(from start: Double) -> Int {
             let ys = stride(from: start - 0.25, to: start + 3.76, by: 1.0 / 32).map { rope(.aurora, $0).peak }
             return (1..<ys.count - 1).filter { ys[$0] > ys[$0 - 1] && ys[$0] >= ys[$0 + 1] }.count
         }
-        XCTAssertEqual([0, 4, 8, 12].map { crests(from: 16 + $0) }, [4, 4, 4, 8])
+        XCTAssertEqual([0, 4, 8, 12].map { crests(from: 16 + $0) }, [4, 4, 4, 4])
         // The first bar comes back to the floor between its pulses; the last bar does not, until it lets
         // go for the next loop: the tension stays up.
         let lastBar = stride(from: 12.0, to: 15.75, by: 1.0 / 16).map { rope(.aurora, $0).peak }
@@ -248,7 +249,7 @@ final class ClubSceneBankTests: XCTestCase {
         XCTAssertGreaterThan(rope(.aurora, 1.5).peak, 0.33)
         let troughs = [12.44, 13.44, 14.44, 15.44].map { rope(.aurora, $0).peak }
         for (a, b) in zip(troughs, troughs.dropFirst()) {
-            XCTAssertGreaterThanOrEqual(b, a, "the roll falls back less and less: \(troughs)")
+            XCTAssertGreaterThanOrEqual(b, a, "the last bar falls back less and less: \(troughs)")
         }
         // The colour climbs with the level: cool, then hot.
         XCTAssertGreaterThan(rope(.aurora, 1).b, rope(.aurora, 1).r + 0.2, "cool at the start")
@@ -595,19 +596,23 @@ final class ClubSceneBankTests: XCTestCase {
         XCTAssertEqual(frame(.ambra, 20).left.rgb[0].peak, frame(.ambra, 23.5).right.rgb[0].peak, accuracy: 1e-9)
     }
 
-    func testBuildOnBarsBloomsFromTheCentreAndRollsLeftAndRight() {
+    func testBuildOnBarsBloomsFromTheCentreInEveryBar() {
         // Quarters: the bottom of the centre first, the sides last.
         let pulse = frame(.aurora, 5)
         XCTAssertEqual(seg(pulse, 2), 0.55, accuracy: 1e-6); XCTAssertEqual(seg(pulse, 3), 0.55, accuracy: 1e-6)
         XCTAssertGreaterThan(seg(pulse, 2), pulse.left.rgb[0].peak + 0.15, "the sides follow the centre")
         XCTAssertEqual(seg(frame(.aurora, 5), 2), frame(.aurora, 5.15).left.rgb[0].peak, accuracy: 1e-6)
         XCTAssertEqual(frame(.aurora, 5.15).left.rgb[0].peak, frame(.aurora, 5.15).right.rgb[0].peak, accuracy: 1e-9)
-        // The last bar: eighths alternate between the left and the right half of the stage.
-        let on = frame(.aurora, 15), off = frame(.aurora, 15.5)
-        XCTAssertGreaterThan(on.left.rgb[0].peak, on.right.rgb[0].peak + 0.2)
-        XCTAssertGreaterThan(off.right.rgb[0].peak, off.left.rgb[0].peak + 0.2)
-        full(on.left.rgb[0].peak); full(seg(on, 5)); full(seg(on, 3))
-        full(off.right.rgb[0].peak, "the last eighth is full"); full(seg(off, 0)); full(seg(off, 2))
+        // The last bar is the same bloom, up to full on its last beat: nothing between the beats, and
+        // the two sides stay together.
+        let last = frame(.aurora, 15), after = frame(.aurora, 15.15), between = frame(.aurora, 15.5)
+        full(seg(last, 2), "the last beat is full"); full(seg(last, 3))
+        full(after.left.rgb[0].peak); full(after.right.rgb[0].peak)
+        XCTAssertLessThan(rgbPeaks(between).max()!, rgbPeaks(after).max()! - 0.1, "no pulse between the beats")
+        for beat in stride(from: 12.0, to: 16, by: 1.0 / 16) {
+            let f = frame(.aurora, beat)
+            XCTAssertEqual(f.left.rgb[0].peak, f.right.rgb[0].peak, accuracy: 1e-9, "the sides do not alternate")
+        }
         let frames = stride(from: 0.0, to: 16, by: 1.0 / 16).map { frame(.aurora, $0) }
         XCTAssertTrue(frames.allSatisfy { cobs($0).allSatisfy { $0 == 0 } }, "white is kept for the drop")
         XCTAssertTrue(frames.allSatisfy { rgbPeaks($0).min()! >= 0.3 - 1e-9 }, "never dark anywhere")
@@ -687,7 +692,7 @@ final class ClubSceneBankTests: XCTestCase {
         XCTAssertTrue(seq.isRateLocked)
         // Beat 110 is beat 15 of the loop on the grid: real 1× beats, whatever the user's rate.
         assertSame(seq.render(beat: 110, energy: 0.7, now: 4.0), frame(.aurora, 110, phrase: 110 - 100.87))
-        XCTAssertGreaterThan(seq.render(beat: 110, energy: 0.7, now: 4.0).left.rgb[0].peak, 0.9)
+        XCTAssertGreaterThan(seg(seq.render(beat: 110, energy: 0.7, now: 4.0), 2), 0.9, "the bloom starts in the centre")
         seq.request(.respiro, look: drop, beat: 114, now: 5.6, gridTrusted: true, rateOverride: 1, forceRestart: true)
         XCTAssertTrue(seq.pendingIsDownbeat)
         // No dark dip before the drop: Build fades into Drop's glow, and nothing goes below either floor.
