@@ -850,6 +850,44 @@ final class LaserSettingsTests: XCTestCase {
         XCTAssertThrowsError(try decode(#"{"assignments": [1]}"#))
     }
 
+    /// `laser.json` as a build before the EDM bank wrote it: three looks, Build and Drop of both banks assigned.
+    private let savedBeforeTheEDMBank = #"""
+        {"looks":[
+          {"id":"1A5E0000-0000-4000-8000-000000000001","name":"Calm","gate":"followScene","controls":{"4":{"fixed":2}}},
+          {"id":"1A5E0000-0000-4000-8000-000000000002","name":"Groove","gate":"followScene","controls":{"4":{"fixed":6}}},
+          {"id":"1A5E0000-0000-4000-8000-000000000003","name":"Drop","gate":"always","controls":{"4":{"fixed":9}}}],
+         "assignments":{"house/aurora":"1A5E0000-0000-4000-8000-000000000002","house/respiro":"1A5E0000-0000-4000-8000-000000000003",
+                        "club/aurora":"1A5E0000-0000-4000-8000-000000000002","club/respiro":"1A5E0000-0000-4000-8000-000000000003"},
+         "defaultLook":"1A5E0000-0000-4000-8000-000000000001"}
+        """#
+
+    func testAFileSavedBeforeTheEDMBankLightsTheLaserOnlyInTheDrops() throws {
+        let settings = try decode(savedBeforeTheEDMBank)
+        XCTAssertEqual(settings.looks.map(\.name), ["Calm", "Groove", "Drop", "Off"])
+        XCTAssertEqual(settings.looks[0].controls[4], .fixed(2), "the user's own tuning of a look is kept")
+        XCTAssertEqual(settings.look(bank: .club, slot: .ambra)?.gate, .off)
+        XCTAssertEqual(settings.look(bank: .club, slot: .aurora)?.gate, .off)
+        XCTAssertEqual(settings.look(bank: .club, slot: .respiro)?.name, "Drop")
+        XCTAssertEqual(settings.look(bank: .club, slot: .chase)?.name, "Drop")
+        XCTAssertEqual(settings.look(bank: .house, slot: .aurora)?.name, "Groove", "House is untouched")
+        XCTAssertEqual(settings.defaultLook, calm.id)
+        // Saved again and read again it stays as it is.
+        XCTAssertEqual(try JSONDecoder().decode(LaserSettings.self, from: JSONEncoder().encode(settings)), settings)
+    }
+
+    func testAssignmentsTheUserMadeForTheBankAreLeftAlone() throws {
+        let own = savedBeforeTheEDMBank.replacingOccurrences(
+            of: #""club/aurora":"1A5E0000-0000-4000-8000-000000000002""#, with: #""club/aurora":"1A5E0000-0000-4000-8000-000000000003""#)
+        let settings = try decode(own)
+        XCTAssertEqual(settings.looks.map(\.name), ["Calm", "Groove", "Drop"])
+        XCTAssertEqual(settings.look(bank: .club, slot: .aurora)?.name, "Drop", "Build on the Drop look was the user's choice")
+        XCTAssertNil(settings.assignments["club/ambra"])
+
+        let more = savedBeforeTheEDMBank.replacingOccurrences(
+            of: #""club/aurora""#, with: #""club/pulse":"1A5E0000-0000-4000-8000-000000000001","club/aurora""#)
+        XCTAssertEqual(try decode(more).looks.count, 3, "a third assignment of the bank: theirs too")
+    }
+
     func testEditingRules() {
         var settings = LaserSettings()
         settings.assign(UUID(), bank: .house, slot: .pulse)

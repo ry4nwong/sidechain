@@ -179,7 +179,26 @@ public struct LaserSettings: Codable, Equatable, Sendable {
             }
         }
         let defaultLook = try? c.decodeIfPresent(UUID.self, forKey: .defaultLook)
+        Self.addEDMStarters(looks: &looks, assignments: &assignments)
         self.init(looks: looks, assignments: assignments, defaultLook: defaultLook)
+    }
+
+    /// A file saved while the Club bank still had six pads holds that bank's two starter assignments
+    /// (Build on Groove, Drop on Drop) and no Off look. When those two are still exactly as they were
+    /// and nothing else of the bank was assigned, it gets what a new installation gets for the EDM
+    /// bank: the Off look, Breakdown and Build on it, and Drop 2 on Drop. Assignments the user made
+    /// for that bank, and a file that already knows the Off look, are left alone.
+    static func addEDMStarters(looks: inout [LaserLook], assignments: inout [String: UUID]) {
+        let starters = LaserLook.starters
+        guard starters.count >= 4 else { return }
+        let groove = starters[1].id, drop = starters[2].id, off = starters[3]
+        let club = assignments.filter { $0.key.hasPrefix(SceneBank.club.rawValue + "/") }
+        let earlier = [key(bank: .club, slot: .aurora): groove, key(bank: .club, slot: .respiro): drop]
+        guard club == earlier, !looks.contains(where: { $0.id == off.id }), looks.contains(where: { $0.id == drop }) else { return }
+        looks.append(off)
+        assignments[key(bank: .club, slot: .ambra)] = off.id
+        assignments[key(bank: .club, slot: .aurora)] = off.id
+        assignments[key(bank: .club, slot: .chase)] = drop
     }
 
     public func encode(to encoder: Encoder) throws {

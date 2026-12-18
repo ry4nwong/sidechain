@@ -571,7 +571,7 @@ final class LaserTests: XCTestCase {
         XCTAssertEqual(off.gate, .off)
         XCTAssertTrue(off.controls.isEmpty)
         for lit in [false, true] {
-            let bytes = off.bytes(profile: profile, beat: 2, energy: 1, sceneColor: LightColor(1, 0, 0), lit: lit && off.gate != .off)
+            let bytes = off.bytes(profile: profile, beat: 2, energy: 1, sceneColor: LightColor(1, 0, 0), lit: lit)
             XCTAssertEqual(bytes[0], 0)
             XCTAssertEqual(bytes[17], 0)
         }
