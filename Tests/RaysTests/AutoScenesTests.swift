@@ -72,12 +72,103 @@ final class AutoScenesTests: XCTestCase {
     }
 
     func testThresholdsAreTheOnesOfTheDesign() {
-        XCTAssertEqual(AutoScenes.upToMedium, 0.35)
-        XCTAssertEqual(AutoScenes.upToLoud, 0.70)
-        XCTAssertEqual(AutoScenes.downFromLoud, 0.50)
-        XCTAssertEqual(AutoScenes.downFromMedium, 0.20)
+        let thresholds = AutoThresholds()
+        XCTAssertEqual(thresholds.medium, 0.35)
+        XCTAssertEqual(thresholds.drop, 0.70)
+        XCTAssertEqual(thresholds.leaveLoud, 0.50)
+        XCTAssertEqual(thresholds.leaveMedium, 0.20)
+        XCTAssertEqual(AutoScenes().thresholds, thresholds)
         XCTAssertEqual(AutoScenes.holdBeats, 2)
         XCTAssertEqual(AutoScenes.minimumBeatsBetweenChanges, 8)
+    }
+
+    // MARK: Thresholds the user moved
+
+    func testMovedThresholdsDecideTheLevels() {
+        var auto = AutoScenes(thresholds: AutoThresholds(medium: 0.5, drop: 0.9))
+        XCTAssertEqual(feed(&auto, energy: 0.49, from: 0, to: 16), [], "0.49 was medium with the defaults")
+        XCTAssertEqual(feed(&auto, energy: 0.5, from: 16, to: 32).map(\.level), [.medium])
+        XCTAssertNil(auto.update(energy: 0.89, beat: 32, active: true), "0.89 was a drop with the defaults")
+        XCTAssertEqual(auto.update(energy: 0.9, beat: 32.1, active: true), .loud)
+        XCTAssertEqual(feed(&auto, energy: 0.70, from: 33, to: 64), [], "loud holds down to 0.9 − 0.2")
+        XCTAssertEqual(feed(&auto, energy: 0.69, from: 64, to: 80).map(\.level), [.medium])
+        XCTAssertEqual(feed(&auto, energy: 0.35, from: 80, to: 100), [], "medium holds down to 0.5 − 0.15")
+        XCTAssertEqual(feed(&auto, energy: 0.34, from: 100, to: 120).map(\.level), [.quiet])
+    }
+
+    func testThresholdsMovedWhileRunningJudgeTheNextReadings() {
+        var auto = AutoScenes()
+        XCTAssertEqual(feed(&auto, energy: 0.6, from: 0, to: 4).map(\.level), [.medium])
+        auto.thresholds.setDrop(0.55)
+        XCTAssertEqual(auto.level, .medium, "moving a threshold changes nothing by itself")
+        XCTAssertEqual(auto.update(energy: 0.6, beat: 4, active: true), .loud)
+        auto.reset(to: 0.5)
+        XCTAssertEqual(auto.level, .medium, "reset uses the moved thresholds too")
+    }
+
+    func testTheFallingThresholdsFollowTheRisingOnes() {
+        let moved = AutoThresholds(medium: 0.45, drop: 0.80)
+        XCTAssertEqual(moved.leaveMedium, 0.30)
+        XCTAssertEqual(moved.leaveLoud, 0.60)
+    }
+
+    func testTheFallingThresholdsAtTheExtremes() {
+        let lowest = AutoThresholds(medium: 0.05, drop: 0.15)
+        XCTAssertEqual(lowest.leaveMedium, 0.02, "never below 0.02, so silence always ends a level")
+        XCTAssertEqual(lowest.leaveLoud, 0.02)
+        XCTAssertEqual(lowest.level(for: 0.03, from: .loud), .loud)
+        XCTAssertEqual(lowest.level(for: 0.01, from: .loud), .quiet, "both fall together: no stop at medium")
+        XCTAssertEqual(lowest.level(for: 0.01, from: .medium), .quiet)
+
+        let highest = AutoThresholds(medium: 0.85, drop: 0.95)
+        XCTAssertEqual(highest.leaveMedium, 0.70)
+        XCTAssertEqual(highest.leaveLoud, 0.75)
+
+        // Every position of the two sliders: each level ends below where it begins, and loud
+        // never ends below where medium ends.
+        for m in stride(from: 5, through: 95, by: 5) {
+            for d in stride(from: 5, through: 95, by: 5) {
+                let t = AutoThresholds(medium: Double(m) / 100, drop: Double(d) / 100)
+                XCTAssertLessThan(t.leaveMedium, t.medium, "\(t)")
+                XCTAssertLessThan(t.leaveLoud, t.drop, "\(t)")
+                XCTAssertGreaterThanOrEqual(t.leaveMedium, 0.02, "\(t)")
+                XCTAssertGreaterThanOrEqual(t.leaveLoud, t.leaveMedium, "\(t)")
+            }
+        }
+    }
+
+    func testThresholdsAreLimitedAndKeepTheirDistance() {
+        var t = AutoThresholds()
+        t.setMedium(0.65)
+        XCTAssertEqual(t.medium, 0.65)
+        XCTAssertEqual(t.drop, 0.75, "Drop is pushed up to stay 0.10 above Medium")
+        t.setDrop(0.40)
+        XCTAssertEqual(t.drop, 0.40)
+        XCTAssertEqual(t.medium, 0.30, "Medium is pushed down to stay 0.10 below Drop")
+        t.setMedium(2)
+        XCTAssertEqual(t.medium, 0.85, "the highest Medium that leaves room for Drop")
+        XCTAssertEqual(t.drop, 0.95)
+        t.setDrop(-1)
+        XCTAssertEqual(t.drop, 0.15, "the lowest Drop that leaves room for Medium")
+        XCTAssertEqual(t.medium, 0.05)
+        t.setMedium(.nan)
+        XCTAssertEqual(t.medium, 0.35, "not a number: the default")
+        t.setDrop(.infinity)
+        XCTAssertEqual(t.drop, 0.70)
+        XCTAssertEqual(t, AutoThresholds())
+
+        XCTAssertEqual(AutoThresholds(medium: 0.6, drop: 0.3).medium, 0.6, "Medium as given…")
+        XCTAssertEqual(AutoThresholds(medium: 0.6, drop: 0.3).drop, 0.7, "…and Drop raised above it")
+    }
+
+    func testThresholdsAreKeptToHundredths() {
+        // A slider in steps of 0.05 gives 7 × 0.05 = 0.35000000000000003: still the default.
+        var t = AutoThresholds()
+        t.setMedium(7 * 0.05)
+        t.setDrop(14 * 0.05)
+        XCTAssertEqual(t, AutoThresholds())
+        t.setMedium(0.4049)
+        XCTAssertEqual(t.medium, 0.40)
     }
 
     // MARK: Hold

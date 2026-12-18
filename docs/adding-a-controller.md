@@ -75,7 +75,7 @@ Continuous (need a `cc`): `master`, `energy`, `levelLeft`, `levelCenter`, `level
 
 Buttons (`note`, or a `cc` that goes ≥ 64 when pressed): `scene1`…`scene6`, `accent` and
 `buildDrop` (held), `blackout`, `stop`, `output`, `rateQuarter`, `rateHalf`, `rateNormal`,
-`rateDouble`, `bankHouse`, `bankClub`, `sceneFirstBeat`, `cancelPending`.
+`rateDouble`, `bankHouse`, `bankClub`, `sceneFirstBeat`, `cancelPending`, `autoScenes`.
 
 The full list with descriptions is `ControlAction` in `Sources/RaysControl/MIDIMapping.swift`.
 

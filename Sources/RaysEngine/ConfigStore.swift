@@ -107,6 +107,27 @@ public struct Preferences: Codable, Equatable, Sendable {
     /// Nil at the default, so the key is only written once the user chose another amount.
     private var storedAudioEnergyAmount: Double?
     public static let defaultAudioEnergyAmount = 0.4
+    /// Auto: the music picks the scene (see `AutoScenes`). Off until the user turns it on.
+    public var autoScenes: Bool {
+        get { storedAutoScenes ?? false }
+        set { storedAutoScenes = newValue ? true : nil }
+    }
+    /// Nil while off, so preferences that never used Auto are written without the key.
+    private var storedAutoScenes: Bool?
+    /// Auto: the pad of the selected bank that each level plays.
+    public var autoScenePads: AutoScenePads {
+        get { storedAutoScenePads ?? AutoScenePads() }
+        set { storedAutoScenePads = newValue == AutoScenePads() ? nil : newValue }
+    }
+    /// Nil at the default pads (1, 3 and 6), so the key is only written once another pad was chosen.
+    private var storedAutoScenePads: AutoScenePads?
+    /// Auto: where "Medium" and "Drop" begin on the scale of the music's bass energy.
+    public var autoThresholds: AutoThresholds {
+        get { storedAutoThresholds ?? AutoThresholds() }
+        set { storedAutoThresholds = newValue == AutoThresholds() ? nil : newValue }
+    }
+    /// Nil at the default thresholds, so the key is only written once one was moved.
+    private var storedAutoThresholds: AutoThresholds?
 
     public init() {}
 
@@ -118,6 +139,9 @@ public struct Preferences: Codable, Equatable, Sendable {
         case storedAudioChannel = "audioChannel"
         case storedAudioOffsetMs = "audioOffsetMs"
         case storedAudioEnergyAmount = "audioEnergyAmount"
+        case storedAutoScenes = "autoScenes"
+        case storedAutoScenePads = "autoScenePads"
+        case storedAutoThresholds = "autoThresholds"
     }
 
     public init(from decoder: Decoder) throws {
@@ -141,6 +165,9 @@ public struct Preferences: Codable, Equatable, Sendable {
         audioChannel = (try? c.decodeIfPresent(Int.self, forKey: .storedAudioChannel)) ?? d.audioChannel
         audioOffsetMs = (try? c.decodeIfPresent(Double.self, forKey: .storedAudioOffsetMs)) ?? d.audioOffsetMs
         audioEnergyAmount = (try? c.decodeIfPresent(Double.self, forKey: .storedAudioEnergyAmount)) ?? d.audioEnergyAmount
+        autoScenes = (try? c.decodeIfPresent(Bool.self, forKey: .storedAutoScenes)) ?? d.autoScenes
+        autoScenePads = (try? c.decodeIfPresent(AutoScenePads.self, forKey: .storedAutoScenePads)) ?? d.autoScenePads
+        autoThresholds = (try? c.decodeIfPresent(AutoThresholds.self, forKey: .storedAutoThresholds)) ?? d.autoThresholds
     }
 }
 

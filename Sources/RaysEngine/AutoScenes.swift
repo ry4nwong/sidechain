@@ -55,30 +55,107 @@ public struct AutoScenePads: Codable, Equatable, Sendable {
     }
 }
 
+/// Where the levels of Auto begin, on the 0…1 scale of the bass energy. The user moves the two
+/// rising thresholds; the two falling ones follow them, lower, so a reading that hovers around one
+/// threshold keeps its level. Values are kept to hundredths. Saved in the preferences.
+public struct AutoThresholds: Codable, Equatable, Sendable {
+    /// Both thresholds stay inside this range.
+    public static let range = 0.05...0.95
+    /// "Drop starts at" is at least this far above "Medium starts at".
+    public static let minimumGap = 0.10
+    /// Loud ends this far below "Drop starts at", medium this far below "Medium starts at".
+    public static let loudFallback = 0.20
+    public static let mediumFallback = 0.15
+    /// The falling thresholds never go below this, so silence always ends a level.
+    public static let lowestFall = 0.02
+
+    /// "Medium starts at": quiet becomes medium at this energy.
+    public private(set) var medium = 0.35
+    /// "Drop starts at": quiet or medium becomes loud at this energy, at once.
+    public private(set) var drop = 0.70
+
+    public init() {}
+
+    /// Values outside the range are limited, and `drop` is raised to stay `minimumGap` above `medium`.
+    public init(medium: Double, drop: Double) {
+        setDrop(drop)
+        setMedium(medium)
+    }
+
+    /// Moves "Medium starts at"; "Drop starts at" is pushed up when it would be too close.
+    public mutating func setMedium(_ value: Double) {
+        let top = Self.range.upperBound - Self.minimumGap
+        medium = Self.hundredths(min(max(value.isFinite ? value : 0.35, Self.range.lowerBound), top))
+        drop = Self.hundredths(max(drop, medium + Self.minimumGap))
+    }
+
+    /// Moves "Drop starts at"; "Medium starts at" is pushed down when it would be too close.
+    public mutating func setDrop(_ value: Double) {
+        let bottom = Self.range.lowerBound + Self.minimumGap
+        drop = Self.hundredths(min(max(value.isFinite ? value : 0.70, bottom), Self.range.upperBound))
+        medium = Self.hundredths(min(medium, drop - Self.minimumGap))
+    }
+
+    /// Loud ends below this energy: `loudFallback` under `drop`, never under `lowestFall`, and
+    /// always under `drop` itself.
+    public var leaveLoud: Double { Self.fall(from: drop, by: Self.loudFallback) }
+
+    /// Medium (or loud) becomes quiet below this energy: `mediumFallback` under `medium`, never
+    /// under `lowestFall`, and always under `medium` itself.
+    public var leaveMedium: Double { Self.fall(from: medium, by: Self.mediumFallback) }
+
+    private static func fall(from rise: Double, by distance: Double) -> Double {
+        let floored = max(lowestFall, rise - distance)
+        return hundredths(min(floored, rise - 0.01))
+    }
+
+    private static func hundredths(_ value: Double) -> Double { (value * 100).rounded() / 100 }
+
+    /// The level `energy` points at when `current` is playing: up at the rising thresholds, down
+    /// at the falling ones.
+    public func level(for energy: Double, from current: AutoLevel) -> AutoLevel {
+        if energy >= drop { return .loud }
+        switch current {
+        case .quiet:
+            return energy >= medium ? .medium : .quiet
+        case .medium:
+            return energy < leaveMedium ? .quiet : .medium
+        case .loud:
+            if energy >= leaveLoud { return .loud }
+            return energy < leaveMedium ? .quiet : .medium
+        }
+    }
+
+    enum CodingKeys: String, CodingKey { case medium, drop }
+
+    /// A threshold that is missing or not a number keeps its default; both are limited like moved ones.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let d = AutoThresholds()
+        let savedMedium = (try? c.decodeIfPresent(Double.self, forKey: .medium)) ?? d.medium
+        let savedDrop = (try? c.decodeIfPresent(Double.self, forKey: .drop)) ?? d.drop
+        self.init(medium: savedMedium, drop: savedDrop)
+    }
+}
+
 /// Auto: decides from the music's bass energy which of three levels should play.
 ///
 /// `energy` is the 0…1 value the Listen beat source reports (the bass against the loudest bass heard
 /// recently): about 0.2 in an intro, near 1 in a drop, under 0.15 in a breakdown. The level goes up
-/// at a higher value than it comes down, so a reading that hovers around one threshold keeps its
-/// level. A change is asked for once the new level has held for `holdBeats`, and no sooner than
-/// `minimumBeatsBetweenChanges` after the previous one. Only the way up to loud is immediate, so a
-/// drop is never late.
+/// at a higher value than it comes down (see `AutoThresholds`). A change is asked for once the new
+/// level has held for `holdBeats`, and no sooner than `minimumBeatsBetweenChanges` after the
+/// previous one. Only the way up to loud is immediate, so a drop is never late.
 ///
 /// Pure: it only says which level to switch to; `ShowSession` starts the level's pad.
 public struct AutoScenes: Sendable {
-    /// Quiet becomes medium at this energy.
-    public static let upToMedium = 0.35
-    /// Quiet or medium becomes loud at this energy, at once.
-    public static let upToLoud = 0.70
-    /// Loud ends below this energy.
-    public static let downFromLoud = 0.50
-    /// Medium (or loud) becomes quiet below this energy.
-    public static let downFromMedium = 0.20
     /// A new level must hold this many beats before it is asked for.
     public static let holdBeats = 2.0
     /// Beats between two automatic changes (the jump to loud does not wait for them).
     public static let minimumBeatsBetweenChanges = 8.0
 
+    /// Where the levels begin. Moving them changes nothing by itself: the next readings are judged
+    /// with the new values, with the usual hold.
+    public var thresholds: AutoThresholds
     /// The level last asked for (or set by `reset`).
     public private(set) var level: AutoLevel = .quiet
     /// The level the energy points at while it differs from `level`, and the beat it started on.
@@ -87,7 +164,7 @@ public struct AutoScenes: Sendable {
     /// Beat of the previous change; nil before the first one and after a reset.
     private var lastChangeBeat: Double?
 
-    public init() {}
+    public init(thresholds: AutoThresholds = AutoThresholds()) { self.thresholds = thresholds }
 
     /// Feed about ten times a second with the energy heard and the beat position of the timeline.
     /// - Parameter active: false while there is no music to judge (no locked beat, no sound, another
@@ -100,7 +177,7 @@ public struct AutoScenes: Sendable {
         }
         // A timeline that jumped back (a new bar count) must not make a wait look finished.
         if let last = lastChangeBeat, beat < last { lastChangeBeat = beat }
-        let target = Self.level(for: energy, from: level)
+        let target = thresholds.level(for: energy, from: level)
         guard target != level else {
             candidate = nil
             return nil
@@ -115,10 +192,10 @@ public struct AutoScenes: Sendable {
         return change(to: target, beat: beat)
     }
 
-    /// Auto is switched on (or takes over again): goes to the level of this energy with no memory
-    /// of the level before, of a hold in progress or of the last change.
+    /// Auto starts on music it has not been following: goes to the level of this energy with no
+    /// memory of the level before, of a hold in progress or of the last change.
     public mutating func reset(to energy: Double) {
-        level = Self.level(for: energy.isFinite ? energy : 0, from: .quiet)
+        level = thresholds.level(for: energy.isFinite ? energy : 0, from: .quiet)
         candidate = nil
         lastChangeBeat = nil
     }
@@ -128,21 +205,6 @@ public struct AutoScenes: Sendable {
         candidate = nil
         lastChangeBeat = beat
         return next
-    }
-
-    /// The level `energy` points at when `current` is playing: up at the higher thresholds, down
-    /// at the lower ones.
-    static func level(for energy: Double, from current: AutoLevel) -> AutoLevel {
-        if energy >= upToLoud { return .loud }
-        switch current {
-        case .quiet:
-            return energy >= upToMedium ? .medium : .quiet
-        case .medium:
-            return energy < downFromMedium ? .quiet : .medium
-        case .loud:
-            if energy >= downFromLoud { return .loud }
-            return energy < downFromMedium ? .quiet : .medium
-        }
     }
 }
 
