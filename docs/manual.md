@@ -171,19 +171,33 @@ quiet parts, pad 3 for the medium ones and pad 6 (Drop) for the drops, unless yo
 
 The Live window holds everything you touch during a set.
 
-**Scenes.** Six scenes per bank, on keys **1–6**:
+**Scenes.** The House bank has six scenes, on keys **1–6**. The EDM bank has three, on keys **1–3**:
 
-| Key | House bank | Club 130–138 bank |
+| Key | House bank | EDM bank |
 |---|---|---|
-| 1 | Amber · warm breath | Club · 3+3+2 bass |
-| 2 | Sunset · offbeat groove | Club · clave and swing |
-| 3 | Pulse · tech house 3+3+2 hits | Garage · call and response |
-| 4 | Chase | Rave · chase 136–138 |
-| 5 | Build | Build · 8 beats |
-| 6 | Drop | Impact · long tail |
+| 1 | Amber · warm breath | Breakdown · a slow glow, no hits |
+| 2 | Sunset · offbeat groove | Build · a 16-beat loop that keeps rising |
+| 3 | Pulse · tech house 3+3+2 hits | Drop · half-time, full hits on beats 1 and 3 |
+| 4 | Chase | |
+| 5 | Build | |
+| 6 | Drop | |
+
+The EDM bank is written for bass music around 140–150 BPM whose drums play half-time. Its three scenes
+are the three parts of such a track, and each one loops for as long as it plays:
+
+- **Breakdown** breathes slowly between about a quarter and 60 % and drifts through three cool colors.
+  No hits, no white.
+- **Build** pulses on every beat, each pulse a little higher and warmer than the last, rolls in eighths
+  in the fourth bar up to full, then starts again from low.
+- **Drop** hits at full on beats 1 and 3, with softer hits on 2 and 4 that follow Energy, one color per
+  bar and a gold impact every 16 beats. It never goes fully dark.
+
+All three read well on a single light that shows one color at a time, such as an LED rope. On a
+controller with six pads, the pads the EDM bank has no scene for play its nearest one: pads 1–2
+Breakdown, pads 3–5 Build, pad 6 Drop.
 
 Pick the bank above the scene buttons. The **+** next to them adds a bank of your own that starts from
-the House or Club scenes; edit its pads like any other, and right-click it to rename or delete it.
+the House or EDM scenes; edit its pads like any other, and right-click it to rename or delete it.
 Changing bank doesn't start a scene or change the tempo. A new
 scene starts on the beat, so changes always land in time: a ring on the queued button fills until it
 starts.
@@ -266,7 +280,8 @@ unplug the deck while RAYS runs. The keys go blank when you quit RAYS.
 | **Middle** | Pad 6 | Bank | Auto | Flash (hold) | Build → Drop (hold) |
 | **Bottom** | First beat | Play / Pause | Lights on/off | Stop | Blackout |
 
-- **Pads** play the six scenes of the bank on screen. Each key shows the scene's name on the scene's
+- **Pads** play the scenes of the bank on screen (in the EDM bank, pads 1–2 play Breakdown, 3–5 Build
+  and 6 Drop). Each key shows the scene's name on the scene's
   own colors: bright with a white border while it plays, with a blinking amber border while it waits
   for its beat, dim otherwise.
 - **Bank** shows the bank's name and steps to the next bank. The scene that plays keeps playing.
@@ -294,7 +309,7 @@ Blackout always work.
 | Esc | Instant blackout |
 | B | Blackout on/off |
 | Space | Lights on/off |
-| 1–6 | Scenes of the visible bank |
+| 1–6 | Scenes of the visible bank (1–3 in the EDM bank) |
 | R | Restart the scene from its first beat (align the downbeat) |
 | ⌘K | Command search |
 | ⌘S | Save in the editor |

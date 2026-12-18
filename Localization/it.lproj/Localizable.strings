@@ -62,6 +62,7 @@
 "Drag ≡ or use the arrows to reorder, − and + to resize. The lights keep running." = "Trascina ≡ o usa le frecce per riordinare, − e + per ridimensionare. Le luci continuano a funzionare.";
 "Edit layout" = "Modifica disposizione";
 "Edit the running scene" = "Modifica la scena in corso";
+"Half-time · 1 and 3" = "Half-time · colpi su 1 e 3";
 "Hide %@" = "Nascondi %@";
 "Layout preset: %@" = "Disposizione: %@";
 "Make %@ narrower" = "Restringi %@";
@@ -165,7 +166,6 @@
 "Brightness of the %@ light, combined with master brightness." = "Luminosità della luce %@, combinata con la luminosità generale.";
 "Build" = "Build";
 "Build · 16 beats" = "Salita · 16 battiti";
-"Build · 8 beats" = "Salita · 8 battiti";
 "Build → Drop (hold)" = "Build → Drop (tieni)";
 "Build → Drop follows the real tempo" = "Build → Drop segue il tempo reale";
 "Cancel" = "Annulla";
@@ -200,8 +200,6 @@
 "Close · ⌘." = "Chiudi · ⌘.";
 "Club bank" = "Banco Club";
 "Club preset · key %@" = "Preset Club · tasto %@";
-"Club · 3+3+2 bass" = "Club · basso 3+3+2";
-"Club · clave and swing" = "Club · clave e swing";
 "COB warm white" = "Bianco caldo COB";
 "Color" = "Colore";
 "Color %@" = "Colore %@";
@@ -307,7 +305,7 @@
 "from the scene's three colors" = "dai tre colori della scena";
 "Full screen" = "Schermo intero";
 "Function" = "Funzione";
-"Garage · call and response" = "Garage · botta e risposta";
+"Glow · slow breath" = "Bagliore · respiro lento";
 "Green" = "Verde";
 "Grid" = "Griglia";
 "H: hold to build, release on the drop · M: Flash · P: blackout. Bottom-right knob: Energy; the one above: Flash level." = "H: tieni per caricare, rilascia sul drop · M: Flash · P: blackout. Manopola in basso a destra: Energia; quella sopra: livello Flash.";
@@ -328,7 +326,6 @@
 "How long it takes to fall back to the floor after the hold." = "Quanto impiega a tornare al fondo dopo la tenuta.";
 "How the lights move in time. You can redraw it with tracks." = "Come si muovono le luci a tempo. Puoi ridisegnarla con le tracce.";
 "Impact on the downbeat" = "Impatto sul battere";
-"Impact · long tail" = "Impatto · coda lunga";
 "In turn" = "A turno";
 "In use" = "In uso";
 "Include or exclude %@" = "Includi o escludi %@";
@@ -506,7 +503,6 @@
 "Quick presets" = "Preset rapidi";
 "Quick test · 5 seconds" = "Prova rapida · 5 secondi";
 "R → L" = "Dx → Sx";
-"Rave · chase 136–138" = "Rave · corsa 136–138";
 "RAYS adds a temporary address to the lights' Ethernet cable only. Wi-Fi, DHCP and the Internet are not changed." = "RAYS aggiunge un indirizzo temporaneo al solo cavo Ethernet delle luci. Wi-Fi, DHCP e Internet non vengono modificati.";
 "RAYS listens to MIDI Clock (24 pulses per beat, Start/Stop) on every MIDI input and passes it to Ableton Link, as it does with the console. The first beat after Start is the one of the bar. Experimental." = "RAYS ascolta il MIDI Clock (24 impulsi per battito, Start/Stop) da tutti gli ingressi MIDI e lo passa ad Ableton Link, come fa con la console. Il primo battito dopo Start è l'uno della battuta. Sperimentale.";
 "RAYS removes only the temporary address it added to the lights' cable." = "RAYS rimuove solo l’indirizzo temporaneo che ha aggiunto al cavo delle luci.";
@@ -547,6 +543,7 @@
 "right top" = "destra alto";
 "Right TRI 180: Mode → DMX, CH Mode → 08CH, Address → 016" = "TRI 180 destra: Mode → DMX, CH Mode → 08CH, Address → 016";
 "Right · TRI 180" = "Destra · TRI 180";
+"Rise · 16-beat loop" = "Salita · ciclo di 16 battiti";
 "Rise %@" = "Salita %@";
 "Rise (Build style)" = "Salita (stile Build)";
 "Rise in beats" = "Salita in battiti";

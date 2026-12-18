@@ -1,6 +1,7 @@
 import XCTest
 @testable import RaysCore
 @testable import RaysControl
+@testable import RaysEngine
 
 final class SceneBankCompatibilityTests: XCTestCase {
     func testExistingPresetEditsStayInHouseAndBothBanksRoundTripIndependently() throws {
@@ -17,10 +18,141 @@ final class SceneBankCompatibilityTests: XCTestCase {
         XCTAssertNotEqual(house.id, club.id)
     }
 
+    /// `custom-scenes.json` as written while the bank was "Club 130–138" with six pads: an edit of each
+    /// of its pads (two with their tracks) and a bank of the user's that started from it.
+    static let sixPadClubScenesFile = #"""
+        {"version":1,
+         "scenes":[
+          {"id":"13013800-0000-4000-8000-000000000001","presetSlot":"ambra","presetBank":"club","name":"Pocket","base":"ambra",
+           "colors":[{"r":0,"g":0.78,"b":0.72},{"r":1,"g":0.52,"b":0.04},{"r":0.52,"g":0.12,"b":1}],
+           "energy":0.85,"subdivision":1,"warmth":1,"leftLevel":1,"centerLevel":0.9,"rightLevel":1,
+           "program":{"version":1,"baseLevel":0,"tracks":[
+            {"id":"13013800-0000-4000-8001-000000000001","name":"Cassa","sound":"kick","enabled":true,"stepsPerBeat":1,
+             "lengthBeats":4,"steps":[1,1,1,1],"offset":0,
+             "target":{"left":false,"center":true,"right":false,"color":true,"warm":false,
+                       "segments":[false,true,true,true,true,false],"cobs":[true,true,true]},
+             "motion":"together","direction":"center","spread":0.05,"attack":0.04,"hold":0.1,"release":0.55,
+             "floor":0.1,"peak":1,"color":"first","blend":"max","softFollowsEnergy":true,"riseBeats":0},
+            {"id":"13013800-0000-4000-8001-000000000003","name":"Levare swing","sound":"hat","enabled":true,"stepsPerBeat":2,
+             "lengthBeats":1,"steps":[0,1],"offset":0.05,
+             "target":{"left":true,"center":false,"right":true,"color":true,"warm":false,
+                       "segments":[true,true,true,true,true,true],"cobs":[true,true,true]},
+             "motion":"together","direction":"forward","spread":0,"attack":0.05,"hold":0.08,"release":0.32,
+             "floor":0.12,"peak":1,"color":"third","blend":"max","softFollowsEnergy":true,"riseBeats":0}]}},
+          {"id":"13013800-0000-4000-8000-000000000002","presetSlot":"sunset","presetBank":"club","name":"Shuffle mio","base":"sunset"},
+          {"id":"13013800-0000-4000-8000-000000000003","presetSlot":"pulse","presetBank":"club","name":"Jack mio","base":"pulse",
+           "energy":0.9},
+          {"id":"13013800-0000-4000-8000-000000000004","presetSlot":"chase","presetBank":"club","name":"Drive","base":"chase"},
+          {"id":"13013800-0000-4000-8000-000000000005","presetSlot":"aurora","presetBank":"club","name":"Build +","base":"aurora",
+           "colors":[{"r":0,"g":0.72,"b":1},{"r":1,"g":0.08,"b":0.62},{"r":1,"g":0.72,"b":0.2}],
+           "energy":0.7,"subdivision":1,"warmth":1,"leftLevel":1,"centerLevel":1,"rightLevel":1,
+           "program":{"version":1,"baseLevel":0,"tracks":[
+            {"id":"13013800-0000-4000-8005-000000000002","name":"Onda su","sound":"kick","enabled":true,"stepsPerBeat":1,
+             "lengthBeats":4,"steps":[1,1,1,1],"offset":0,
+             "target":{"left":false,"center":true,"right":false,"color":true,"warm":false,
+                       "segments":[true,true,true,true,true,true],"cobs":[true,true,true]},
+             "motion":"together","direction":"center","spread":0.12,"attack":0.04,"hold":0.08,"release":0.45,
+             "floor":0,"peak":1,"color":"cycle","blend":"max","softFollowsEnergy":true,"riseBeats":8}]}},
+          {"id":"13013800-0000-4000-8000-000000000006","presetSlot":"respiro","presetBank":"club","name":"Drop +","base":"respiro"},
+          {"id":"5C3A1E00-0000-4000-8000-000000000001","presetSlot":"chase","presetBank":"user-techno","name":"Peak drive","base":"chase"}
+         ],
+         "banks":[{"id":"user-techno","name":"Techno","origin":"club"}]}
+        """#
+
+    func testAScenesFileSavedWithTheSixPadClubBankStillLoads() throws {
+        let library = try CustomSceneDocument.decodeLibrary(Data(Self.sixPadClubScenesFile.utf8))
+        XCTAssertEqual(
+            library.scenes.map(\.name), ["Pocket", "Shuffle mio", "Jack mio", "Drive", "Build +", "Drop +", "Peak drive"],
+            "every edit is kept, also those of the pads the bank no longer shows")
+        XCTAssertEqual(library.scenes.prefix(6).map(\.presetSlot), SceneID.allCases)
+        XCTAssertTrue(library.scenes.prefix(6).allSatisfy { $0.presetBank == .club })
+        for (n, scene) in library.scenes.prefix(6).enumerated() {
+            XCTAssertEqual(scene.id, UUID(uuidString: "13013800-0000-4000-8000-00000000000\(n + 1)"))
+            XCTAssertEqual(library.preset(scene.presetSlot!, bank: .club), scene)
+        }
+
+        // The edits keep what was saved in them.
+        let pocket = library.scenes[0]
+        XCTAssertEqual(pocket.energy, 0.85); XCTAssertEqual(pocket.centerLevel, 0.9)
+        XCTAssertEqual(pocket.program?.tracks.map(\.name), ["Cassa", "Levare swing"])
+        XCTAssertEqual(pocket.program?.tracks[0].target.segments, [false, true, true, true, true, false])
+        XCTAssertEqual(pocket.program?.tracks[1].target.zone, .sides)
+        XCTAssertEqual(pocket.program?.tracks[1].offset, 0.05)
+        XCTAssertEqual(library.scenes[2].energy, 0.9)
+        XCTAssertEqual(library.scenes[4].program?.tracks.first?.riseBeats, 8, "an edited Build keeps its one-shot rise")
+        XCTAssertEqual(library.scenes[4].program?.tracks.first?.color, .cycle)
+        // They still play.
+        let frame = SceneLook(pocket).render(.ambra, SceneContext(beat: 4, energy: 0.7))
+        XCTAssertEqual(frame.center.rgb[2].peak, 1, accuracy: 1e-6)
+        XCTAssertTrue(frame.isFinite)
+
+        // The bank is the same bank under its new name; the user's bank still starts from it.
+        XCTAssertEqual(library.allBanks.map(\.id.rawValue), ["house", "club", "user-techno"])
+        XCTAssertEqual(library.bank(.club)?.name, "EDM")
+        let techno = try XCTUnwrap(library.banks.first)
+        XCTAssertEqual(techno.name, "Techno"); XCTAssertEqual(techno.origin, .club)
+        XCTAssertEqual(techno.pads, [.ambra, .aurora, .respiro])
+        XCTAssertEqual(library.preset(.chase, bank: techno.id)?.name, "Peak drive")
+        XCTAssertEqual(FactoryScenes.scene(for: .chase, in: techno).name, "Build", "its unedited pads are the new scenes")
+
+        // Saved again, everything is still there.
+        XCTAssertEqual(try CustomSceneDocument.decodeLibrary(CustomSceneDocument.encode(library)), library)
+    }
+
+    /// The scene that played at quit is saved by id. The ids of the pads the EDM bank no longer has
+    /// find the pad that stands in for them, in the bank itself and in a bank that started from it.
+    func testTheIdsOfTheRemovedClubPadsFindThePadThatStandsIn() throws {
+        let techno = SceneBankInfo(id: try XCTUnwrap(SceneBank(rawValue: "user-techno")), name: "Techno", origin: .club)
+        let houseCopy = SceneBankInfo(id: try XCTUnwrap(SceneBank(rawValue: "user-house")), name: "Mine", origin: .house)
+        let banks = SceneBankInfo.builtIn + [techno, houseCopy]
+        let standIn: [(Int, SceneID, SceneID)] = [(2, .sunset, .ambra), (3, .pulse, .aurora), (4, .chase, .aurora)]
+        for (number, slot, pad) in standIn {
+            let former = try XCTUnwrap(UUID(uuidString: "13013800-0000-4000-8000-00000000000\(number)"))
+            XCTAssertEqual(FactoryScenes.scene(id: former, banks: banks), ClubSceneBank.scene(for: pad), slot.rawValue)
+            XCTAssertNil(ClubSceneBank.scene(id: former), "the bank itself has three scenes")
+            let formerUser = FactoryScenes.derivedID(techno.id, slot)
+            XCTAssertEqual(FactoryScenes.scene(id: formerUser, banks: banks), FactoryScenes.scene(for: pad, in: techno))
+            // A bank that shows all six slots is found by the slot's own id, as before.
+            let house = FactoryScenes.scene(for: slot, in: houseCopy)
+            XCTAssertEqual(house.presetSlot, slot)
+            XCTAssertEqual(FactoryScenes.scene(id: house.id, banks: banks), house)
+        }
+        XCTAssertNil(FactoryScenes.scene(id: UUID(), banks: banks))
+        XCTAssertNil(FactoryScenes.scene(id: FactoryScenes.derivedID(techno.id, .pulse), banks: SceneBankInfo.builtIn), "a deleted bank")
+    }
+
+    /// Preferences and the saved bank from the six-pad Club bank: the bank id and every slot still read,
+    /// and a slot the EDM bank no longer shows names the pad that plays for it.
+    func testPreferencesSavedWithTheSixPadClubBankStillLoad() throws {
+        let old = #"""
+            {"scene":"chase","master":0.4,"energy":0.7,"subdivision":1,"startStopSync":false,"beatSource":"audio",
+             "xdjDeck":0,"outputEnabled":true,"blackout":false,"autoScenes":true,
+             "autoScenePads":{"quiet":"sunset","medium":"pulse","loud":"respiro"},
+             "output":{"driverID":"artnet","sacn":{},"dmxUSBPro":{}}}
+            """#
+        let prefs = try JSONDecoder().decode(Preferences.self, from: Data(old.utf8))
+        XCTAssertEqual(prefs.scene, .chase)
+        XCTAssertTrue(prefs.autoScenes)
+        XCTAssertEqual(prefs.autoScenePads, AutoScenePads(quiet: .sunset, medium: .pulse, loud: .respiro))
+        // The bank is saved by its id, which did not change with its name.
+        let bank = try XCTUnwrap(SceneBank(rawValue: "club"))
+        XCTAssertEqual(bank, .club)
+        let info = try XCTUnwrap(SceneLibrary().bank(bank))
+        XCTAssertEqual(info.name, "EDM")
+        XCTAssertEqual(info.pad(for: prefs.scene), .aurora)
+        XCTAssertEqual(FactoryScenes.scene(for: prefs.scene, in: info).name, "Build")
+        let autoPads = [prefs.autoScenePads.quiet, prefs.autoScenePads.medium, prefs.autoScenePads.loud]
+        XCTAssertEqual(autoPads.map { FactoryScenes.scene(for: $0, in: info).name }, ["Breakdown", "Build", "Drop"])
+        XCTAssertEqual(
+            SceneID.allCases.map { FactoryScenes.scene(for: $0, in: info).name },
+            ["Breakdown", "Breakdown", "Build", "Build", "Build", "Drop"], "every key and MIDI pad still plays something")
+    }
+
     func testAnotherBankInTheSameSlotWaitsForItsBeatAndKeepsOutgoingLook() {
-        let red = CustomScene(presetSlot: .pulse, base: .pulse,
-                              colors: Array(repeating: SceneRGB(r: 1, g: 0, b: 0), count: 3),
-                              program: SceneProgram(tracks: [ProgramTrack(target: .all, floor: 1, peak: 1)]))
+        let red = CustomScene(
+            presetSlot: .pulse, base: .pulse,
+            colors: Array(repeating: SceneRGB(r: 1, g: 0, b: 0), count: 3),
+            program: SceneProgram(tracks: [ProgramTrack(target: .all, floor: 1, peak: 1)]))
         var green = red
         green.id = UUID(); green.presetBank = .club
         green.colors = Array(repeating: SceneRGB(r: 0, g: 1, b: 0), count: 3)

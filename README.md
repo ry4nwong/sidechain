@@ -53,7 +53,7 @@ lighting, native on the Mac and built around the DJ's clock.
 - **Locks to the beat, not to a microphone.** Tempo and phase come from Ableton Link (Traktor,
   rekordbox, djay, Ableton Live…), straight from Pioneer CDJ/XDJ consoles over Pro DJ Link, or from
   MIDI Clock. Scenes land on the downbeat.
-- **Choreographies, not chases.** Twelve built-in scenes in two banks (House, Club 130–138), plus
+- **Choreographies, not chases.** Nine built-in scenes in two banks (House, EDM), plus
   your own, edited on a shared rhythm grid with per-track step, cycle, envelopes and timing.
 - **A preview that tells the truth.** The stage view decodes the very same DMX bytes that go out
   on the wire. It also runs with no light connected, so you can design scenes on the train.

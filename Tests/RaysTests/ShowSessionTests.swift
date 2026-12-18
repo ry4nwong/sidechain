@@ -231,10 +231,8 @@ final class ShowSessionTests: XCTestCase {
 
         engine.calls = []
         session.perform(.scene(.pulse))
-        // Slot 3 is not a pad of this bank: the pad that stands in for it plays.
-        let pad = ClubSceneBank.scene(for: SceneBankInfo.club.pad(for: .pulse))
-        XCTAssertEqual(session.prefs.scene, pad.base)
-        XCTAssertEqual(session.activeCustomSceneID, pad.id, "the Club pad plays its factory look")
+        XCTAssertEqual(session.prefs.scene, .aurora, "slot 3 of the EDM bank plays the pad that stands in for it: Build")
+        XCTAssertEqual(session.activeCustomSceneID, ClubSceneBank.scene(for: .aurora).id, "the EDM pad plays its factory look")
 
         engine.calls = []
         session.perform(.toggleBlackout)
@@ -869,20 +867,20 @@ final class ShowSessionTests: XCTestCase {
         XCTAssertEqual(session.sceneBank, bank.id, "a new bank is shown at once")
         XCTAssertEqual(defaults.string(forKey: DefaultsKey.sceneBank), bank.id.rawValue)
 
-        let pad = try XCTUnwrap(session.presetLook(.pulse))
-        let club = ClubSceneBank.scene(for: bank.pad(for: .pulse))
+        let pad = try XCTUnwrap(session.presetLook(.aurora))
+        let club = ClubSceneBank.scene(for: .aurora)
         XCTAssertEqual(pad.program, club.program)
         XCTAssertEqual(pad.name, club.name)
         XCTAssertEqual(pad.presetBank, bank.id)
         XCTAssertNotEqual(pad.id, club.id, "a user bank never shares a pad identity with its origin")
-        XCTAssertEqual(session.presetLook(.pulse)?.id, pad.id, "ids are stable")
+        XCTAssertEqual(session.presetLook(.aurora)?.id, pad.id, "ids are stable")
 
         var edit = pad
-        edit.name = "Mio Jack"
+        edit.name = "My Build"
         presets.scenes = [edit]
-        session.selectScene(.pulse)
+        session.selectScene(.aurora)
         XCTAssertEqual(session.activeCustomSceneID, pad.id)
-        XCTAssertEqual(session.sceneTitle(.pulse), "Mio Jack")
+        XCTAssertEqual(session.sceneTitle(.aurora), "My Build")
 
         session.renameSceneBank(bank.id, to: "Peak time")
         XCTAssertEqual(session.sceneBankInfo.name, "Peak time")

@@ -1,42 +1,46 @@
 import Foundation
 
-// "Club 130–138" bank: six factory scenes for fast house, garage and rave (130–138 BPM).
-// Design intent: the groove, swing, garage shuffle and drive of contemporary club sets, without
-// trying to reproduce any real show. Every scene is a track-only `SceneProgram` (`baseLevel` 0),
-// so it is fully editable in the scene editor.
+// "EDM" bank (id `club`): three factory scenes for bass music around 140–150 BPM, where the drums
+// play half-time (kick on 1, snare on 3). Breakdown, Build and Drop are the three states a track of
+// that kind moves through; Auto holds each one for anything from a few seconds to a minute.
+// Every scene is a track-only `SceneProgram` (`baseLevel` 0), so it is fully editable in the scene editor.
 //
-// Shared stage rules:
-// - the centre (TRI 380) holds the kick, the sides (TRI 180) answer on the offbeat;
-// - different colours never overlap on the same segments (the "strongest" blend would wash them out);
-// - warm COBs only on claps and accents: no static white, no fast white strobe;
-// - strong hits at 1 (always full), ghost hits at 0.5 (they follow Energy).
+// Shared rules:
+// - every scene is a loop that reads right from any beat: nothing counts from the press;
+// - the main tracks reach every light, so a rig of one light that shows a single colour (the rope)
+//   gets the whole scene; on a rig of bars the same hits bloom from the centre, travel or alternate;
+// - different colours do not sit on a light at full together (the "strongest" blend would wash them out);
+// - warm white only on the Drop's impact: no static white, no fast white strobe;
+// - strong steps are 1 (always full); the Drop's ghost steps are 0.5 and follow Energy; the Build's
+//   ramp steps are fixed levels, so the rise is the same at any Energy.
 
-/// The six factory scenes of the Club bank, one per performance slot.
+/// The factory scenes of the EDM bank: one per pad the bank shows (`SceneBank.pads(origin:)`).
 public enum ClubSceneBank {
     /// Built once: stable scene and track ids, identical on every lookup and every launch.
-    public static let scenes: [CustomScene] = SceneID.allCases.enumerated().map { make($1, number: $0 + 1) }
+    public static let scenes: [CustomScene] = SceneBank.pads(origin: .club).map(make)
 
+    /// The scene of the pad that plays for `slot` (`SceneBank.pad(for:origin:)`): every slot answers.
     public static func scene(for slot: SceneID) -> CustomScene {
-        scenes[SceneID.allCases.firstIndex(of: slot) ?? 0]
+        let pad = SceneBank.pad(for: slot, origin: .club)
+        return scenes.first { $0.presetSlot == pad } ?? scenes[0]
     }
 
     public static func scene(id: UUID) -> CustomScene? { scenes.first { $0.id == id } }
 
-    /// Short card line (Italian), the Club counterpart of `SceneID.subtitle`.
+    /// Short card line, the EDM counterpart of `SceneID.subtitle`.
     public static func subtitle(for slot: SceneID) -> String {
-        switch slot {
-        case .ambra: return String(localized: "Club · 3+3+2 bass")
-        case .sunset: return String(localized: "Club · clave and swing")
-        case .pulse: return String(localized: "Garage · call and response")
-        case .chase: return String(localized: "Rave · chase 136–138")
-        case .aurora: return String(localized: "Build · 8 beats")
-        case .respiro: return String(localized: "Impact · long tail")
+        switch SceneBank.pad(for: slot, origin: .club) {
+        case .aurora: return String(localized: "Rise · 16-beat loop")
+        case .respiro: return String(localized: "Half-time · 1 and 3")
+        default: return String(localized: "Glow · slow breath")
         }
     }
 
     // MARK: - Factory
 
-    private static func make(_ slot: SceneID, number: Int) -> CustomScene {
+    private static func make(_ slot: SceneID) -> CustomScene {
+        // Ids follow the slot's place among the six, so Build and Drop keep the ids they always had.
+        let number = (SceneID.allCases.firstIndex(of: slot) ?? 0) + 1
         let (name, colors, tracks) = design(slot)
         let ids = tracks.indices.map { trackID(scene: number, track: $0 + 1) }
         let program = SceneProgram(
@@ -61,220 +65,101 @@ public enum ClubSceneBank {
         UUID(uuidString: String(format: "13013800-0000-4000-8%03d-%012d", scene, track))!
     }
 
-    // Swing as a micro-delay of a whole track, in beats (the engine shifts patterns, not single steps).
-    private static let laidBack = 0.05  // offbeat 8th sitting behind the beat
-    private static let swing16 = 0.06  // off-16ths ≈ 62 % swing
-
     private static func design(_ slot: SceneID) -> (String, [SceneRGB], [ProgramTrack]) {
         switch slot {
-        case .ambra: return pocket
-        case .sunset: return shuffle
-        case .pulse: return jack
-        case .chase: return drive
         case .aurora: return build
         case .respiro: return drop
+        default: return breakdown
         }
     }
 
-    /// Pocket: bouncing centre kick, 3+3+2 bass answering top-left/top-right, laid-back offbeat sides.
-    private static var pocket: (String, [SceneRGB], [ProgramTrack]) {
-        let teal = rgb(0, 0.78, 0.72), amber = rgb(1, 0.52, 0.04), violet = rgb(0.52, 0.12, 1)
-        return (
-            "Pocket", [teal, amber, violet],
-            [
-                ProgramTrack(
-                    name: "Cassa", sound: .kick, stepsPerBeat: 1, lengthBeats: 4, steps: grid(4, [0, 1, 2, 3]),
-                    target: centerRGB(lowerSegments), direction: .center, spread: 0.05,
-                    attack: 0.04, hold: 0.1, release: 0.55, floor: 0.1, color: .first),
-                ProgramTrack(
-                    name: "Basso 3+3+2", sound: .bass, stepsPerBeat: 2, lengthBeats: 8,
-                    steps: grid(16, [0, 3, 6, 8, 11, 14], soft: [15]),
-                    target: centerRGB(topSegments), motion: .alternate,
-                    attack: 0.06, hold: 0.2, release: 1.1, floor: 0.08, color: .second),
-                ProgramTrack(
-                    name: "Levare swing", sound: .hat, stepsPerBeat: 2, lengthBeats: 1, steps: grid(2, [1]),
-                    offset: laidBack, target: sidesRGB,
-                    attack: 0.05, hold: 0.08, release: 0.32, floor: 0.12, color: .third),
-                ProgramTrack(
-                    name: "Clap", sound: .clap, stepsPerBeat: 1, lengthBeats: 8, steps: grid(8, [3, 7], soft: [1, 5]),
-                    target: centerCOB([0]), attack: 0.03, hold: 0.08, release: 0.4),
-                ProgramTrack(
-                    name: "Frase", sound: .accent, stepsPerBeat: 1, lengthBeats: 16, steps: grid(16, [0]),
-                    target: sidesCOB, attack: 0.05, hold: 0.15, release: 1.6),
-            ]
-        )
-    }
-
-    /// Shuffle: 2-bar clave walking round the centre edges, alternating offbeat sides, swung ghost 16ths.
-    private static var shuffle: (String, [SceneRGB], [ProgramTrack]) {
-        let violet = rgb(0.55, 0.1, 1), mint = rgb(0.2, 1, 0.62), coral = rgb(1, 0.38, 0.3)
-        return (
-            "Shuffle", [violet, mint, coral],
-            [
-                ProgramTrack(
-                    name: "Cassa", sound: .kick, stepsPerBeat: 1, lengthBeats: 4, steps: grid(4, [0, 1, 2, 3]),
-                    target: centerRGB(bottomSegments), attack: 0.04, hold: 0.1, release: 0.5, floor: 0.1, color: .first),
-                // Son clave 3-2 in eighths over two bars: beats 0, 1.5, 3 | 5, 6.
-                ProgramTrack(
-                    name: "Clave", sound: .free, stepsPerBeat: 2, lengthBeats: 8, steps: grid(16, [0, 3, 6, 10, 12]),
-                    target: centerRGB(edgeSegments), motion: .chase, direction: .forward,
-                    attack: 0.05, hold: 0.12, release: 0.7, floor: 0.06, color: .second),
-                ProgramTrack(
-                    name: "Levare", sound: .hat, stepsPerBeat: 2, lengthBeats: 2, steps: grid(4, [1, 3]),
-                    target: sidesRGB, motion: .alternate,
-                    attack: 0.05, hold: 0.08, release: 0.35, floor: 0.1, color: .third),
-                ProgramTrack(
-                    name: "Ghost swing", sound: .hat, stepsPerBeat: 4, lengthBeats: 1, steps: grid(4, [], soft: [1, 3]),
-                    offset: swing16, target: sidesRGB, motion: .alternate,
-                    attack: 0.03, hold: 0.03, release: 0.18, color: .third),
-                ProgramTrack(
-                    name: "Clap", sound: .clap, stepsPerBeat: 1, lengthBeats: 4, steps: grid(4, [1, 3]),
-                    target: centerCOB([1, 2]), motion: .alternate, attack: 0.03, hold: 0.08, release: 0.45),
-            ]
-        )
-    }
-
-    /// Jack: garage bounce. Kick at the bottom, 3+3+2 bass on the middle edges, hats on top,
-    /// left asks and right answers.
-    private static var jack: (String, [SceneRGB], [ProgramTrack]) {
-        let amber = rgb(1, 0.5, 0.02), violet = rgb(0.42, 0.06, 1), ice = rgb(0.55, 0.85, 1)
-        return (
-            "Jack", [amber, violet, ice],
-            [
-                ProgramTrack(
-                    name: "Cassa", sound: .kick, stepsPerBeat: 1, lengthBeats: 4, steps: grid(4, [0, 1, 2, 3]),
-                    target: centerRGB(bottomSegments), attack: 0.04, hold: 0.1, release: 0.45, floor: 0.1, color: .second),
-                ProgramTrack(
-                    name: "Basso 3+3+2", sound: .bass, stepsPerBeat: 2, lengthBeats: 4, steps: grid(8, [0, 3, 6]),
-                    target: centerRGB(midSegments), motion: .alternate,
-                    attack: 0.05, hold: 0.18, release: 0.8, floor: 0.1, color: .first),
-                ProgramTrack(
-                    name: "Hi-hat", sound: .hat, stepsPerBeat: 2, lengthBeats: 1, steps: grid(2, [1]),
-                    target: centerRGB(topSegments), attack: 0.03, hold: 0.05, release: 0.22, color: .third),
-                ProgramTrack(
-                    name: "Hat swing", sound: .hat, stepsPerBeat: 4, lengthBeats: 1, steps: grid(4, [], soft: [1, 3]),
-                    offset: swing16, target: centerRGB(topSegments), motion: .alternate,
-                    attack: 0.02, hold: 0.03, release: 0.15, color: .third),
-                ProgramTrack(
-                    name: "Domanda", sound: .free, stepsPerBeat: 2, lengthBeats: 8, steps: grid(16, [1, 3, 9, 11]),
-                    target: leftRGB, attack: 0.04, hold: 0.08, release: 0.4, floor: 0.08, color: .second),
-                ProgramTrack(
-                    name: "Risposta", sound: .free, stepsPerBeat: 2, lengthBeats: 8, steps: grid(16, [5, 7, 13, 15], soft: [14]),
-                    target: rightRGB, attack: 0.04, hold: 0.08, release: 0.4, floor: 0.08, color: .second),
-                ProgramTrack(
-                    name: "Clap", sound: .clap, stepsPerBeat: 1, lengthBeats: 4, steps: grid(4, [1, 3]),
-                    target: centerCOB([0]), attack: 0.03, hold: 0.08, release: 0.4),
-            ]
-        )
-    }
-
-    /// Drive: an ice head runs L → R in eighths on bar 1 and R → L on bar 2 with a long tail,
-    /// acid punch on every quarter at the centre, UV floor and offbeats. White only on the phrase.
-    private static var drive: (String, [SceneRGB], [ProgramTrack]) {
-        let acid = rgb(0.55, 1, 0), uv = rgb(0.38, 0, 1), iceBlue = rgb(0.45, 0.78, 1)
-        let run = { (name: String, on: [Int], direction: TrackDirection) in
+    /// Breakdown: a gradual glow with no hits and no white. Two long swells take turns, eight beats
+    /// apart, and add up where they overlap, so the level breathes in a smooth curve between about a
+    /// quarter and 60 % and never rests. Both swells take the next colour every 16 beats, each while it
+    /// is dark, so one colour fades into the next over a few beats and the three come round after 48.
+    /// On a rig of bars the swell travels left → right.
+    private static var breakdown: (String, [SceneRGB], [ProgramTrack]) {
+        // All three are brightest in blue, so the level does not sag while one fades into the next.
+        let violet = rgb(0.5, 0, 1), azure = rgb(0, 0.38, 1), cyan = rgb(0, 0.95, 1)
+        let swell = { (name: String, beat: Int) in
+            // Rises over 4 beats to its step, stays 1, falls over 6: dark for 5 beats before its next
+            // rise, which is where `.cycle` changes its colour unseen. The two swells overlap only on
+            // their slopes, so their sum dips to about 0.42 of the peak and never passes it.
             ProgramTrack(
-                name: name, sound: .free, stepsPerBeat: 2, lengthBeats: 8, steps: grid(16, on),
-                target: .all, motion: .chase, direction: direction,
-                attack: 0.1, hold: 0.08, release: 0.9, color: .third)
+                name: name, sound: .free, stepsPerBeat: 1, lengthBeats: 16, steps: grid(16, [beat]),
+                target: .all, direction: .forward, spread: 0.5,
+                attack: 4, hold: 1, release: 6, peak: 0.6, color: .cycle, blend: .add)
         }
-        return (
-            "Drive", [acid, uv, iceBlue],
-            [
-                ProgramTrack(
-                    name: "Fondo UV", sound: .free, stepsPerBeat: 1, lengthBeats: 4, steps: grid(4, []),
-                    target: .all, floor: 0.14, color: .second),
-                run("Corsa →", Array(0..<8), .forward),
-                run("Corsa ←", Array(8..<16), .backward),
-                ProgramTrack(
-                    name: "Punch", sound: .kick, stepsPerBeat: 1, lengthBeats: 4, steps: grid(4, [0, 1, 2, 3]),
-                    target: centerRGB(lowerSegments), attack: 0.03, hold: 0.1, release: 0.4, color: .first),
-                ProgramTrack(
-                    name: "Levare", sound: .hat, stepsPerBeat: 2, lengthBeats: 1, steps: grid(2, [1]),
-                    target: sidesRGB, attack: 0.04, hold: 0.06, release: 0.3, color: .second),
-                ProgramTrack(
-                    name: "Clap", sound: .clap, stepsPerBeat: 1, lengthBeats: 4, steps: grid(4, [], soft: [1, 3]),
-                    target: centerCOB([0]), attack: 0.03, hold: 0.06, release: 0.35),
-                ProgramTrack(
-                    name: "Stacco", sound: .accent, stepsPerBeat: 1, lengthBeats: 16, steps: grid(16, [0], soft: [8]),
-                    target: TrackTarget(color: false, warm: true), attack: 0.05, hold: 0.12, release: 1.4),
-            ]
-        )
+        return ("Breakdown", [violet, azure, cyan], [swell("Swell", 4), swell("Swell answer", 12)])
     }
 
-    /// Build +: every track rises from 25 % to full over the first 8 beats after the press.
-    /// Centre wave climbs bottom → top on each beat, sides roll L/R in eighths, centre COBs rotate.
+    /// Build: a 16-beat loop that keeps rising, on the beat grid. A pulse on every beat, each one higher
+    /// than the last and climbing cyan → magenta → gold; under the last two bars a gold lift raises the
+    /// level the pulses fall back to, and the last bar rolls in eighths up to full. Then the loop starts
+    /// again from low. On a rig of bars the pulses bloom from the centre and the roll alternates left and
+    /// right. No white: that is kept for the drop.
     private static var build: (String, [SceneRGB], [ProgramTrack]) {
         let cyan = rgb(0, 0.72, 1), magenta = rgb(1, 0.08, 0.62), gold = rgb(1, 0.72, 0.2)
+        let pulse = { (name: String, steps: [Double], color: TrackColor) in
+            ProgramTrack(
+                name: name, sound: .kick, stepsPerBeat: 1, lengthBeats: 16, steps: steps,
+                target: .all, direction: .center, spread: 0.05,
+                attack: 0.04, hold: 0.08, release: 0.85, color: color, softFollowsEnergy: false)
+        }
         return (
-            "Build +", [cyan, magenta, gold],
+            "Build", [cyan, magenta, gold],
             [
                 ProgramTrack(
-                    name: "Fondo", sound: .free, stepsPerBeat: 1, lengthBeats: 4, steps: grid(4, []),
-                    target: .all, floor: 0.16, color: .first, riseBeats: 8),
+                    name: "Floor", sound: .free, stepsPerBeat: 1, lengthBeats: 4, steps: grid(4, []),
+                    target: .all, floor: 0.16, color: .first),
+                pulse("Rise 1", ramp(16, from: 0, [0.38, 0.41, 0.44, 0.47, 0.50, 0.53, 0.56, 0.59]), .first),
+                pulse("Rise 2", ramp(16, from: 8, [0.64, 0.69, 0.74, 0.80]), .second),
                 ProgramTrack(
-                    name: "Onda su", sound: .kick, stepsPerBeat: 1, lengthBeats: 4, steps: grid(4, [0, 1, 2, 3]),
-                    target: centerRGB(allSegments), direction: .center, spread: 0.12,
-                    attack: 0.04, hold: 0.08, release: 0.45, color: .cycle, riseBeats: 8),
+                    name: "Roll", sound: .hat, stepsPerBeat: 2, lengthBeats: 16,
+                    steps: ramp(32, from: 24, [0.84, 0.86, 0.88, 0.90, 0.93, 0.96, 1, 1]),
+                    target: .all, motion: .alternate,
+                    attack: 0.04, hold: 0.06, release: 0.6, color: .third, softFollowsEnergy: false),
+                // Rises through bar 3, holds under the roll and lets go just before the loop starts again.
                 ProgramTrack(
-                    name: "Rullo", sound: .hat, stepsPerBeat: 2, lengthBeats: 1, steps: grid(2, [0, 1]),
-                    target: sidesRGB, motion: .alternate,
-                    attack: 0.04, hold: 0.06, release: 0.32, color: .second, riseBeats: 8),
-                ProgramTrack(
-                    name: "Giro COB", sound: .free, stepsPerBeat: 1, lengthBeats: 4, steps: grid(4, [0, 1, 2, 3]),
-                    target: centerCOB([0, 1, 2]), motion: .chase, direction: .forward,
-                    attack: 0.04, hold: 0.08, release: 0.5, riseBeats: 8),
-                ProgramTrack(
-                    name: "Battere", sound: .accent, stepsPerBeat: 1, lengthBeats: 4, steps: grid(4, [0]),
-                    target: sidesCOB, attack: 0.04, hold: 0.1, release: 0.8, riseBeats: 8),
+                    name: "Lift", sound: .free, stepsPerBeat: 1, lengthBeats: 16, steps: grid(16, [14]),
+                    target: .all, attack: 4, hold: 1.8, release: 0.25, peak: 0.55, color: .third),
             ]
         )
     }
 
-    /// Drop +: dark until the anchored downbeat, then gold on every RGB (long tail) and the three
-    /// centre COBs (short tail); then crimson kick quarters, UV offbeats on sides and top edges.
+    /// Drop: half-time weight, counted from the anchored downbeat. Dark until it, then a gold impact on
+    /// every light with the centre whites, which comes back every 16 beats. Under it, full hits on beats
+    /// 1 and 3 and ghost hits on 2 and 4 (they follow Energy), crimson in one bar and violet in the next;
+    /// every hit is back down before the next beat, over a violet floor that keeps every light on. On a
+    /// rig of bars each hit blooms from the centre to the sides.
     private static var drop: (String, [SceneRGB], [ProgramTrack]) {
-        let crimson = rgb(1, 0.04, 0.1), uv = rgb(0.4, 0, 1), gold = rgb(1, 0.7, 0.32)
+        let crimson = rgb(1, 0.04, 0.1), violet = rgb(0.6, 0, 1), gold = rgb(1, 0.7, 0.32)
+        let bar = [1, 0.5, 1, 0.5], rest = [0.0, 0, 0, 0]
+        let hits = { (name: String, steps: [Double], color: TrackColor) in
+            ProgramTrack(
+                name: name, sound: .kick, stepsPerBeat: 1, lengthBeats: 8, steps: steps,
+                target: .all, direction: .center, spread: 0.04,
+                attack: 0.04, hold: 0.12, release: 0.8, color: color)
+        }
         return (
-            "Drop +", [crimson, uv, gold],
+            "Drop", [crimson, violet, gold],
             [
                 ProgramTrack(
-                    name: "Impatto", sound: .accent, stepsPerBeat: 1, lengthBeats: 16, steps: grid(16, [0], soft: [8]),
-                    target: .all, attack: 0.04, hold: 0.25, release: 3, color: .third),
+                    name: "Impact", sound: .accent, stepsPerBeat: 1, lengthBeats: 16, steps: grid(16, [0]),
+                    target: .all, attack: 0.04, hold: 0.25, release: 2, color: .third),
                 ProgramTrack(
-                    name: "Impatto bianco", sound: .accent, stepsPerBeat: 1, lengthBeats: 16, steps: grid(16, [0]),
+                    name: "Impact white", sound: .accent, stepsPerBeat: 1, lengthBeats: 16, steps: grid(16, [0]),
                     target: centerCOB([0, 1, 2]), attack: 0.04, hold: 0.12, release: 0.9),
                 ProgramTrack(
-                    name: "Cassa", sound: .kick, stepsPerBeat: 1, lengthBeats: 4, steps: grid(4, [0, 1, 2, 3]),
-                    target: centerRGB(lowerSegments), attack: 0.04, hold: 0.1, release: 0.42, floor: 0.08, color: .first),
-                ProgramTrack(
-                    name: "Levare", sound: .hat, stepsPerBeat: 2, lengthBeats: 1, steps: grid(2, [1]),
-                    target: sidesRGB, attack: 0.04, hold: 0.08, release: 0.32, floor: 0.06, color: .second),
-                ProgramTrack(
-                    name: "Scia", sound: .hat, stepsPerBeat: 2, lengthBeats: 2, steps: grid(4, [1, 3]),
-                    target: centerRGB(topSegments), motion: .alternate,
-                    attack: 0.04, hold: 0.06, release: 0.3, color: .second),
-                ProgramTrack(
-                    name: "Clap", sound: .clap, stepsPerBeat: 1, lengthBeats: 4, steps: grid(4, [], soft: [1, 3]),
-                    target: centerCOB([1, 2]), motion: .alternate, attack: 0.03, hold: 0.06, release: 0.35),
+                    name: "Floor", sound: .free, stepsPerBeat: 1, lengthBeats: 4, steps: grid(4, []),
+                    target: .all, floor: 0.12, color: .second),
+                hits("Bars 1 and 3", bar + rest, .first),
+                hits("Bars 2 and 4", rest + bar, .second),
             ]
         )
     }
 
     // MARK: - Vocabulary
-
-    // Centre segments: 0,1 right edge top→bottom, 2,3 bottom edge, 4,5 left edge bottom→top.
-    private static let topSegments = [0, 5], midSegments = [1, 4], bottomSegments = [2, 3]
-    private static let lowerSegments = [1, 2, 3, 4], edgeSegments = [0, 1, 4, 5], allSegments = [0, 1, 2, 3, 4, 5]
-
-    private static let sidesRGB = TrackTarget(center: false)
-    private static let leftRGB = TrackTarget(center: false, right: false)
-    private static let rightRGB = TrackTarget(left: false, center: false)
-    private static let sidesCOB = TrackTarget(center: false, color: false, warm: true)
-
-    private static func centerRGB(_ segments: [Int]) -> TrackTarget {
-        TrackTarget(left: false, right: false, segments: mask(segments, RigFrame.centerSegments))
-    }
 
     private static func centerCOB(_ cobs: [Int]) -> TrackTarget {
         TrackTarget(left: false, right: false, color: false, warm: true, cobs: mask(cobs, RigFrame.centerCOBs))
@@ -282,9 +167,14 @@ public enum ClubSceneBank {
 
     private static func mask(_ on: [Int], _ count: Int) -> [Bool] { (0..<count).map(on.contains) }
 
-    /// Strong steps are 1 (always full), soft steps 0.5 (scaled by Energia).
-    private static func grid(_ count: Int, _ strong: [Int], soft: [Int] = []) -> [Double] {
-        (0..<count).map { strong.contains($0) ? 1 : (soft.contains($0) ? 0.5 : 0) }
+    /// Strong steps: 1 (always full) on the steps in `strong`, the others off.
+    private static func grid(_ count: Int, _ strong: [Int]) -> [Double] {
+        (0..<count).map { strong.contains($0) ? 1 : 0 }
+    }
+
+    /// `levels` on successive steps from `start`, the other steps off.
+    private static func ramp(_ count: Int, from start: Int, _ levels: [Double]) -> [Double] {
+        (0..<count).map { levels.indices.contains($0 - start) ? levels[$0 - start] : 0 }
     }
 
     private static func rgb(_ r: Double, _ g: Double, _ b: Double) -> SceneRGB { SceneRGB(r: r, g: g, b: b) }

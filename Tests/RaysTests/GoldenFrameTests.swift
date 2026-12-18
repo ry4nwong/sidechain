@@ -5,7 +5,7 @@ import XCTest
 
 /// Golden frames for the classic three-position rig (ADR 0005, step 1).
 ///
-/// Every built-in scene, the club bank and representative custom and program scenes are rendered the
+/// Every built-in scene, the EDM bank (id `club`) and representative custom and program scenes are rendered the
 /// way `LightEngine` renders them: `SceneSequencer` (layers, looks, fades) → `RigFrame` → one
 /// `FixtureLevels` per patched fixture from its role, COBs × white level, scale = master × role level →
 /// `DMXComposer` universes. Each entry hashes (FNV-1a 64) every DMX byte of every frame over a sweep of
@@ -115,7 +115,8 @@ final class GoldenFrameTests: XCTestCase {
 
     static var cases: [Case] {
         var out: [Case] = SceneID.allCases.map { Case(name: "house.\($0.rawValue)", scene: $0) }
-        out += SceneID.allCases.map { Case(name: "club.\($0.rawValue)", scene: $0, look: ClubSceneBank.scene(for: $0)) }
+        // The EDM bank: the three pads it shows.
+        out += SceneBankInfo.club.pads.map { Case(name: "club.\($0.rawValue)", scene: $0, look: ClubSceneBank.scene(for: $0)) }
         let recolor = CustomScene(
             id: uuid(1), name: "Recolor", base: .pulse, colors: [rgb(0, 1, 0.4), rgb(1, 0, 0.8), rgb(0.2, 0.3, 1)],
             energy: 0.6, subdivision: .one, warmth: 0.4)
@@ -138,7 +139,7 @@ final class GoldenFrameTests: XCTestCase {
                 name: "sequence", scene: .ambra,
                 cues: [
                     Cue(beat: 4.3, scene: .chase),
-                    Cue(beat: 10.6, scene: .pulse, look: ClubSceneBank.scene(for: .pulse)),
+                    Cue(beat: 10.6, scene: .aurora, look: ClubSceneBank.scene(for: .aurora)),
                     Cue(beat: 17.2, scene: .respiro),
                     Cue(beat: 26.5, scene: nil),
                 ]))
@@ -274,30 +275,18 @@ final class GoldenFrameTests: XCTestCase {
         "house.respiro|reference|trim": 0xea09c779eede23a0,
         "house.respiro|compact|full": 0x55079bab5f8c9021,
         "house.respiro|compact|trim": 0xf0ab6b26effb5232,
-        "club.ambra|reference|full": 0x61f4db2cd4e111d1,
-        "club.ambra|reference|trim": 0x6c98d20902edcb26,
-        "club.ambra|compact|full": 0x67f72178fe8a0421,
-        "club.ambra|compact|trim": 0x2585f9754dd83bc2,
-        "club.sunset|reference|full": 0x9f17100e5bb0cbbe,
-        "club.sunset|reference|trim": 0x166351c790ffd41b,
-        "club.sunset|compact|full": 0xbc81eaba92fe0eec,
-        "club.sunset|compact|trim": 0x33c887ea21299e89,
-        "club.pulse|reference|full": 0xceabf23b117ecab4,
-        "club.pulse|reference|trim": 0x9bf406a92f08510d,
-        "club.pulse|compact|full": 0x1ba316c2f35d2679,
-        "club.pulse|compact|trim": 0xa000cb98986e47f5,
-        "club.chase|reference|full": 0x7c55b8872032d730,
-        "club.chase|reference|trim": 0xcff280549e86bfd5,
-        "club.chase|compact|full": 0x2dd78facf3f91fae,
-        "club.chase|compact|trim": 0x3e575c954bc4d204,
-        "club.aurora|reference|full": 0x2644dc954807f3ca,
-        "club.aurora|reference|trim": 0xe94059fa57d85e80,
-        "club.aurora|compact|full": 0xd231037d38bcd649,
-        "club.aurora|compact|trim": 0xc08427e88928dcc4,
-        "club.respiro|reference|full": 0x0210fad9fca3358f,
-        "club.respiro|reference|trim": 0x257cdd14a13c2368,
-        "club.respiro|compact|full": 0xcb9d7baac378b29e,
-        "club.respiro|compact|trim": 0xe61cf3d0efbf52c1,
+        "club.ambra|reference|full": 0x18cc0ca27b3e4069,
+        "club.ambra|reference|trim": 0x3b64cbc26bd73ebd,
+        "club.ambra|compact|full": 0xe0248263a1fb73dc,
+        "club.ambra|compact|trim": 0x0c7955afc3d1b69d,
+        "club.aurora|reference|full": 0x7860ff7a2d5a358e,
+        "club.aurora|reference|trim": 0xc8a6fa6402912d56,
+        "club.aurora|compact|full": 0x6000b80246e14c6f,
+        "club.aurora|compact|trim": 0x5ba56472ea9cbda8,
+        "club.respiro|reference|full": 0xf873db0cc8c0b89f,
+        "club.respiro|reference|trim": 0xa0d2244e7abe703f,
+        "club.respiro|compact|full": 0x82c73f04bd78eca0,
+        "club.respiro|compact|trim": 0x95ba8c3c263bc134,
         "custom.recolor|reference|full": 0x7893ecf10fb56777,
         "custom.recolor|reference|trim": 0xc7dc0d22cfa07936,
         "custom.recolor|compact|full": 0x4a018b368aafd87a,
@@ -338,9 +327,9 @@ final class GoldenFrameTests: XCTestCase {
         "program.motion|reference|trim": 0x344b581ed64bd3fc,
         "program.motion|compact|full": 0x680fc890c728c2b2,
         "program.motion|compact|trim": 0xe84a11e4f70432d3,
-        "sequence|reference|full": 0xae49e2b9d92109cf,
-        "sequence|reference|trim": 0x912e4d87e63e5491,
-        "sequence|compact|full": 0x2e23c73589cb9877,
-        "sequence|compact|trim": 0x1d4cb4e3aa1425cb,
+        "sequence|reference|full": 0x0ddb7b6c96dede05,
+        "sequence|reference|trim": 0xc6cd7cd670a8e81a,
+        "sequence|compact|full": 0x4683240163118a75,
+        "sequence|compact|trim": 0x04c910809d9e60ea,
     ]
 }

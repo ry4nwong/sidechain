@@ -497,11 +497,11 @@ final class LaserSessionTests: XCTestCase {
         XCTAssertEqual(sent.count, 4, "browsing banks starts nothing")
         session.selectScene(.aurora)
         XCTAssertEqual(session.laserPad, LaserPad(bank: .club, slot: .aurora))
-        session.assignLaserLook(drop.id, toBank: .club, slot: .pulse)
-        session.selectScene(.pulse)
+        session.assignLaserLook(drop.id, toBank: .club, slot: .ambra)
+        session.selectScene(.ambra)
         XCTAssertEqual(sent, ["Calm", "Groove", "Drop", "Calm", "Groove", "Drop"])
-        XCTAssertEqual(session.laserSettings.assignments["club/aurora"], drop.id, "slot 3 of this bank is its pad 5")
-        XCTAssertEqual(session.laserSettings.assignments["house/pulse"], nil)
+        XCTAssertEqual(session.laserSettings.assignments["club/ambra"], drop.id)
+        XCTAssertEqual(session.laserSettings.assignments["house/ambra"], nil)
     }
 
     func testBuildDropGestureSwitchesLooks() {
