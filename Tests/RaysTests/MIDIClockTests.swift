@@ -4,7 +4,9 @@ import XCTest
 
 final class MIDIClockTests: XCTestCase {
     /// Sends `count` clock ticks at `bpm` starting at `t`; returns the events and the next time.
-    private func ticks(_ p: inout MIDIClockParser, _ count: Int, bpm: Double, from t: TimeInterval) -> ([MIDIClockParser.Event], TimeInterval) {
+    private func ticks(
+        _ p: inout MIDIClockParser, _ count: Int, bpm: Double, from t: TimeInterval
+    ) -> ([MIDIClockParser.Event], TimeInterval) {
         let dt = 60 / bpm / 24
         var events: [MIDIClockParser.Event] = []
         var time = t

@@ -6,8 +6,12 @@ import XCTest
 final class MIDIMappingTests: XCTestCase {
     func testDecodesNotesCCsRunningStatusAndSkipsSysEx() {
         let events = MIDIDecoder.decode([0xF8, 0x92, 36, 100, 36, 0, 0xF0, 1, 2, 0xF7, 0xB1, 4, 127, 0x80, 5, 64])
-        XCTAssertEqual(events.map(\.control), [.init(.note, channel: 2, number: 36), .init(.note, channel: 2, number: 36),
-                                              .init(.cc, channel: 1, number: 4), .init(.note, channel: 0, number: 5)])
+        XCTAssertEqual(
+            events.map(\.control),
+            [
+                .init(.note, channel: 2, number: 36), .init(.note, channel: 2, number: 36),
+                .init(.cc, channel: 1, number: 4), .init(.note, channel: 0, number: 5),
+            ])
         XCTAssertEqual(events.map(\.isNoteOn), [true, false, false, false])
     }
 

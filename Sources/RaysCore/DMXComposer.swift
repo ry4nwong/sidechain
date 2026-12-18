@@ -19,10 +19,11 @@ public struct FixtureLevels: Equatable, Sendable {
     /// Adapts to a profile's segment counts: averages when the fixture has fewer groups than the
     /// frame (e.g. a TRI 180 in the centre role), repeats when it has more.
     public func resampled(rgbCount: Int, cobCount: Int) -> FixtureLevels {
-        FixtureLevels(rgb: Self.resample(rgb, rgbCount, zero: .black) { list in
-            let n = Double(list.count)
-            return LightColor(list.map(\.r).reduce(0, +) / n, list.map(\.g).reduce(0, +) / n, list.map(\.b).reduce(0, +) / n)
-        }, cob: Self.resample(cob, cobCount, zero: 0) { $0.reduce(0, +) / Double($0.count) })
+        FixtureLevels(
+            rgb: Self.resample(rgb, rgbCount, zero: .black) { list in
+                let n = Double(list.count)
+                return LightColor(list.map(\.r).reduce(0, +) / n, list.map(\.g).reduce(0, +) / n, list.map(\.b).reduce(0, +) / n)
+            }, cob: Self.resample(cob, cobCount, zero: 0) { $0.reduce(0, +) / Double($0.count) })
     }
 
     static func resample<T>(_ src: [T], _ n: Int, zero: T, average: ([T]) -> T) -> [T] {
@@ -53,16 +54,19 @@ public struct FixtureLevels: Equatable, Sendable {
 public enum DMXComposer {
     /// `controls` is index-aligned with `patch.fixtures`: one byte per channel of the fixture's profile
     /// (see `LaserLook.bytes`), nil or missing for fixtures without control values.
-    public static func compose(patch: Patch, library: ProfileLibrary, levels: [FixtureLevels],
-                               scales: [Double], controls: [[UInt8]?] = [], blackout: Bool) -> [PortAddress: [UInt8]] {
+    public static func compose(
+        patch: Patch, library: ProfileLibrary, levels: [FixtureLevels],
+        scales: [Double], controls: [[UInt8]?] = [], blackout: Bool
+    ) -> [PortAddress: [UInt8]] {
         var universes: [PortAddress: [UInt8]] = [:]
         for u in patch.universes { universes[u] = [UInt8](repeating: 0, count: ArtNet.dmxSlots) }
         guard !blackout else { return universes }
         let lib = patch.library(base: library)
         for (index, fixture) in patch.fixtures.enumerated() {
             guard let profile = lib.profile(id: fixture.profileID), let pa = PortAddress(fixture.universe),
-                  (1...512).contains(fixture.address), fixture.address + profile.footprint - 1 <= 512,
-                  index < levels.count else { continue }
+                (1...512).contains(fixture.address), fixture.address + profile.footprint - 1 <= 512,
+                index < levels.count
+            else { continue }
             let scale = index < scales.count ? scales[index] : 0
             let fixtureControls = index < controls.count ? controls[index] : nil
             let values = channelValues(profile: profile, levels: levels[index], scale: scale, controls: fixtureControls)
@@ -74,10 +78,13 @@ public enum DMXComposer {
     }
 
     /// Convenience: one uniform colour per fixture, every fixture at `master`.
-    public static func compose(patch: Patch, library: ProfileLibrary, colors: [LightColor],
-                               master: Double, blackout: Bool) -> [PortAddress: [UInt8]] {
-        compose(patch: patch, library: library, levels: colors.map(FixtureLevels.init(uniform:)),
-                scales: Array(repeating: master, count: colors.count), blackout: blackout)
+    public static func compose(
+        patch: Patch, library: ProfileLibrary, colors: [LightColor],
+        master: Double, blackout: Bool
+    ) -> [PortAddress: [UInt8]] {
+        compose(
+            patch: patch, library: library, levels: colors.map(FixtureLevels.init(uniform:)),
+            scales: Array(repeating: master, count: colors.count), blackout: blackout)
     }
 
     public static func channelValues(profile: FixtureProfile, color: LightColor, master: Double) -> [UInt8] {
