@@ -382,17 +382,29 @@ public final class ShowSession {
 
     /// Puts a ready-made variant on its pad of the EDM bank, as that pad's saved scene: the same as
     /// editing the pad into it and saving. If the pad is playing, the variant takes over without a new
-    /// start; otherwise it plays the next time the pad does, by hand or by Auto, which stays as it is.
-    /// Nothing happens in another bank, with a scene that is not a variant, or while the editor is open.
+    /// start; if the show is stopped on that pad, the variant is what Play brings back, and nothing
+    /// starts here; otherwise it plays the next time the pad does, by hand or by Auto, which stays as
+    /// it is. Nothing happens in another bank, with a scene that is not a variant, or while the editor
+    /// is open.
     public func useVariant(_ variant: CustomScene) {
         guard editorBackup == nil, sceneBank == .club, let slot = variant.presetSlot,
             let scene = EDMVariants.scene(id: variant.id), scene.presetSlot == slot
         else { return }
         // The pads of the EDM bank always play a look, the factory's or a saved one, under an id no
-        // other bank shares. A stopped show stays stopped.
-        let playing = !snapshot.stopped && activeCustomSceneID != nil && activeCustomSceneID == presetLook(slot)?.id
+        // other bank shares: this pad is the one the show is on when that look is the active one.
+        let current = activeCustomSceneID != nil && activeCustomSceneID == presetLook(slot)?.id
         let saved = presets.upsert(scene)
-        if playing { applyCustomScene(saved) }
+        guard current else { return }
+        guard snapshot.stopped else {
+            applyCustomScene(saved)
+            return
+        }
+        // Stopped on this pad: the show stays stopped, and Play brings back the look chosen now
+        // instead of the one that was playing at the stop.
+        previewedCustom = saved
+        activeCustomSceneID = saved.id
+        defaults.set(saved.id.uuidString, forKey: DefaultsKey.customScene)
+        scheduleSave()
     }
 
     /// Deletes the bank's edit of a pad. If it was playing, the plain pad takes over.

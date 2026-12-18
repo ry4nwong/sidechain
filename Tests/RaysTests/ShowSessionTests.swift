@@ -509,6 +509,38 @@ final class ShowSessionTests: XCTestCase {
         XCTAssertEqual(session.activeCustomSceneID, ClubSceneBank.scene(for: .respiro).id)
     }
 
+    /// The show is stopped on Drop and another look is chosen: nothing starts, and Play brings back
+    /// the look chosen, not the one that was playing at the stop.
+    func testALookChosenWhileStoppedOnItsPadIsWhatPlayBringsBack() throws {
+        let session = makeSession(defaults: makeDefaults(bank: "club"))
+        let drops = session.variants(for: .respiro)
+        session.selectScene(.respiro)
+        let factory = ClubSceneBank.scene(for: .respiro)
+        XCTAssertEqual(session.activeCustomSceneID, factory.id)
+        var stopped = playing(.respiro, look: factory)
+        stopped.stopped = true
+        session.snapshot = stopped
+
+        engine.calls = []
+        session.useVariant(drops[2])
+        XCTAssertEqual(presets.scenes, [drops[2]])
+        XCTAssertTrue(engine.calls.isEmpty, "a stopped show stays stopped")
+        XCTAssertEqual(session.activeCustomSceneID, drops[2].id)
+
+        session.play()
+        XCTAssertEqual(engine.calls.count, 1)
+        XCTAssertTrue(engine.calls[0].contains(drops[2].name), "Play starts the look chosen: \(engine.calls)")
+
+        // Stopped on Drop, a look for another pad: saved for it, and Play still brings Drop back.
+        engine.calls = []
+        let build = try XCTUnwrap(session.variants(for: .aurora).first)
+        session.useVariant(build)
+        XCTAssertTrue(engine.calls.isEmpty)
+        XCTAssertEqual(session.activeCustomSceneID, drops[2].id)
+        session.play()
+        XCTAssertTrue(engine.calls[0].contains(drops[2].name))
+    }
+
     func testAVariantIsOnlyTakenInTheEDMBankAndOnlyIfItIsOne() throws {
         let drop = try XCTUnwrap(EDMVariants.variants(for: .respiro).first)
         // In House the pads have no variants, and one handed over all the same is refused.
