@@ -44,10 +44,11 @@ public struct SoundReading: Equatable, Sendable {
     }
 
     /// The bass carries the music: a kick or a bass line, not a build or a breakdown without one.
+    /// Never while nothing plays.
     /// - Parameter wasPresent: the answer for the reading before, so a bass that hovers around the
     ///   limit keeps its answer.
     public func bassPresent(wasPresent: Bool) -> Bool {
-        guard loudness.isFinite, bass.isFinite else { return false }
+        guard !silent, loudness.isFinite, bass.isFinite else { return false }
         return bass >= loudness - (wasPresent ? Self.bassLeaves : Self.bassEnters)
     }
 }

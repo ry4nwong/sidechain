@@ -41,6 +41,12 @@ final class SoundReadingTests: XCTestCase {
         XCTAssertFalse(SoundReading(loudness: -5, bass: -16.5, silent: false).bassPresent(wasPresent: true))
     }
 
+    func testBassIsNeverPresentInSilence() {
+        XCTAssertFalse(SoundReading.none.bassPresent(wasPresent: false))
+        XCTAssertFalse(SoundReading.none.bassPresent(wasPresent: true))
+        XCTAssertFalse(SoundReading(loudness: -5, bass: -8, silent: true).bassPresent(wasPresent: true))
+    }
+
     func testBassIsNeverPresentForBadNumbers() {
         XCTAssertFalse(SoundReading(loudness: .nan, bass: -5, silent: false).bassPresent(wasPresent: true))
         XCTAssertFalse(SoundReading(loudness: -5, bass: .nan, silent: false).bassPresent(wasPresent: true))
