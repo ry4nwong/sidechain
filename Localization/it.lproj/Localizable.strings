@@ -867,3 +867,7 @@
 "Bank" = "Banco";
 "First beat" = "Primo battito";
 "Variants" = "Varianti";
+"Look of %@" = "Aspetto di %@";
+"Original look" = "Aspetto originale";
+"Your own edit" = "La tua modifica";
+"Try another look for this pad. The one you choose plays at once if the pad is playing, and Auto uses it too." = "Prova un altro aspetto per questo pad. Quello che scegli suona subito se il pad sta suonando, e lo usa anche Auto.";
