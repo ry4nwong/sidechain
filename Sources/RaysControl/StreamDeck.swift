@@ -370,9 +370,9 @@ public struct StreamDeckShowState: Equatable, Sendable {
         case off
         /// On, but the beat source is not Listen: there is no music to follow.
         case needsListen
-        /// On with Listen, but no steady beat or no sound yet.
+        /// On with Listen, but no sound yet.
         case waiting
-        /// On and following the music; the word for the level it reads ("Quiet", "Medium", "Loud").
+        /// On and following the music; the word for the part it reads ("Breakdown", "Build", "Drop").
         case following(String)
     }
 

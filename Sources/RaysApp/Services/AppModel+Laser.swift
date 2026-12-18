@@ -27,7 +27,7 @@ extension AppModel {
     /// The look the laser plays now: the one of the running pad, or the default look.
     var laserLook: LaserLook? { laserSettings.look(for: laserPad) }
 
-    /// "Drop · Club 130–138": the pad's name as its card shows it, and its bank.
+    /// "Drop · EDM": the pad's name as its card shows it, and its bank.
     func laserPadTitle(_ pad: LaserPad) -> String {
         let bank = customScenes.sceneBanks.first { $0.id == pad.bank } ?? .house
         let name = customScenes.preset(pad.slot, bank: pad.bank)?.name ?? FactoryScenes.scene(for: pad.slot, in: bank).name

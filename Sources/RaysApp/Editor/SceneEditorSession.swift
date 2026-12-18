@@ -91,9 +91,9 @@ final class SceneEditorSession: ObservableObject {
         guard let slot = draft.presetSlot, let bank else {
             return isNew ? String(localized: "New personal scene") : String(localized: "Personal scene")
         }
-        let key = String(describing: slotNumber(slot))
+        let key = String(describing: bank.key(for: slot))
         switch bank.id {
-        case .club: return String(localized: "Club preset · key \(key)")
+        case .club: return String(localized: "EDM preset · key \(key)")
         case .house: return String(localized: "House preset · key \(key)")
         default: return String(localized: "Preset of “\(bank.name)” · key \(key)")
         }
@@ -107,14 +107,12 @@ final class SceneEditorSession: ObservableObject {
     }
 
     var originalColors: [SceneRGB] { factoryPreset?.colors ?? CustomScene.defaultColors(for: draft.base) }
-    /// Structure of the original: the Club program, or none (the choreography as it always was).
+    /// Structure of the original: the EDM program, or none (the choreography as it always was).
     var originalProgram: SceneProgram? { factoryPreset?.program }
     var structureIsOriginal: Bool {
         draft.program == originalProgram && (factoryPreset == nil || draft.colors == originalColors)
     }
     var originalName: String { factoryPreset?.name ?? draft.base.title }
-
-    private func slotNumber(_ slot: SceneID) -> Int { (SceneID.allCases.firstIndex(of: slot) ?? 0) + 1 }
 
     // MARK: Lifecycle
 
@@ -254,7 +252,7 @@ final class SceneEditorSession: ObservableObject {
         edit("name") { $0.name = String(name.prefix(CustomScene.maxNameLength)) }
     }
 
-    /// Original structure (and for Club presets the original palette). Undoable; nothing is written.
+    /// Original structure (and for EDM presets the original palette). Undoable; nothing is written.
     func restoreOriginal() {
         edit(nil) { scene in
             scene.program = originalProgram

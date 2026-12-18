@@ -2,7 +2,7 @@ import SwiftUI
 import RaysEngine
 
 /// Always in the top bar, whatever the layout: gives the choice of scene to the music, or takes it
-/// back. Shows whether Auto is on and the level it reads (Quiet, Medium, Loud).
+/// back. Shows whether Auto is on and the part of the track it reads (Breakdown, Build, Drop).
 struct AutoScenesButton: View {
     @EnvironmentObject private var model: AppModel
 
@@ -18,14 +18,15 @@ struct AutoScenesButton: View {
     }
 }
 
-/// Auto on with Listen: observes the listener for "waiting for music" against the level.
+/// Auto on with Listen: observes the listener for "waiting for music" against the level. Auto
+/// follows whenever Listen hears music (`AppModel.autoScenesHearing`); a locked beat is not needed.
 private struct ListeningAutoScenesButton: View {
     @EnvironmentObject private var model: AppModel
     @ObservedObject var tap: AudioTapListener
 
     var body: some View {
         AutoScenesFace(
-            status: AutoScenesStatus(on: true, listening: true, hearing: tap.locked && tap.hearsSound, level: model.autoLevel)
+            status: AutoScenesStatus(on: true, listening: true, hearing: model.autoScenesHearing, level: model.autoLevel)
         ) { model.setAutoScenes(false) }
     }
 }
@@ -77,7 +78,7 @@ private struct AutoScenesFace: View {
         case .off:
             return String(
                 localized:
-                    "Auto: the music picks the scene. Quiet parts, medium parts and drops each play a pad of the selected bank. Choose the pads in Setup › Controller. Needs the Listen beat source."
+                    "Auto: the music picks the scene. Breakdowns, builds and drops each play a pad of the selected bank. Choose the pads in Setup › Controller. Needs the Listen beat source."
             )
         case .needsListen:
             return String(
@@ -85,8 +86,7 @@ private struct AutoScenesFace: View {
                     "Auto is on, but it needs the Listen beat source to hear the music. Choose Listen in Setup › Controller. Until then the scene stays as it is."
             )
         case .waiting:
-            return String(
-                localized: "Auto is on and waiting for music with a steady beat. Until then the scene stays as it is.")
+            return String(localized: "Auto is on and waiting for music. Until it hears some, the scene stays as it is.")
         case .following:
             return String(
                 localized:

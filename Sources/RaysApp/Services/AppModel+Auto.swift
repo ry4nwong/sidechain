@@ -24,12 +24,9 @@ extension AppModel {
     /// Pause: fades to dark like Stop, but leaves Auto as it is, so Play goes on with the music.
     func pauseShow() { session.pauseShow() }
 
-    /// Listen is the beat source and hears sound that is not silence: the only time Auto judges the
-    /// music and the music pushes Energy. A locked beat is not needed: the loudness is there before
-    /// the tempo is, and through every part without a beat.
-    var autoScenesHearing: Bool {
-        session.prefs.beatSource == .audio && audioTap.hearsSound && !audioTap.sound.silent
-    }
+    /// Listen is the beat source and hears music (`AudioTapListener.hearsMusic`): the only time Auto
+    /// judges the music and the music pushes Energy. A locked beat is not needed.
+    var autoScenesHearing: Bool { session.prefs.beatSource == .audio && audioTap.hearsMusic }
 
     /// How far the music pushes Energy now, 0…1 ("Music drives Energy"): nothing below "Build
     /// starts at", the chosen amount at "Drop starts at" and above, and nothing while no music is heard.

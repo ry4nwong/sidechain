@@ -122,7 +122,8 @@ struct CommandPalette: View {
     private func commands() -> [PaletteCommand] {
         let snapshot = model.live.snapshot
         var list: [PaletteCommand] = []
-        for (index, scene) in SceneID.allCases.enumerated() {
+        // The pads the selected bank shows, with the number keys that play them.
+        for (index, scene) in model.sceneBankInfo.pads.enumerated() {
             list.append(
                 PaletteCommand(
                     id: "scene.\(scene.rawValue)", title: String(localized: "Play \(model.sceneTitle(scene))"),

@@ -177,7 +177,7 @@ private struct BenchPadMenu: View {
         let bank = model.sceneBank
         Menu {
             Section(String(localized: "Pads of \(model.sceneBankInfo.name)")) {
-                ForEach(SceneID.allCases) { slot in
+                ForEach(model.sceneBankInfo.pads) { slot in
                     let plays = settings.assignedLookID(bank: bank, slot: slot) == look.id
                     Button {
                         model.assignLaserLook(plays ? nil : look.id, to: LaserPad(bank: bank, slot: slot))

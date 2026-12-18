@@ -230,7 +230,10 @@ private struct EditorFooter: View {
             .controlSize(.large)
             .help(
                 session.draft.presetSlot != nil
-                    ? String(localized: "⌘S · Saves to the same key (1–6 and K2, Build → Drop included).")
+                    ? String(
+                        localized:
+                            "⌘S · Saves to the same key (\(session.bank?.keyRange ?? SceneBankInfo.house.keyRange) and K2, Build → Drop included)."
+                    )
                     : String(localized: "⌘S · Adds or updates the scene in My scenes."))
         }
         .padding(.horizontal, 16)
@@ -434,7 +437,7 @@ struct SceneSettingsView: View {
         let gesture = d.presetSlot == .aurora || d.presetSlot == .respiro ? String(localized: ", including the Build → Drop gesture") : ""
         let bank: String
         switch d.presetBank {
-        case .club: bank = String(localized: "the Club bank")
+        case .club: bank = String(localized: "the EDM bank")
         case .house: bank = String(localized: "the House bank")
         default: bank = String(localized: "the “\(session.bank?.name ?? "")” bank")
         }
