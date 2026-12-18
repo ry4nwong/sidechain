@@ -1,0 +1,359 @@
+import XCTest
+
+@testable import RaysTempo
+
+/// The true-level readings of the analyser: `loudness`, `bass` and `silent`.
+final class SoundMeterTests: XCTestCase {
+    private let sampleRate = 44_100.0
+
+    // Synthetic audio.
+
+    /// The amplitude of a sine whose RMS is `decibels` dBFS.
+    private func amplitude(rms decibels: Double) -> Double {
+        2.0.squareRoot() * pow(10, decibels / 20)
+    }
+
+    /// The RMS in dBFS of a sine of amplitude `amplitude`.
+    private func level(ofSine amplitude: Double) -> Double {
+        20 * log10(amplitude / 2.0.squareRoot())
+    }
+
+    private func sine(_ frequency: Double, amplitude: Double, seconds: Double, sampleRate: Double? = nil) -> [Float] {
+        let rate = sampleRate ?? self.sampleRate
+        let count = Int((seconds * rate).rounded())
+        return (0..<count).map { Float(amplitude * sin(2 * Double.pi * frequency * Double($0) / rate)) }
+    }
+
+    private func zeros(seconds: Double, sampleRate: Double? = nil) -> [Float] {
+        [Float](repeating: 0, count: Int((seconds * (sampleRate ?? self.sampleRate)).rounded()))
+    }
+
+    /// Feeds `samples` in buffers of `chunk` samples.
+    private func feed(_ analyzer: inout AudioBeatAnalyzer, _ samples: [Float], chunk: Int = 441) {
+        var index = 0
+        while index < samples.count {
+            let end = min(index + chunk, samples.count)
+            _ = analyzer.process(Array(samples[index..<end]), at: .nan)
+            index = end
+        }
+    }
+
+    /// Feeds `samples` in small buffers and returns the seconds from their start to the first
+    /// buffer after which `silent` reads `value`; nil when it never does.
+    private func secondsUntilSilent(_ value: Bool, _ analyzer: inout AudioBeatAnalyzer, _ samples: [Float]) -> Double? {
+        let chunk = 32
+        var index = 0
+        var found: Double?
+        while index < samples.count {
+            let end = min(index + chunk, samples.count)
+            _ = analyzer.process(Array(samples[index..<end]), at: .nan)
+            index = end
+            if found == nil, analyzer.status.silent == value { found = Double(end) / sampleRate }
+        }
+        return found
+    }
+
+    // The detector's part.
+
+    func testAHopCarriesThePlainMeanSquareOfItsSamples() throws {
+        var detector = OnsetDetector(sampleRate: sampleRate, hop: 441)
+        let samples = [Float](repeating: 0.5, count: 441)
+        let step = detector.consume(samples, from: 0, count: samples.count)
+        XCTAssertEqual(try XCTUnwrap(step.frame).power, 0.25, accuracy: 1e-12)
+        // The next hop starts from nothing: alternating full scale is a mean square of 1.
+        let square = (0..<441).map { Float($0 % 2 == 0 ? 1 : -1) }
+        let next = detector.consume(square, from: 0, count: square.count)
+        XCTAssertEqual(try XCTUnwrap(next.frame).power, 1, accuracy: 1e-12)
+    }
+
+    func testAFrameWithoutPowerStillBuilds() {
+        XCTAssertEqual(OnsetFrame(low: 0, high: 0, peak: 0, lowPower: 0).power, 0)
+    }
+
+    // The meter on its own.
+
+    private func frame(_ power: Double, low: Double? = nil) -> OnsetFrame {
+        OnsetFrame(low: 0, high: 0, peak: power.squareRoot(), lowPower: low ?? power, power: power)
+    }
+
+    func testBeforeAnySoundTheMeterIsSilentAndReadsNoSound() {
+        let meter = SoundMeter(frameRate: 100)
+        XCTAssertTrue(meter.silent)
+        XCTAssertEqual(meter.loudness, AudioAnalysisStatus.noSound)
+        XCTAssertEqual(meter.bass, AudioAnalysisStatus.noSound)
+    }
+
+    func testAWindowThatIsNotFullAveragesWhatItHolds() {
+        var meter = SoundMeter(frameRate: 100)
+        meter.add(frame(0.01, low: 0.001))
+        XCTAssertEqual(meter.loudness, -20, accuracy: 1e-9)
+        XCTAssertEqual(meter.bass, -30, accuracy: 1e-9)
+        XCTAssertFalse(meter.silent, "the first hop of sound ends the silence")
+        meter.add(frame(0.03, low: 0.003))
+        XCTAssertEqual(meter.loudness, 10 * log10(0.02), accuracy: 1e-9)
+        XCTAssertEqual(meter.bass, 10 * log10(0.002), accuracy: 1e-9)
+    }
+
+    func testLoudnessCoversOneSecondAndBassHalfASecond() {
+        var meter = SoundMeter(frameRate: 100)
+        for _ in 0..<300 { meter.add(frame(0.1)) }
+        XCTAssertEqual(meter.loudness, -10, accuracy: 1e-9)
+        XCTAssertEqual(meter.bass, -10, accuracy: 1e-9)
+        for _ in 0..<50 { meter.add(frame(0.001)) }
+        XCTAssertEqual(meter.bass, -30, accuracy: 1e-9, "half a second later the bass is the new level")
+        XCTAssertEqual(meter.loudness, 10 * log10((0.1 + 0.001) / 2), accuracy: 1e-9, "the loudness is half way")
+        for _ in 0..<49 { meter.add(frame(0.001)) }
+        XCTAssertGreaterThan(meter.loudness, -30 + 0.1, "one hop of the old level is still in the window")
+        meter.add(frame(0.001))
+        XCTAssertEqual(meter.loudness, -30, accuracy: 1e-9)
+    }
+
+    func testHopsUnderTheSilenceLimitAreNotWritten() {
+        var meter = SoundMeter(frameRate: 100)
+        for _ in 0..<100 { meter.add(frame(0.1, low: 0.05)) }
+        let loudness = meter.loudness
+        let bass = meter.bass
+        // -45 dBFS is a mean square of 3.16e-5: just under it, and nothing at all.
+        for _ in 0..<500 { meter.add(frame(3.1e-5)) }
+        for _ in 0..<500 { meter.add(frame(0)) }
+        XCTAssertEqual(meter.loudness, loudness)
+        XCTAssertEqual(meter.bass, bass)
+        XCTAssertTrue(meter.silent)
+        // At the limit a hop is written.
+        meter.add(frame(pow(10, -4.5)))
+        XCTAssertLessThan(meter.loudness, loudness)
+    }
+
+    func testTheBassIsGatedByTheFullLevelNotByItsOwn() {
+        var meter = SoundMeter(frameRate: 100)
+        // Loud without any bass: the hops are written, and the bass reads the floor.
+        for _ in 0..<100 { meter.add(frame(0.1, low: 0)) }
+        XCTAssertEqual(meter.loudness, -10, accuracy: 1e-9)
+        XCTAssertEqual(meter.bass, AudioAnalysisStatus.noSound)
+        // A rumble under a silent mix is not written.
+        for _ in 0..<100 { meter.add(frame(1e-6, low: 0.5)) }
+        XCTAssertEqual(meter.bass, AudioAnalysisStatus.noSound)
+    }
+
+    func testSilenceTakesFiftyMillisecondsAndEndsAboveMinusForty() {
+        var meter = SoundMeter(frameRate: 100)
+        for _ in 0..<20 { meter.add(frame(0.1)) }
+        XCTAssertFalse(meter.silent)
+        for hop in 1...4 {
+            meter.add(frame(0))
+            XCTAssertFalse(meter.silent, "hop \(hop): the last 50 ms still hold sound")
+        }
+        meter.add(frame(0))
+        XCTAssertTrue(meter.silent)
+        // -42 dBFS: above the limit that starts silence, under the one that ends it.
+        for _ in 0..<50 { meter.add(frame(pow(10, -4.2))) }
+        XCTAssertTrue(meter.silent)
+        for _ in 0..<5 { meter.add(frame(pow(10, -3.8))) }
+        XCTAssertFalse(meter.silent)
+        // And once there is sound, -42 dBFS is still sound.
+        for _ in 0..<50 { meter.add(frame(pow(10, -4.2))) }
+        XCTAssertFalse(meter.silent)
+        for _ in 0..<5 { meter.add(frame(pow(10, -4.6))) }
+        XCTAssertTrue(meter.silent)
+    }
+
+    func testAValueThatIsNotFiniteIsSilenceAndIsNeverStored() {
+        var meter = SoundMeter(frameRate: 100)
+        for _ in 0..<100 { meter.add(frame(0.1, low: 0.05)) }
+        let loudness = meter.loudness
+        let bass = meter.bass
+        for _ in 0..<5 {
+            meter.add(frame(.nan))
+            meter.add(frame(.infinity))
+            meter.add(frame(0.1, low: .nan))
+            meter.add(frame(0.1, low: .infinity))
+        }
+        XCTAssertEqual(meter.loudness, loudness)
+        XCTAssertEqual(meter.bass, bass)
+        XCTAssertTrue(meter.silent, "20 broken hops are 200 ms of silence")
+        meter.add(frame(0.1, low: 0.05))
+        XCTAssertFalse(meter.silent)
+        XCTAssertEqual(meter.loudness, loudness, accuracy: 1e-9)
+    }
+
+    func testTheRunningSumsDoNotDrift() {
+        var meter = SoundMeter(frameRate: 100)
+        var seed: UInt32 = 0x1234_5678
+        var recent: [Double] = []
+        // Not a whole number of turns of either window: the last values are on the running sums.
+        for _ in 0..<50_037 {
+            seed = seed &* 1_664_525 &+ 1_013_904_223
+            // Powers over four decades, all above the silence limit.
+            let power = pow(10, -4 + 4 * Double(seed >> 8) / Double(1 << 24))
+            meter.add(frame(power, low: power / 3))
+            recent.append(power)
+        }
+        let last = recent.suffix(100).reduce(0, +) / 100
+        let lastBass = recent.suffix(50).reduce(0, +) / 50 / 3
+        XCTAssertEqual(meter.loudness, 10 * log10(last), accuracy: 1e-9)
+        XCTAssertEqual(meter.bass, 10 * log10(lastBass), accuracy: 1e-9)
+    }
+
+    func testAHugeHopIsGoneFromTheSumsAfterOneTurnOfTheWindow() {
+        // A running sum alone would lose everything it held to the rounding of 1e30.
+        var meter = SoundMeter(frameRate: 100)
+        for _ in 0..<100 { meter.add(frame(0.1, low: 0.01)) }
+        meter.add(frame(1e30, low: 1e30))
+        for _ in 0..<199 { meter.add(frame(0.1, low: 0.01)) }
+        XCTAssertEqual(meter.loudness, -10, accuracy: 1e-9)
+        XCTAssertEqual(meter.bass, -20, accuracy: 1e-9)
+    }
+
+    // Through the analyser.
+
+    func testASineReadsItsTrueLevel() {
+        for amplitude in [1.0, 0.5, 0.1, 0.02] {
+            var analyzer = AudioBeatAnalyzer(sampleRate: sampleRate)
+            feed(&analyzer, sine(1000, amplitude: amplitude, seconds: 2))
+            XCTAssertEqual(analyzer.status.loudness, level(ofSine: amplitude), accuracy: 0.3, "amplitude \(amplitude)")
+            XCTAssertFalse(analyzer.status.silent)
+        }
+    }
+
+    func testSixtyHertzCountsFullyAsBass() {
+        var analyzer = AudioBeatAnalyzer(sampleRate: sampleRate)
+        feed(&analyzer, sine(60, amplitude: 0.5, seconds: 2))
+        XCTAssertEqual(analyzer.status.loudness, level(ofSine: 0.5), accuracy: 0.3)
+        XCTAssertEqual(analyzer.status.bass, level(ofSine: 0.5), accuracy: 0.3)
+    }
+
+    func testOneKilohertzIsNotBass() {
+        var analyzer = AudioBeatAnalyzer(sampleRate: sampleRate)
+        feed(&analyzer, sine(1000, amplitude: 0.5, seconds: 2))
+        XCTAssertLessThanOrEqual(analyzer.status.bass, analyzer.status.loudness - 30)
+        XCTAssertGreaterThanOrEqual(analyzer.status.bass, AudioAnalysisStatus.noSound)
+    }
+
+    func testBassUnderAMixReadsItsOwnLevel() {
+        // 60 Hz at -12 dBFS under 1 kHz at -9 dBFS: the two powers add up in the loudness.
+        let low = sine(60, amplitude: amplitude(rms: -12), seconds: 2)
+        let mid = sine(1000, amplitude: amplitude(rms: -9), seconds: 2)
+        var analyzer = AudioBeatAnalyzer(sampleRate: sampleRate)
+        feed(&analyzer, zip(low, mid).map { $0 + $1 })
+        XCTAssertEqual(analyzer.status.loudness, 10 * log10(pow(10, -1.2) + pow(10, -0.9)), accuracy: 0.3)
+        XCTAssertEqual(analyzer.status.bass, -12, accuracy: 0.4)
+    }
+
+    func testSilenceWithinSeventyMillisecondsAndTheReadingsHold() throws {
+        var analyzer = AudioBeatAnalyzer(sampleRate: sampleRate)
+        // The sound stops in the middle of a hop.
+        feed(&analyzer, sine(60, amplitude: 0.5, seconds: 2.0037))
+        let playing = analyzer.status
+        XCTAssertFalse(playing.silent)
+        let delay = try XCTUnwrap(secondsUntilSilent(true, &analyzer, zeros(seconds: 0.2)))
+        XCTAssertLessThanOrEqual(delay, 0.07)
+        let stopped = analyzer.status
+        XCTAssertEqual(stopped.loudness, playing.loudness, accuracy: 0.1)
+        XCTAssertEqual(stopped.bass, playing.bass, accuracy: 0.1)
+        feed(&analyzer, zeros(seconds: 3))
+        XCTAssertTrue(analyzer.status.silent)
+        XCTAssertEqual(analyzer.status.loudness, stopped.loudness, "silence does not enter the average")
+        XCTAssertEqual(analyzer.status.bass, stopped.bass)
+        XCTAssertEqual(analyzer.status.loudness, level(ofSine: 0.5), accuracy: 0.3)
+    }
+
+    func testSoundComingBackEndsSilenceWithinThirtyMilliseconds() throws {
+        var analyzer = AudioBeatAnalyzer(sampleRate: sampleRate)
+        feed(&analyzer, sine(1000, amplitude: 0.5, seconds: 2))
+        // The silence ends in the middle of a hop.
+        feed(&analyzer, zeros(seconds: 3.0041))
+        XCTAssertTrue(analyzer.status.silent)
+        let delay = try XCTUnwrap(secondsUntilSilent(false, &analyzer, sine(1000, amplitude: 0.5, seconds: 0.2)))
+        XCTAssertLessThanOrEqual(delay, 0.03)
+    }
+
+    func testQuietSoundAfterSilenceStaysSilentUntilMinusForty() {
+        for (decibels, silent) in [(-42.0, true), (-38.0, false)] {
+            var analyzer = AudioBeatAnalyzer(sampleRate: sampleRate)
+            feed(&analyzer, sine(1000, amplitude: 0.5, seconds: 1))
+            feed(&analyzer, zeros(seconds: 1))
+            XCTAssertTrue(analyzer.status.silent)
+            feed(&analyzer, sine(1000, amplitude: amplitude(rms: decibels), seconds: 1))
+            XCTAssertEqual(analyzer.status.silent, silent, "\(decibels) dBFS after silence")
+        }
+        // The same from the start: silent before any sound.
+        for (decibels, silent) in [(-42.0, true), (-38.0, false)] {
+            var analyzer = AudioBeatAnalyzer(sampleRate: sampleRate)
+            XCTAssertTrue(analyzer.status.silent)
+            feed(&analyzer, sine(1000, amplitude: amplitude(rms: decibels), seconds: 1))
+            XCTAssertEqual(analyzer.status.silent, silent, "\(decibels) dBFS from the start")
+        }
+    }
+
+    func testSameAnswersAtBothSampleRatesAndForEveryBufferSize() {
+        var perRate: [AudioAnalysisStatus] = []
+        for rate in [44_100.0, 48_000.0] {
+            // Bass and mids, a cut, the music again, and a cut at the end.
+            func mix(seconds: Double) -> [Float] {
+                let low = sine(60, amplitude: 0.4, seconds: seconds, sampleRate: rate)
+                let mid = sine(1000, amplitude: 0.2, seconds: seconds, sampleRate: rate)
+                return zip(low, mid).map { $0 + $1 }
+            }
+            let playing = mix(seconds: 1.5) + zeros(seconds: 0.5, sampleRate: rate) + mix(seconds: 0.75)
+            let stopped = playing + zeros(seconds: 0.5, sampleRate: rate)
+            var readings: [[AudioAnalysisStatus]] = []
+            for chunk in [64, 441, 4096] {
+                var analyzer = AudioBeatAnalyzer(sampleRate: rate)
+                feed(&analyzer, playing, chunk: chunk)
+                let during = analyzer.status
+                feed(&analyzer, Array(stopped[playing.count...]), chunk: chunk)
+                readings.append([during, analyzer.status])
+            }
+            XCTAssertEqual(readings[1], readings[0], "\(rate) Hz: 441 against 64 samples")
+            XCTAssertEqual(readings[2], readings[0], "\(rate) Hz: 4096 against 64 samples")
+            XCTAssertFalse(readings[0][0].silent)
+            XCTAssertTrue(readings[0][1].silent)
+            XCTAssertEqual(readings[0][1].loudness, 10 * log10(0.08 + 0.02), accuracy: 0.3)
+            XCTAssertEqual(readings[0][1].bass, 10 * log10(0.08), accuracy: 0.4)
+            perRate.append(readings[0][1])
+        }
+        XCTAssertEqual(perRate[0].loudness, perRate[1].loudness, accuracy: 0.1)
+        XCTAssertEqual(perRate[0].bass, perRate[1].bass, accuracy: 0.1)
+        XCTAssertEqual(perRate[0].silent, perRate[1].silent)
+    }
+
+    func testBrokenSamplesDoNotPoisonLaterReadings() {
+        var analyzer = AudioBeatAnalyzer(sampleRate: sampleRate)
+        feed(&analyzer, sine(60, amplitude: 0.5, seconds: 1))
+        var broken = sine(60, amplitude: 0.5, seconds: 0.1)
+        broken[10] = .nan
+        broken[900] = .infinity
+        broken[2000] = -.infinity
+        feed(&analyzer, broken)
+        XCTAssertTrue(analyzer.status.loudness.isFinite)
+        XCTAssertTrue(analyzer.status.bass.isFinite)
+        feed(&analyzer, [Float](repeating: .nan, count: 4410))
+        XCTAssertTrue(analyzer.status.silent, "audio that is not a number is silence")
+        XCTAssertEqual(analyzer.status.loudness, level(ofSine: 0.5), accuracy: 0.3, "and it is not stored")
+        feed(&analyzer, sine(60, amplitude: 0.25, seconds: 2))
+        XCTAssertFalse(analyzer.status.silent)
+        XCTAssertEqual(analyzer.status.loudness, level(ofSine: 0.25), accuracy: 0.3)
+        XCTAssertEqual(analyzer.status.bass, level(ofSine: 0.25), accuracy: 0.3)
+    }
+
+    func testResetReturnsToNoSound() {
+        var analyzer = AudioBeatAnalyzer(sampleRate: sampleRate)
+        XCTAssertEqual(analyzer.status.loudness, AudioAnalysisStatus.noSound)
+        XCTAssertEqual(analyzer.status.bass, AudioAnalysisStatus.noSound)
+        XCTAssertTrue(analyzer.status.silent)
+        feed(&analyzer, sine(60, amplitude: 0.5, seconds: 2))
+        XCTAssertFalse(analyzer.status.silent)
+        analyzer.reset()
+        XCTAssertEqual(analyzer.status.loudness, AudioAnalysisStatus.noSound)
+        XCTAssertEqual(analyzer.status.bass, AudioAnalysisStatus.noSound)
+        XCTAssertTrue(analyzer.status.silent)
+    }
+
+    func testTheOldEnergyReadingIsUnchanged() {
+        // The bass ratio keeps working beside the new readings.
+        var analyzer = AudioBeatAnalyzer(sampleRate: sampleRate)
+        feed(&analyzer, sine(60, amplitude: 0.5, seconds: 3))
+        XCTAssertGreaterThan(analyzer.status.energy, 0.9)
+        XCTAssertEqual(analyzer.status.level, 0.5, accuracy: 0.01)
+    }
+}

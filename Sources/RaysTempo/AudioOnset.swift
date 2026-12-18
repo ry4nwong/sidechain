@@ -35,6 +35,8 @@ struct OnsetFrame: Equatable, Sendable {
     var peak: Double
     /// Mean square of the kick band, smoothed over a few milliseconds.
     var lowPower: Double
+    /// Mean square of the hop's samples as they came in, no filter: the true level of the hop.
+    var power: Double = 0
 }
 
 /// Mono samples in, one `OnsetFrame` per hop out.
@@ -71,6 +73,7 @@ struct OnsetDetector: Sendable {
     private var fill = 0
     private var lowSum = 0.0
     private var highSum = 0.0
+    private var powerSum = 0.0
     private var peak = 0.0
 
     // Previous hops.
@@ -116,6 +119,7 @@ struct OnsetDetector: Sendable {
         var s2 = smooth2
         var lowAcc = lowSum
         var highAcc = highSum
+        var powerAcc = powerSum
         var top = peak
         var i = start
         while i < end {
@@ -130,6 +134,7 @@ struct OnsetDetector: Sendable {
             s2 += k * (s1 - s2)
             lowAcc += s2
             highAcc += yh * yh
+            powerAcc += x * x
             let magnitude = x < 0 ? -x : x
             if magnitude > top { top = magnitude }
             i += 1
@@ -142,6 +147,7 @@ struct OnsetDetector: Sendable {
         smooth2 = s2
         lowSum = lowAcc
         highSum = highAcc
+        powerSum = powerAcc
         peak = top
         fill += used
         guard fill == hop else { return (used, nil) }
@@ -153,9 +159,10 @@ struct OnsetDetector: Sendable {
             fill = 0
             lowSum = 0
             highSum = 0
+            powerSum = 0
             peak = 0
         }
-        guard lowSum.isFinite, highSum.isFinite, peak.isFinite else {
+        guard lowSum.isFinite, highSum.isFinite, powerSum.isFinite, peak.isFinite else {
             // A NaN or infinite sample: forget the filter state instead of carrying it forever.
             lowZ1 = 0
             lowZ2 = 0
@@ -179,7 +186,7 @@ struct OnsetDetector: Sendable {
         lowPrevious = lowPower
         highPrevious = highPower
         highPreviousHop = highHop
-        return OnsetFrame(low: lowRise, high: highRise, peak: peak, lowPower: lowPower)
+        return OnsetFrame(low: lowRise, high: highRise, peak: peak, lowPower: lowPower, power: powerSum / Double(hop))
     }
 
     private static func rise(from previous: Double, to current: Double, peak: Double) -> Double {
