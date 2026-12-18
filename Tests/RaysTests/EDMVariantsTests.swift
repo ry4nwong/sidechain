@@ -236,6 +236,35 @@ final class EDMVariantsTests: XCTestCase {
         try (lines.joined(separator: "\n") + "\n").write(toFile: path, atomically: true, encoding: .utf8)
     }
 
+    // MARK: The picker under a pad
+
+    /// "Your own edit" is its own entry, listed only while the pad holds one, so the original look
+    /// is always a separate choice and choosing the entry that is already ticked changes nothing.
+    func testThePickerKeepsTheUsersOwnEditApartFromTheOriginalLook() {
+        let drops = EDMVariants.variants(for: .respiro)
+        let ids = drops.map { EDMVariants.Look.variant($0.id) }
+        // Nothing saved: the original plays, and there is no entry for an edit.
+        XCTAssertEqual(EDMVariants.current(drops, saved: nil), .original)
+        XCTAssertEqual(EDMVariants.looks(drops, saved: nil), [.original] + ids)
+        // A variant saved: it is the one that plays.
+        XCTAssertEqual(EDMVariants.current(drops, saved: drops[2].id), .variant(drops[2].id))
+        XCTAssertEqual(EDMVariants.looks(drops, saved: drops[2].id), [.original] + ids)
+        // An edit of the user's: its own entry, between the original and the variants.
+        let mine = UUID()
+        XCTAssertEqual(EDMVariants.current(drops, saved: mine), .own)
+        XCTAssertEqual(EDMVariants.looks(drops, saved: mine), [.original, .own] + ids)
+        XCTAssertNotEqual(EDMVariants.current(drops, saved: mine), .original)
+        // A variant of another pad saved here is not one of this pad's: it counts as an edit.
+        let build = EDMVariants.variants(for: .aurora)[0].id
+        XCTAssertEqual(EDMVariants.current(drops, saved: build), .own)
+        // Every entry is listed once.
+        for saved in [nil, drops[0].id, mine] {
+            let looks = EDMVariants.looks(drops, saved: saved)
+            XCTAssertEqual(Set(looks).count, looks.count)
+            XCTAssertTrue(looks.contains(EDMVariants.current(drops, saved: saved)), "what plays is always in the list")
+        }
+    }
+
     // MARK: Saved files
 
     func testProgramsSavedBeforeAnyBeatExistedReadItAsOff() throws {

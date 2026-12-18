@@ -745,15 +745,19 @@ struct SceneGrid: View {
                             let saved = store.preset(scene, bank: model.sceneBank)
                             PadVariantPicker(
                                 pad: FactoryScenes.scene(for: scene, in: bank).name, variants: variants, saved: saved?.id
-                            ) { variant in
-                                if let variant {
-                                    model.useVariant(variant)
-                                } else if saved.map({ own in variants.contains { $0.id == own.id } }) == true {
-                                    // Back from a variant: nothing of the user's is lost.
-                                    model.resetPreset(scene)
-                                } else if saved != nil {
-                                    // The user's own edit of the pad: ask first, as the menu does.
-                                    presetToReset = scene; showResetConfirmation = true
+                            ) { look in
+                                switch look {
+                                case let .variant(id):
+                                    if let variant = variants.first(where: { $0.id == id }) { model.useVariant(variant) }
+                                case .original:
+                                    if EDMVariants.current(variants, saved: saved?.id) == .own {
+                                        // The user's own edit of the pad would be lost: ask first, as the menu does.
+                                        presetToReset = scene; showResetConfirmation = true
+                                    } else {
+                                        // Back from a variant: nothing of the user's is lost.
+                                        model.resetPreset(scene)
+                                    }
+                                case .own: break
                                 }
                             }
                             .frame(maxWidth: .infinity)
@@ -952,28 +956,29 @@ struct PadVariantPicker: View {
     let variants: [CustomScene]
     /// The scene saved for the pad, if any: a variant, or an edit of the user's.
     let saved: UUID?
-    /// Called with the variant chosen, or nil for the original scene.
-    let choose: (CustomScene?) -> Void
-
-    /// The variant on the pad; nil for the original scene or an edit of the user's.
-    private var current: UUID? { variants.contains { $0.id == saved } ? saved : nil }
+    /// Called with what was chosen. Never with `.own`: that entry only says what plays.
+    let choose: (EDMVariants.Look) -> Void
 
     var body: some View {
+        let current = EDMVariants.current(variants, saved: saved)
         Dropdown(
-            options: [UUID?.none] + variants.map { UUID?.some($0.id) },
-            selection: Binding(get: { current }, set: { id in choose(variants.first { $0.id == id }) }),
+            options: EDMVariants.looks(variants, saved: saved),
+            selection: Binding(get: { current }, set: { look in if look != .own && look != current { choose(look) } }),
             label: name,
             title: String(localized: "Look of \(pad)")
         )
         .help("Try another look for this pad. The one you choose plays at once if the pad is playing, and Auto uses it too.")
     }
 
-    private func name(_ id: UUID?) -> String {
-        guard let variant = variants.first(where: { $0.id == id }) else {
-            return saved != nil && current == nil ? String(localized: "Your own edit") : String(localized: "Original look")
+    private func name(_ look: EDMVariants.Look) -> String {
+        switch look {
+        case .original: return String(localized: "Original look")
+        case .own: return String(localized: "Your own edit")
+        case let .variant(id):
+            guard let variant = variants.first(where: { $0.id == id }) else { return "" }
+            // "Drop · Rainbow" under the Drop pad reads "Rainbow".
+            let prefix = pad + " · "
+            return variant.name.hasPrefix(prefix) ? String(variant.name.dropFirst(prefix.count)) : variant.name
         }
-        // "Drop · Rainbow" under the Drop pad reads "Rainbow".
-        let prefix = pad + " · "
-        return variant.name.hasPrefix(prefix) ? String(variant.name.dropFirst(prefix.count)) : variant.name
     }
 }

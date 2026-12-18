@@ -41,6 +41,34 @@ public enum EDMVariants {
     /// The variant with this id, if it is one.
     public static func scene(id: UUID) -> CustomScene? { all.first { $0.id == id } }
 
+    // MARK: - The picker under a pad
+
+    /// What a pad can play, as the picker under it offers it.
+    public enum Look: Hashable, Sendable {
+        /// The factory scene.
+        case original
+        /// The scene the user saved for the pad in the editor. Offered only while there is one: it
+        /// says what plays, and choosing it changes nothing.
+        case own
+        /// One of the pad's ready-made variants, by id.
+        case variant(UUID)
+    }
+
+    /// What the picker lists for a pad, in order: the original, the user's own edit when the pad
+    /// holds one, then the variants.
+    /// - Parameter saved: the id of the scene saved for the pad, if any.
+    public static func looks(_ variants: [CustomScene], saved: UUID?) -> [Look] {
+        let own: [Look] = current(variants, saved: saved) == .own ? [.own] : []
+        return [.original] + own + variants.map { .variant($0.id) }
+    }
+
+    /// What the pad plays now: a variant when the saved scene is one, the user's own edit when it is
+    /// something else, the original when nothing is saved.
+    public static func current(_ variants: [CustomScene], saved: UUID?) -> Look {
+        guard let saved else { return .original }
+        return variants.contains { $0.id == saved } ? .variant(saved) : .own
+    }
+
     // MARK: - Colours
 
     typealias RGB = (r: Double, g: Double, b: Double)
