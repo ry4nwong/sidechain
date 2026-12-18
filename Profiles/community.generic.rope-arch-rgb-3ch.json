@@ -1,0 +1,26 @@
+{
+  "id": "community.generic.rope-arch-rgb-3ch",
+  "name": "LED rope as an arch, RGB",
+  "manufacturer": "Generico",
+  "mode": "3 CH",
+  "isGeneric": true,
+  "isVerified": false,
+  "notes": "Generic: R, G, B. For an RGB LED rope or neon strip run up one side, across the top and down the other side of a wall or doorway, showing one colour along its whole length, behind a 3-channel DMX decoder. Same channels as the straight strip; only the stage drawing differs. The same light can be mirrored over Bluetooth. Copy and adapt this file for your light.",
+  "visual": {
+    "kind": "arch"
+  },
+  "channels": [
+    {
+      "kind": "red",
+      "value": 0
+    },
+    {
+      "kind": "green",
+      "value": 0
+    },
+    {
+      "kind": "blue",
+      "value": 0
+    }
+  ]
+}

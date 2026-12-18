@@ -39,7 +39,9 @@ extension FixtureRole {
 }
 
 /// A point on the stage canvas. Group positions are normalised 0…1 (x: left → right, y: back → front);
-/// fixture offsets are relative to their group. Layout data only: it never changes a DMX byte.
+/// fixture offsets are relative to their group. A fixture whose offset takes it behind the back of the
+/// stage (y below 0) hangs on the back wall, as high as it is far behind (`StageLayout`). Layout data only:
+/// it never changes a DMX byte.
 public struct StagePoint: Codable, Hashable, Sendable {
     public var x: Double
     public var y: Double
@@ -63,6 +65,8 @@ public struct StagePoint: Codable, Hashable, Sendable {
 /// How a fixture is drawn in the preview.
 public enum FixtureShape: String, Codable, CaseIterable, Sendable {
     case triangle, par, bar, wash, spot, movingHead, strip, blinder, generic, laser
+    /// A rope or strip laid up one side, across the top and down the other: a tall upside-down U.
+    case arch
 
     /// Unknown kinds (e.g. from a newer version) decode as `generic` instead of failing the profile.
     public init(from decoder: Decoder) throws {
@@ -177,7 +181,9 @@ public struct RigGroup: Codable, Equatable, Sendable {
     public var shape: FixtureShape?
     /// Free position on the stage canvas, normalised 0…1.
     public var position: StagePoint
-    /// Drawing hints only (degrees, factor); never affect DMX.
+    /// Drawing hints only (degrees, factor); never affect DMX. The stage turns the beams of the group's
+    /// lasers `rotation` degrees clockwise about their aperture (0: towards the viewer) and draws the
+    /// group's lights `scale` times their usual size.
     public var rotation: Double
     public var scale: Double
     /// Tags scenes can target ("center", "side", "accent"…).

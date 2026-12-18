@@ -52,7 +52,8 @@ public struct FixtureVisual: Equatable, Identifiable, Sendable {
     /// Rig group of the fixture (ADR 0005); nil only for visuals built outside the engine.
     public var group: RigGroupID?
     /// Position on the stage canvas: the group's position plus the fixture's offset (fixtures of a group
-    /// without offsets are spread across x, see `PatchRig`). Normalised like `RigGroup.position`.
+    /// without offsets are spread across x, see `PatchRig`). Normalised like `RigGroup.position`; an
+    /// offset can take it below y 0, which hangs the fixture on the back wall (`StageLayout`).
     public var position: StagePoint?
     /// How the fixture is drawn: its profile's appearance, or the placeholder's for a preview-only light.
     public var appearance: FixtureAppearance?
@@ -60,15 +61,20 @@ public struct FixtureVisual: Equatable, Identifiable, Sendable {
     /// sent. Filled only for a patched fixture whose profile has control channels (a laser), for
     /// `LaserMap.states(bytes:)`; empty for every other fixture and for preview-only lights.
     public var channels: [UInt8]
+    /// Drawing hints of the fixture's group (`RigGroup.rotation`, `RigGroup.scale`): the degrees a laser's
+    /// beams are turned clockwise on the stage, and the factor on the fixture's drawn size. Never DMX.
+    public var rotation: Double
+    public var scale: Double
 
     public init(
         id: String, label: String, profileID: String?, role: FixtureRole, universe: Int, address: Int,
         rgb: [LightColor], cob: [Double], status: Status, group: RigGroupID? = nil, position: StagePoint? = nil,
-        appearance: FixtureAppearance? = nil, channels: [UInt8] = []
+        appearance: FixtureAppearance? = nil, channels: [UInt8] = [], rotation: Double = 0, scale: Double = 1
     ) {
         self.id = id; self.label = label; self.profileID = profileID; self.role = role
         self.universe = universe; self.address = address; self.rgb = rgb; self.cob = cob; self.status = status
         self.group = group; self.position = position; self.appearance = appearance; self.channels = channels
+        self.rotation = rotation; self.scale = scale
     }
 
     /// Average RGB (convenience for simple views and tests).

@@ -857,6 +857,9 @@ public final class LightEngine: @unchecked Sendable {
             var group: Int
             var groupID: RigGroupID
             var position: StagePoint
+            /// The group's drawing hints, for the stage.
+            var rotation: Double
+            var scale: Double
             var universe: Int
             var address: Int
             /// A patched fixture whose profile has control channels: the preview gets its composed bytes.
@@ -904,7 +907,8 @@ public final class LightEngine: @unchecked Sendable {
                     previewOnly: previewOnly, id: previewOnly ? "preview-\(group.id.rawValue)" : f.id.uuidString,
                     label: f.label, profileID: f.profileID, profile: profile,
                     port: PortAddress(f.universe), role: Self.role(of: group), group: groups[i], groupID: group.id,
-                    position: positions?[i] ?? group.position, universe: f.universe, address: f.address,
+                    position: positions?[i] ?? group.position, rotation: group.rotation, scale: group.scale,
+                    universe: f.universe, address: f.address,
                     hasControls: !previewOnly && profile?.hasControls == true)
             }
         }
@@ -960,7 +964,8 @@ public final class LightEngine: @unchecked Sendable {
                     id: slot.id, label: slot.label, profileID: slot.profileID, role: slot.role, universe: slot.universe,
                     address: slot.address, rgb: levels.rgb, cob: levels.cob,
                     status: slot.previewOnly ? .previewOnly : (live ? .live : .off), group: slot.groupID,
-                    position: slot.position, appearance: slot.profile?.appearance, channels: channels))
+                    position: slot.position, appearance: slot.profile?.appearance, channels: channels,
+                    rotation: slot.rotation, scale: slot.scale))
         }
         return visuals
     }

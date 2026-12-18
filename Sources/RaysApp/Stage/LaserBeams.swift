@@ -10,6 +10,9 @@ import RaysEngine
 /// turn and tilt the fan at their speed. It shows that the laser does something different now, not what
 /// the unit's patterns really look like.
 ///
+/// A laser whose group has a rotation hint (`RigGroup.rotation`, in `LaserSlot.aim`) is seen from the side
+/// instead: the same fan, turned about the aperture, crossing the whole stage on its way out of the picture.
+///
 /// What is painted, with light adding up over whatever is behind:
 /// - per colour, the haze, as one fill: for every line of the figure the wedge its sheet of light covers,
 ///   from the aperture out of the picture;

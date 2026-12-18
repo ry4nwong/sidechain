@@ -467,27 +467,42 @@ public struct LaserPlacement: Equatable, Sendable {
     }
 }
 
-/// The part of the stage preview a laser's light is drawn in: everything above its aperture, across the
-/// whole stage, because the beams pass over the other fixtures on their way to the viewer. Coordinates
-/// are the layout's (top-left origin, y down).
+/// The part of the stage preview a laser's light is drawn in. Coordinates are the layout's (top-left
+/// origin, y down).
+///
+/// A laser that is not turned throws its light towards the viewer: the slot is everything above its
+/// aperture, across the whole stage, because the beams pass over the other fixtures on their way. A laser
+/// turned by its group's drawing hint (`RigGroup.rotation`) throws it across the stage instead: the slot
+/// is the whole stage, and every ray is turned by `aim` about the aperture.
 public struct LaserSlot: Equatable, Sendable {
-    /// The beams are clipped to this: the stage from its top edge down to the aperture.
+    /// The beams are clipped to this: the stage from its top edge down to the aperture, or all of it for
+    /// a laser that is turned.
     public var rect: CGRect
-    /// Where the beams leave the housing: a point on the bottom edge of `rect`.
+    /// Where the beams leave the housing: a point on the bottom edge of `rect`, or inside it for a laser
+    /// that is turned.
     public var aperture: CGPoint
+    /// Radians the whole fan is turned clockwise about the aperture; 0 opens it towards the viewer.
+    public var aim: Double
     /// Length the rays are drawn at: from the aperture this leaves `rect` in every direction.
     public var reach: CGFloat { hypot(rect.width, rect.height) }
+
+    public init(rect: CGRect, aperture: CGPoint, aim: Double = 0) {
+        self.rect = rect
+        self.aperture = aperture
+        self.aim = aim
+    }
 }
 
 extension StageLayout {
     /// The slot of fixture `index` when it is drawn as a laser; nil for other fixtures and when there is
-    /// no room above the housing.
+    /// no room for the beams: above the housing, or on the whole stage for a laser that is turned.
     public func laserSlot(at index: Int) -> LaserSlot? {
         guard fixtures.indices.contains(index), fixtures[index].kind == .laser else { return nil }
         let aperture = fixtures[index].center
-        let height: CGFloat = aperture.y
+        let aim = specs.indices.contains(index) ? specs[index].aim : 0
+        let height: CGFloat = aim == 0 ? aperture.y : size.height
         guard size.width.isFinite, height.isFinite, size.width >= 24, height >= 24 else { return nil }
-        return LaserSlot(rect: CGRect(x: 0, y: 0, width: size.width, height: height), aperture: aperture)
+        return LaserSlot(rect: CGRect(x: 0, y: 0, width: size.width, height: height), aperture: aperture, aim: aim)
     }
 }
 
@@ -514,6 +529,8 @@ public struct LaserBeam: Equatable, Sendable {
     /// Brightness of the layer, 1 except near the two ends of a slide, where the fan fades out before it
     /// jumps to the other side.
     public var fade: Double
+    /// Radians the whole fan is turned clockwise on the stage (`LaserSlot.aim`), on top of `tilt`.
+    public var aim: Double
     var turnCosine: Double
     var turnSine: Double
 
@@ -527,6 +544,7 @@ public struct LaserBeam: Equatable, Sendable {
     public init(_ slot: LaserSlot, _ placement: LaserPlacement) {
         aperture = slot.aperture
         reach = slot.reach
+        aim = slot.aim
         opening = Self.fullOpening * placement.scale
         let rest = 1 + 0.6 * placement.y
         let slide = placement.slideY
@@ -539,14 +557,15 @@ public struct LaserBeam: Equatable, Sendable {
     }
 
     /// Where the ray that draws the figure's point `unit` (x right, y up) points: radians from straight up,
-    /// clockwise. Within a quarter turn of `tilt`. nil when the ray does not rise.
+    /// clockwise. Within a quarter turn of `tilt` plus `aim`. nil when the ray does not rise out of the
+    /// laser as it stands before it is turned.
     public func angle(of unit: CGPoint) -> Double? {
         // The figure turned clockwise.
         let qx: Double = Double(unit.x) * turnCosine + Double(unit.y) * turnSine
         let qy: Double = Double(unit.y) * turnCosine - Double(unit.x) * turnSine
         let across: Double = opening * qx, up: Double = lift + opening * qy
         guard up > 0.02 else { return nil }
-        return atan2(across, up) + tilt
+        return atan2(across, up) + tilt + aim
     }
 
     /// Whether a curve's sheet folds over at a point, given where the rays of the point and of its two

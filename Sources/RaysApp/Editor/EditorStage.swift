@@ -77,10 +77,9 @@ private struct EditorLiveStage: View {
 
     var body: some View {
         let s = live.snapshot
+        // The same specs as the stage under the overlay, so the outlines sit on the lights it draws.
         let rig = s.fixtures.map {
-            StageFixtureKey(
-                role: $0.role,
-                spec: .preview(profileID: $0.profileID, zones: $0.rgb.count, cobs: $0.cob.count, library: model.library))
+            StageFixtureKey(role: $0.role, spec: .preview(of: $0, freeLayout: s.freeLayout, library: model.library))
         }
         ZStack {
             LiveStageView(state: frames, library: model.library)

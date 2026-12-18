@@ -6,7 +6,8 @@ import RaysCore
 import RaysEngine
 
 /// Vector model of the real lights: faceted triangular mirrors with COB strips, PARs with their LED array,
-/// bars and strips with their pixels, LED panels, moving heads on their yoke, blinder cells. Each fixture is
+/// bars and strips with their pixels, LED panels, moving heads on their yoke, blinder cells, a rope laid as
+/// an arch as a glowing tube. Each fixture is
 /// drawn from its profile's appearance (`FixtureProfile.appearance`), zone by zone in the profile's order.
 /// Colors come from the composed DMX bytes; this is an optical approximation,
 /// not a measured photometric simulation. Centre segment orientation needs a rig test.
@@ -57,6 +58,18 @@ extension StageFixtureSpec {
         }
         if let appearance { return StageFixtureSpec(appearance: appearance, zones: max(1, zones), cobs: cobs) }
         return .unknown(zones: max(1, zones), cobs: cobs)
+    }
+
+    /// One light of a snapshot as the stage lays it out: drawn as above, at its stage position when the
+    /// layout is a free one (`EngineSnapshot.freeLayout`), with the drawing hints of its group.
+    static func preview(of fixture: FixtureVisual, freeLayout: Bool, library: ProfileLibrary?) -> StageFixtureSpec {
+        var spec = preview(
+            profileID: fixture.profileID, zones: fixture.rgb.count, cobs: fixture.cob.count, library: library,
+            appearance: fixture.appearance)
+        spec.position = freeLayout ? fixture.position : nil
+        spec.rotation = fixture.rotation
+        spec.scale = fixture.scale
+        return spec
     }
 }
 
@@ -115,6 +128,11 @@ final class StageRendererView: NSView {
         let strips: [[CGPath]]
         let faceGlows: [GlowMask?]
         let stripGlows: [[GlowMask?]]
+        /// Arches only (nil for the other kinds): the middle of the rope as one open path, the glow right
+        /// around it and the wide soft one it throws on the wall behind.
+        let tubes: [CGPath?]
+        let tubeGlows: [GlowMask?]
+        let tubeHalos: [GlowMask?]
     }
 
     private var cache: Cache?
@@ -132,6 +150,8 @@ final class StageRendererView: NSView {
         var cobs: Int
         var appearance: FixtureAppearance?
         var position: StagePoint?
+        var rotation: Double
+        var scale: Double
     }
     var onSelect: ((String?, Bool) -> Void)? {
         didSet { if (onSelect == nil) != (oldValue == nil) { window?.invalidateCursorRects(for: self) } }
@@ -206,7 +226,7 @@ final class StageRendererView: NSView {
         let key = fixtures.map {
             SpecKey(
                 profileID: $0.profileID, zones: $0.rgb.count, cobs: $0.cob.count, appearance: $0.appearance,
-                position: freeLayout ? $0.position : nil)
+                position: freeLayout ? $0.position : nil, rotation: $0.rotation, scale: $0.scale)
         }
         if key != specs.key {
             specs = (key, key.map { Self.spec($0, library: library) })
@@ -218,6 +238,8 @@ final class StageRendererView: NSView {
         var spec = StageFixtureSpec.preview(
             profileID: key.profileID, zones: key.zones, cobs: key.cobs, library: library, appearance: key.appearance)
         spec.position = key.position
+        spec.rotation = key.rotation
+        spec.scale = key.scale
         return spec
     }
 
@@ -233,6 +255,10 @@ final class StageRendererView: NSView {
                 min(1, glow.r + white * StageLayout.warmWhite.r), min(1, glow.g + white * StageLayout.warmWhite.g),
                 min(1, glow.b + white * StageLayout.warmWhite.b)
             )
+        }
+        if let tube = cache.tubes[index] {
+            drawArch(ctx, tube, color: glow, width: geometry.tubeWidth, index: index, cache: cache)
+            return
         }
         cache.faceGlows[index]?.fill(ctx, color: Self.rgb(glow.r, glow.g, glow.b, 0.43))
 
@@ -299,6 +325,44 @@ final class StageRendererView: NSView {
         }
     }
 
+    /// Opacity of the light an arch throws on the wall behind it, and of the glow right around its rope.
+    private static let archHaloAlpha = 0.5
+    private static let archGlowAlpha = 0.85
+    /// How much white the middle of a lit rope has, like the middle of a neon tube.
+    private static let archCoreWhite = 0.62
+
+    /// A rope laid as an arch: one thin tube in the light's one colour, a dark tube when the light is off.
+    /// Lit, it has a tight glow around it, a wide soft one on the wall behind and a nearly white middle.
+    /// Two masked fills and three strokes of one cached path.
+    private func drawArch(
+        _ ctx: CGContext, _ tube: CGPath, color c: (r: Double, g: Double, b: Double), width: CGFloat, index: Int, cache: Cache
+    ) {
+        let level = max(c.r, c.g, c.b)
+        let lit = level > 0.004
+        if lit {
+            cache.tubeHalos[index]?.fill(ctx, color: Self.rgb(c.r, c.g, c.b, Self.archHaloAlpha))
+            cache.tubeGlows[index]?.fill(ctx, color: Self.rgb(c.r, c.g, c.b, Self.archGlowAlpha))
+        }
+        // The feet stand on the floor line: no caps.
+        ctx.setLineCap(.butt)
+        ctx.setLineJoin(.round)
+        ctx.addPath(tube)
+        ctx.setStrokeColor(lit ? Self.rgb(0, 0, 0, 0.55) : Self.white(1, 0.2))
+        ctx.setLineWidth(width + 1.6)
+        ctx.strokePath()
+        let body = StageLayout.facetColor(LightColor(c.r, c.g, c.b), reflection: 1)
+        ctx.addPath(tube)
+        ctx.setStrokeColor(Self.rgb(body.r, body.g, body.b, 1))
+        ctx.setLineWidth(width)
+        ctx.strokePath()
+        guard lit else { return }
+        let w = Self.archCoreWhite
+        ctx.addPath(tube)
+        ctx.setStrokeColor(Self.rgb(c.r + (1 - c.r) * w, c.g + (1 - c.g) * w, c.b + (1 - c.b) * w, level))
+        ctx.setLineWidth(max(1, width * 0.42))
+        ctx.strokePath()
+    }
+
     /// Lavender band just outside the mirror frame (clipped so it never covers the facets).
     private func drawSelection(_ ctx: CGContext, index: Int, cache: Cache) {
         let face = cache.faces[index]
@@ -344,6 +408,12 @@ final class StageRendererView: NSView {
         }
         let faces = layout.fixtures.map { polygon($0.outline) }
         let strips = layout.fixtures.map { $0.strips.map { line($0.from, $0.to) } }
+        let tubes = layout.fixtures.map { fixture -> CGPath? in
+            guard fixture.kind == .arch, fixture.tube.count > 1 else { return nil }
+            let p = CGMutablePath()
+            p.addLines(between: fixture.tube)
+            return p
+        }
         return Cache(
             layout: layout, scale: scale,
             ground: line(CGPoint(x: 20, y: layout.floor + 5), CGPoint(x: layout.size.width - 20, y: layout.floor + 5)),
@@ -358,9 +428,19 @@ final class StageRendererView: NSView {
                 fixture.kind == .triangle ? fixture.facets.map { line($0.a, $0.b) } : []
             },
             strips: strips,
-            faceGlows: zip(layout.fixtures, faces).map { GlowMask(filling: $1, radius: $0.faceGlowRadius, scale: scale) },
+            faceGlows: layout.fixtures.indices.map { i in
+                // An arch glows along its rope instead (`tubeGlows`, `tubeHalos`).
+                tubes[i] == nil ? GlowMask(filling: faces[i], radius: layout.fixtures[i].faceGlowRadius, scale: scale) : nil
+            },
             stripGlows: zip(layout.fixtures, strips).map { fixture, paths in
                 paths.map { GlowMask(stroking: $0, width: fixture.stripGlowWidth, radius: StageLayout.stripGlowRadius, scale: scale) }
+            },
+            tubes: tubes,
+            tubeGlows: zip(layout.fixtures, tubes).map { fixture, tube in
+                tube.flatMap { GlowMask(stroking: $0, width: fixture.tubeWidth * 2.2, radius: fixture.tubeWidth * 1.1, scale: scale) }
+            },
+            tubeHalos: zip(layout.fixtures, tubes).map { fixture, tube in
+                tube.flatMap { GlowMask(stroking: $0, width: fixture.width * 0.16, radius: fixture.width * 0.1, scale: scale) }
             })
     }
 

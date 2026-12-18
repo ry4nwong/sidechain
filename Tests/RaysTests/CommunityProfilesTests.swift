@@ -73,6 +73,7 @@ final class CommunityProfilesTests: XCTestCase {
             "varytec.tri380.5": VarytecRig.triangle, "varytec.tri380.25": VarytecRig.triangle,
             "community.generic.bar-2zone-rgb-6ch": FixtureAppearance(kind: .bar, zones: .horizontal),
             "community.generic.strip-rgb-3ch": FixtureAppearance(kind: .strip),
+            "community.generic.rope-arch-rgb-3ch": FixtureAppearance(kind: .arch),
             "community.generic.par-drgba-5ch": par, "community.generic.par-drgbwa-6ch": par,
             "community.generic.par-drgbwauv-7ch": par, "community.generic.par-rgba-4ch": par,
             "community.generic.par-rgbw-6ch": par, "community.generic.par-rgbwa-5ch": par,

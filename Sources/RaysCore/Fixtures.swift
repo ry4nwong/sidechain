@@ -324,7 +324,9 @@ public struct PatchedFixture: Codable, Hashable, Identifiable, Sendable {
     public var role: FixtureRole?
     /// Rig group (ADR 0005); nil = the classic group of `role`. Not read by the renderer yet.
     public var group: RigGroupID?
-    /// Position inside the group on the stage canvas; nil = automatic. Layout data only.
+    /// Position inside the group on the stage canvas; nil = automatic. Layout data only: it moves the
+    /// drawing of this one fixture (`PatchRig.fixturePositions`, `StageLayout`), never how scenes reach
+    /// its group.
     public var offset: StagePoint?
 
     public init(
