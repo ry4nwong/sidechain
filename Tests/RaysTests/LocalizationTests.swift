@@ -58,4 +58,45 @@ final class LocalizationTests: XCTestCase {
         let italian = try XCTUnwrap(try table("it", "InfoPlist")[key])
         XCTAssertFalse(italian.trimmingCharacters(in: .whitespaces).isEmpty)
     }
+
+    /// The Bluetooth light talks to an LED controller. Without the usage text in Info.plist macOS
+    /// ends the app the moment it reaches for Bluetooth, so the build script must write it and every
+    /// language must translate it.
+    func testBluetoothUsageTextIsInTheBundleAndTranslated() throws {
+        let key = "NSBluetoothAlwaysUsageDescription"
+        let script = try String(contentsOf: Self.root.appendingPathComponent("Scripts/build-app.sh"), encoding: .utf8)
+        XCTAssertTrue(script.contains("<key>\(key)</key>"), "build-app.sh must write \(key) into Info.plist")
+        let italian = try XCTUnwrap(try table("it", "InfoPlist")[key])
+        XCTAssertFalse(italian.trimmingCharacters(in: .whitespaces).isEmpty)
+    }
+
+    /// The Bluetooth light's panel in Setup › DMX output: its texts are translated, and it carries
+    /// the title the rope's ready-made rigs send the user to.
+    func testTheBluetoothLightPanelIsTranslated() throws {
+        let it = try table("it")
+        let panel = try String(
+            contentsOf: Self.root.appendingPathComponent("Sources/RaysApp/Setup/BluetoothLightSetup.swift"), encoding: .utf8)
+        XCTAssertTrue(panel.contains(#"SectionLabel("Bluetooth light")"#))
+        let keys = [
+            "Bluetooth light", "Mirror a light over Bluetooth", "Off", "Bluetooth is switched off on this Mac",
+            "For an LED strip or rope with an ELK-BLEDOM Bluetooth controller (the kind the duoCo Strip and Lotus Lantern phone apps use). It shows the colour of one light of the rig, with or without a DMX interface.",
+            "RAYS is not allowed to use Bluetooth: allow it in System Settings › Privacy & Security › Bluetooth",
+            "Bluetooth is not available on this Mac", "Choose your controller below",
+            "Looking for %@… (close the phone app if it is connected)",
+            "Looking for the controller… (close the phone app if it is connected)", "Connected", "Connected to %@", "Find", "Use",
+            "In use", "The strongest one is usually the one in the room.",
+            "No controller heard. Plug the light in, close its phone app and press Find again.", "Light to mirror",
+            "Automatic (the rope)", "No light to mirror yet: load “Rope only” in Setup › Lights, or choose a light above.",
+            "Test for 2 seconds", "Red", "Green", "Blue", "Blackout on",
+            "Close the phone app while RAYS uses the light: the controller accepts one connection at a time.",
+            "If Bluetooth drops, the light keeps its last colour until RAYS reconnects. Blackout cannot reach it during that time.",
+            "The light follows Lights on, Blackout, Stop and the faders like every other light.",
+        ]
+        for key in keys {
+            XCTAssertNotNil(it[key], "no Italian line for \(key)")
+            // An interpolated name is written `\(name)` in the source and `%@` in the table.
+            let source = key.replacingOccurrences(of: "%@", with: #"\(name)"#)
+            XCTAssertTrue(panel.contains("\"\(source)\""), "the panel no longer shows: \(key)")
+        }
+    }
 }

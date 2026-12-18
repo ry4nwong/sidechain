@@ -53,6 +53,8 @@ final class AppModel: ObservableObject {
     let midi: MIDIService
     /// Elgato Stream Deck MK.2, driven directly (see `AppModel+StreamDeck.swift`).
     let streamDeck = StreamDeckService()
+    /// The LED controller that mirrors one patched light over Bluetooth (see `AppModel+BluetoothLight.swift`).
+    let bluetoothLight = BluetoothLightService()
     let xdj = XDJBeatListener()
     let midiClock = MIDIClockListener()
     /// "Listen": hears the music this Mac plays (only while that beat source is chosen) and sends
@@ -184,6 +186,8 @@ final class AppModel: ObservableObject {
 
     private func receiveSnapshot(_ snapshot: EngineSnapshot) {
         session.snapshot = snapshot
+        // Blackout always wins: a test colour from Setup ends with it.
+        if snapshot.blackout { bluetoothLight.setTestColor(nil) }
         sendFeedback()
         updateStreamDeck()
         guard previewVisible else { return }
@@ -231,6 +235,8 @@ final class AppModel: ObservableObject {
         installKeyMonitor()
         midi.start()
         streamDeck.start()
+        // Bluetooth is touched here only when the light was left on.
+        applyBluetoothLight()
         if prefs.beatSource.usesProDJLink { xdj.start() }
         if prefs.beatSource == .midiClock { midiClock.start() }
         if prefs.beatSource == .audio { startAudioTap() }
@@ -276,6 +282,7 @@ final class AppModel: ObservableObject {
         audioTap.stop()  // removes the tap and its private audio device; no beat is sent afterwards
         applyEnergyBoost(0)
         engine.shutdown()  // synchronous zero frames + close
+        bluetoothLight.shutdown()  // black once more, a short wait, then the link is dropped
         let tempo = link.capture()
         if tempo.peers == 0 && !tempo.externalClock {
             UserDefaults.standard.set(TempoRange.clamp(tempo.bpm), forKey: DefaultsKey.internalBPM)
@@ -443,6 +450,7 @@ final class AppModel: ObservableObject {
         usingDefaultPatch = false
         engine.setPatch(draft, library: library)
         session.patchDidChange()
+        applyBluetoothLight()  // the mirrored light may be another one now, or gone
     }
 
     private func updateFaderSetup() {

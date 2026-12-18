@@ -768,3 +768,25 @@
 "On the rope: set its DMX decoder to address 35 (the display shows A035)." = "Sulla corda luminosa: imposta il decoder DMX sull’indirizzo 35 (il display mostra A035).";
 "No decoder? Turn on the Bluetooth light in Setup › DMX output instead: the rope follows this light over Bluetooth." = "Niente decoder? Attiva invece la luce Bluetooth in Configurazione › Uscita DMX: la corda luminosa segue questa luce via Bluetooth.";
 "The stage then shows only the rope." = "Il palco mostra allora solo la corda luminosa.";
+
+/* Bluetooth light */
+"Bluetooth light" = "Luce Bluetooth";
+"Mirror a light over Bluetooth" = "Replica una luce via Bluetooth";
+"For an LED strip or rope with an ELK-BLEDOM Bluetooth controller (the kind the duoCo Strip and Lotus Lantern phone apps use). It shows the colour of one light of the rig, with or without a DMX interface." = "Per una striscia LED o una corda luminosa con controller Bluetooth ELK-BLEDOM (quello usato dalle app duoCo Strip e Lotus Lantern). Mostra il colore di una luce del rig, con o senza interfaccia DMX.";
+"Bluetooth is switched off on this Mac" = "Il Bluetooth è spento su questo Mac";
+"RAYS is not allowed to use Bluetooth: allow it in System Settings › Privacy & Security › Bluetooth" = "RAYS non ha il permesso di usare il Bluetooth: consentilo in Impostazioni di Sistema › Privacy e sicurezza › Bluetooth";
+"Bluetooth is not available on this Mac" = "Il Bluetooth non è disponibile su questo Mac";
+"Choose your controller below" = "Scegli il tuo controller qui sotto";
+"Looking for %@… (close the phone app if it is connected)" = "Ricerca di %@… (chiudi l’app sul telefono se è collegata)";
+"Looking for the controller… (close the phone app if it is connected)" = "Ricerca del controller… (chiudi l’app sul telefono se è collegata)";
+"Connected to %@" = "Collegato a %@";
+"Find" = "Cerca";
+"The strongest one is usually the one in the room." = "Il più forte è di solito quello nella stanza.";
+"No controller heard. Plug the light in, close its phone app and press Find again." = "Nessun controller rilevato. Collega la luce alla corrente, chiudi la sua app sul telefono e premi di nuovo Cerca.";
+"Light to mirror" = "Luce da replicare";
+"Automatic (the rope)" = "Automatico (la corda luminosa)";
+"No light to mirror yet: load “Rope only” in Setup › Lights, or choose a light above." = "Nessuna luce da replicare: carica «Solo corda luminosa» in Configurazione › Luci, oppure scegli una luce qui sopra.";
+"Test for 2 seconds" = "Prova per 2 secondi";
+"Close the phone app while RAYS uses the light: the controller accepts one connection at a time." = "Chiudi l’app sul telefono mentre RAYS usa la luce: il controller accetta una sola connessione alla volta.";
+"If Bluetooth drops, the light keeps its last colour until RAYS reconnects. Blackout cannot reach it during that time." = "Se il Bluetooth cade, la luce mantiene l’ultimo colore finché RAYS non si ricollega. In quel tempo il Blackout non può raggiungerla.";
+"The light follows Lights on, Blackout, Stop and the faders like every other light." = "La luce segue l’accensione delle luci, Blackout, Stop e i fader come ogni altra luce.";
