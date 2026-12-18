@@ -77,7 +77,8 @@ final class BluetoothLightSettingsTests: XCTestCase {
         let data = try JSONEncoder().encode(p)
         let written = Set(try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any]).keys)
         let source = Set(try XCTUnwrap(JSONSerialization.jsonObject(with: Data(old.utf8)) as? [String: Any]).keys)
-        XCTAssertEqual(written, source, "exactly the keys the file had")
+        // Thresholds saved as `autoThresholds` were on another scale: that key is left behind.
+        XCTAssertEqual(written, source.subtracting(["autoThresholds"]), "exactly the keys the file had")
         XCTAssertFalse(written.contains("bluetoothLight"))
         XCTAssertEqual(try JSONDecoder().decode(Preferences.self, from: data), p)
     }

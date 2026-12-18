@@ -412,14 +412,13 @@ final class AppModel: ObservableObject {
         audioTap.start(deviceUID: saved.audioDeviceUID, channel: saved.audioChannel)
     }
 
-    /// The listener's report, about ten times a second and once when it stops: the music's bass
-    /// pushes Energy while the beat is locked, Auto reads its level, and a listener that stopped
-    /// releases the Link timeline (its beats were the external clock).
+    /// The listener's report, about ten times a second and once when it stops: the music's
+    /// loudness pushes Energy while it is heard (see `musicEnergyBoost`), Auto reads its level, and
+    /// a listener that stopped releases the Link timeline (its beats were the external clock).
     private func listenUpdated() {
         let saved = session.prefs
-        let listening = saved.beatSource == .audio && audioTap.isRunning
         if saved.beatSource == .audio, !audioTap.isRunning { link.clearExternalClock() }
-        applyEnergyBoost(listening && audioTap.locked ? audioTap.energy * saved.audioEnergyAmount : 0)
+        applyEnergyBoost(musicEnergyBoost)
         feedAutoScenes()
         updateStreamDeck()
     }

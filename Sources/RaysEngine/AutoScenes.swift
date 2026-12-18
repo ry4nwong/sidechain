@@ -1,16 +1,17 @@
 import Foundation
 import RaysCore
 
-/// How loud the music is for Auto, from its bass energy.
+/// The part of a track Auto hears, from its true loudness and its bass: a breakdown (`quiet`), a
+/// build (`medium`) or a drop (`loud`).
 public enum AutoLevel: Int, CaseIterable, Sendable {
     case quiet, medium, loud
 
-    /// "Quiet", "Medium", "Loud": the word shown next to the Auto control.
+    /// "Breakdown", "Build", "Drop": the word shown next to the Auto control.
     public var label: String {
         switch self {
-        case .quiet: return String(localized: "Quiet")
-        case .medium: return String(localized: "Medium")
-        case .loud: return String(localized: "Loud")
+        case .quiet: return String(localized: "Breakdown")
+        case .medium: return String(localized: "Build")
+        case .loud: return String(localized: "Drop")
         }
     }
 }
@@ -55,24 +56,28 @@ public struct AutoScenePads: Codable, Equatable, Sendable {
     }
 }
 
-/// Where the levels of Auto begin, on the 0…1 scale of the bass energy. The user moves the two
-/// rising thresholds; the two falling ones follow them, lower, so a reading that hovers around one
-/// threshold keeps its level. Values are kept to hundredths. Saved in the preferences.
+/// Where the levels of Auto begin, on the meter of the true loudness (`SoundReading.level`: 0 at
+/// −30 dBFS, 1 at full scale, linear in decibels). The user moves the two rising thresholds; the two
+/// falling ones follow them, lower, so a reading that hovers around one threshold keeps its level.
+/// Values are kept to hundredths. Saved in the preferences.
 public struct AutoThresholds: Codable, Equatable, Sendable {
     /// Both thresholds stay inside this range.
     public static let range = 0.05...0.95
-    /// "Drop starts at" is at least this far above "Medium starts at".
-    public static let minimumGap = 0.10
-    /// Loud ends this far below "Drop starts at", medium this far below "Medium starts at".
-    public static let loudFallback = 0.20
-    public static let mediumFallback = 0.15
-    /// The falling thresholds never go below this, so silence always ends a level.
+    /// "Drop starts at" is at least this far above "Build starts at".
+    public static let minimumGap = 0.03
+    /// Loud ends this far below "Drop starts at" (2 dB), medium this far below "Build starts at" (3 dB).
+    public static let loudFallback = 0.07
+    public static let mediumFallback = 0.10
+    /// The falling thresholds never go below this, so the bottom of the meter always ends a level.
     public static let lowestFall = 0.02
+    /// Where the thresholds start: −11 dBFS and −6 dBFS.
+    public static let defaultMedium = 0.63
+    public static let defaultDrop = 0.80
 
-    /// "Medium starts at": quiet becomes medium at this energy.
-    public private(set) var medium = 0.35
-    /// "Drop starts at": quiet or medium becomes loud at this energy, at once.
-    public private(set) var drop = 0.70
+    /// "Build starts at": quiet becomes medium at this level.
+    public private(set) var medium = AutoThresholds.defaultMedium
+    /// "Drop starts at": quiet or medium becomes loud at this level, at once, when the bass is there.
+    public private(set) var drop = AutoThresholds.defaultDrop
 
     public init() {}
 
@@ -82,25 +87,25 @@ public struct AutoThresholds: Codable, Equatable, Sendable {
         setMedium(medium)
     }
 
-    /// Moves "Medium starts at"; "Drop starts at" is pushed up when it would be too close.
+    /// Moves "Build starts at"; "Drop starts at" is pushed up when it would be too close.
     public mutating func setMedium(_ value: Double) {
         let top = Self.range.upperBound - Self.minimumGap
-        medium = Self.hundredths(min(max(value.isFinite ? value : 0.35, Self.range.lowerBound), top))
+        medium = Self.hundredths(min(max(value.isFinite ? value : Self.defaultMedium, Self.range.lowerBound), top))
         drop = Self.hundredths(max(drop, medium + Self.minimumGap))
     }
 
-    /// Moves "Drop starts at"; "Medium starts at" is pushed down when it would be too close.
+    /// Moves "Drop starts at"; "Build starts at" is pushed down when it would be too close.
     public mutating func setDrop(_ value: Double) {
         let bottom = Self.range.lowerBound + Self.minimumGap
-        drop = Self.hundredths(min(max(value.isFinite ? value : 0.70, bottom), Self.range.upperBound))
+        drop = Self.hundredths(min(max(value.isFinite ? value : Self.defaultDrop, bottom), Self.range.upperBound))
         medium = Self.hundredths(min(medium, drop - Self.minimumGap))
     }
 
-    /// Loud ends below this energy: `loudFallback` under `drop`, never under `lowestFall`, and
+    /// Loud ends below this level: `loudFallback` under `drop`, never under `lowestFall`, and
     /// always under `drop` itself.
     public var leaveLoud: Double { Self.fall(from: drop, by: Self.loudFallback) }
 
-    /// Medium (or loud) becomes quiet below this energy: `mediumFallback` under `medium`, never
+    /// Medium (or loud) becomes quiet below this level: `mediumFallback` under `medium`, never
     /// under `lowestFall`, and always under `medium` itself.
     public var leaveMedium: Double { Self.fall(from: medium, by: Self.mediumFallback) }
 
@@ -111,19 +116,31 @@ public struct AutoThresholds: Codable, Equatable, Sendable {
 
     private static func hundredths(_ value: Double) -> Double { (value * 100).rounded() / 100 }
 
-    /// The level `energy` points at when `current` is playing: up at the rising thresholds, down
-    /// at the falling ones.
-    public func level(for energy: Double, from current: AutoLevel) -> AutoLevel {
-        if energy >= drop { return .loud }
+    /// The level a reading points at when `current` is playing: up at the rising thresholds, down
+    /// at the falling ones. Loud needs the bass as well: as loud as a drop without it is medium (a
+    /// build, or a drop whose bass was killed).
+    /// - Parameters:
+    ///   - level: 0…1 on the meter (`SoundReading.level`).
+    ///   - bassPresent: the bass carries the music (`SoundReading.bassPresent(wasPresent:)`).
+    public func level(for level: Double, bassPresent: Bool, from current: AutoLevel) -> AutoLevel {
+        if bassPresent, level >= drop { return .loud }
         switch current {
         case .quiet:
-            return energy >= medium ? .medium : .quiet
+            return level >= medium ? .medium : .quiet
         case .medium:
-            return energy < leaveMedium ? .quiet : .medium
+            return level < leaveMedium ? .quiet : .medium
         case .loud:
-            if energy >= leaveLoud { return .loud }
-            return energy < leaveMedium ? .quiet : .medium
+            if bassPresent, level >= leaveLoud { return .loud }
+            return level < leaveMedium ? .quiet : .medium
         }
+    }
+
+    /// How far the music pushes Energy ("Music drives Energy"), 0…1: nothing at or below "Build
+    /// starts at", everything at or above "Drop starts at", in a straight line between the two.
+    /// A level that is not a number pushes nothing.
+    public func drive(for level: Double) -> Double {
+        guard level.isFinite else { return 0 }
+        return min(1, max(0, (level - medium) / (drop - medium)))
     }
 
     enum CodingKeys: String, CodingKey { case medium, drop }
@@ -138,19 +155,27 @@ public struct AutoThresholds: Codable, Equatable, Sendable {
     }
 }
 
-/// Auto: decides from the music's bass energy which of three levels should play.
+/// Auto: decides from the music's true loudness and its bass which of three levels should play.
 ///
-/// `energy` is the 0…1 value the Listen beat source reports (the bass against the loudest bass heard
-/// recently): about 0.2 in an intro, near 1 in a drop, under 0.15 in a breakdown. The level goes up
-/// at a higher value than it comes down (see `AutoThresholds`). A change is asked for once the new
-/// level has held for `holdBeats`, and no sooner than `minimumBeatsBetweenChanges` after the
-/// previous one. Only the way up to loud is immediate, so a drop is never late.
+/// The reading is what the Listen beat source hears (`SoundReading`): the loudness of the last
+/// second on a fixed meter, and whether the bass carries the music. A breakdown reads under "Build
+/// starts at", a build above it, a drop above "Drop starts at" with bass. The level goes up at a
+/// higher value than it comes down (see `AutoThresholds`).
+///
+/// - To loud: at once, so a drop is never late.
+/// - Leaving loud: once the new level has held for `leaveLoudBeats`, however short the drop was.
+/// - Every other change: once the new level has held for `holdBeats`, and no sooner than
+///   `minimumBeatsBetweenChanges` after the previous change.
+///
+/// Silence is not a level: while nothing plays the level stays where the music left it.
 ///
 /// Pure: it only says which level to switch to; `ShowSession` starts the level's pad.
 public struct AutoScenes: Sendable {
     /// A new level must hold this many beats before it is asked for.
     public static let holdBeats = 2.0
-    /// Beats between two automatic changes (the jump to loud does not wait for them).
+    /// The level after loud must hold this many beats before it is asked for.
+    public static let leaveLoudBeats = 1.0
+    /// Beats between two automatic changes (the jump to loud and the way out of it do not wait for them).
     public static let minimumBeatsBetweenChanges = 8.0
 
     /// Where the levels begin. Moving them changes nothing by itself: the next readings are judged
@@ -158,7 +183,10 @@ public struct AutoScenes: Sendable {
     public var thresholds: AutoThresholds
     /// The level last asked for (or set by `reset`).
     public private(set) var level: AutoLevel = .quiet
-    /// The level the energy points at while it differs from `level`, and the beat it started on.
+    /// The bass carried the music in the last reading that was judged. Kept between readings, so a
+    /// bass that hovers around its limit keeps its answer.
+    public private(set) var bassPresent = false
+    /// The level the reading points at while it differs from `level`, and the beat it started on.
     private var candidate: AutoLevel?
     private var candidateBeat = 0.0
     /// Beat of the previous change; nil before the first one and after a reset.
@@ -166,18 +194,19 @@ public struct AutoScenes: Sendable {
 
     public init(thresholds: AutoThresholds = AutoThresholds()) { self.thresholds = thresholds }
 
-    /// Feed about ten times a second with the energy heard and the beat position of the timeline.
-    /// - Parameter active: false while there is no music to judge (no locked beat, no sound, another
-    ///   beat source). Nothing changes then, and a hold in progress starts again afterwards.
+    /// Feed about ten times a second with the reading of the listener and the beat position of the timeline.
+    /// - Parameter active: false while there is no music to judge (no sound, another beat source).
+    ///   Nothing changes then, nor while `sound.silent`, and a hold in progress starts again afterwards.
     /// - Returns: the level to switch to, or nil. `level` is already that level on return.
-    public mutating func update(energy: Double, beat: Double, active: Bool) -> AutoLevel? {
-        guard active, energy.isFinite, beat.isFinite else {
+    public mutating func update(sound: SoundReading, beat: Double, active: Bool) -> AutoLevel? {
+        guard active, !sound.silent, sound.loudness.isFinite, sound.bass.isFinite, beat.isFinite else {
             candidate = nil
             return nil
         }
         // A timeline that jumped back (a new bar count) must not make a wait look finished.
         if let last = lastChangeBeat, beat < last { lastChangeBeat = beat }
-        let target = thresholds.level(for: energy, from: level)
+        bassPresent = sound.bassPresent(wasPresent: bassPresent)
+        let target = thresholds.level(for: sound.level, bassPresent: bassPresent, from: level)
         guard target != level else {
             candidate = nil
             return nil
@@ -187,15 +216,17 @@ public struct AutoScenes: Sendable {
             candidate = target
             candidateBeat = beat
         }
-        guard beat - candidateBeat >= Self.holdBeats else { return nil }
-        if let last = lastChangeBeat, beat - last < Self.minimumBeatsBetweenChanges { return nil }
+        let leavingLoud = level == .loud
+        guard beat - candidateBeat >= (leavingLoud ? Self.leaveLoudBeats : Self.holdBeats) else { return nil }
+        if !leavingLoud, let last = lastChangeBeat, beat - last < Self.minimumBeatsBetweenChanges { return nil }
         return change(to: target, beat: beat)
     }
 
-    /// Auto starts on music it has not been following: goes to the level of this energy with no
-    /// memory of the level before, of a hold in progress or of the last change.
-    public mutating func reset(to energy: Double) {
-        level = thresholds.level(for: energy.isFinite ? energy : 0, from: .quiet)
+    /// Auto starts on music it has not been following: goes to the level of this reading with no
+    /// memory of the level before, of the bass, of a hold in progress or of the last change.
+    public mutating func reset(to sound: SoundReading) {
+        bassPresent = sound.bassPresent(wasPresent: false)
+        level = thresholds.level(for: sound.level, bassPresent: bassPresent, from: .quiet)
         candidate = nil
         lastChangeBeat = nil
     }
@@ -208,20 +239,48 @@ public struct AutoScenes: Sendable {
     }
 }
 
+/// The listener's reading as the screen and Auto get it. The listener reports ten times a second;
+/// a new reading replaces the one kept only when it would look different: the meter moved by a
+/// hundredth, the silence began or ended, or the bass came or went. A steady track therefore
+/// redraws nothing.
+public struct HeardSound: Equatable, Sendable {
+    /// The meter must move this far for a reading to replace the one kept.
+    public static let step = 0.01
+
+    /// The reading kept: `SoundReading.none` until the first one.
+    public private(set) var sound = SoundReading.none
+    /// The bass carries the music, judged on every reading that is not silent, taken or not (see
+    /// `SoundReading.bassPresent(wasPresent:)`). It stays through a silence, like the reading, and
+    /// is false before any sound.
+    public private(set) var bassPresent = false
+
+    public init() {}
+
+    /// - Returns: true when `sound` or `bassPresent` changed.
+    public mutating func take(_ next: SoundReading) -> Bool {
+        let bass = next.silent ? bassPresent : next.bassPresent(wasPresent: bassPresent)
+        guard bass != bassPresent || next.silent != sound.silent || abs(next.level - sound.level) >= Self.step
+        else { return false }
+        sound = next
+        bassPresent = bass
+        return true
+    }
+}
+
 /// What the Auto control says next to its name.
 public enum AutoScenesStatus: Equatable, Sendable {
     /// Auto is off: the user picks the scenes.
     case off
     /// On, but the beat source is not Listen: there is no music to follow.
     case needsListen
-    /// On with Listen, but no steady beat or no sound yet: the scene stays as it is.
+    /// On with Listen, but no sound: the scene stays as it is.
     case waiting
     /// On and following the music at this level.
     case following(AutoLevel)
 
     /// - Parameters:
     ///   - listening: the beat source is Listen.
-    ///   - hearing: Listen has a locked beat and sound is arriving.
+    ///   - hearing: Listen hears sound (a locked beat is not needed).
     public init(on: Bool, listening: Bool, hearing: Bool, level: AutoLevel) {
         if !on {
             self = .off

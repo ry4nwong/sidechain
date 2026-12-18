@@ -18,19 +18,28 @@ extension AppModel {
     /// The pad of the selected bank that each level plays.
     func setAutoScenePads(_ pads: AutoScenePads) { session.setAutoScenePads(pads) }
 
-    /// Where "Medium" and "Drop" begin on the scale of the music's bass energy.
+    /// Where "Build" and "Drop" begin on the meter of the true loudness (`SoundReading.level`).
     func setAutoThresholds(_ thresholds: AutoThresholds) { session.setAutoThresholds(thresholds) }
 
     /// Pause: fades to dark like Stop, but leaves Auto as it is, so Play goes on with the music.
     func pauseShow() { session.pauseShow() }
 
-    /// Listen has a locked beat and sound is arriving: the only time Auto judges the music.
+    /// Listen is the beat source and hears sound that is not silence: the only time Auto judges the
+    /// music and the music pushes Energy. A locked beat is not needed: the loudness is there before
+    /// the tempo is, and through every part without a beat.
     var autoScenesHearing: Bool {
-        session.prefs.beatSource == .audio && audioTap.locked && audioTap.hearsSound
+        session.prefs.beatSource == .audio && audioTap.hearsSound && !audioTap.sound.silent
+    }
+
+    /// How far the music pushes Energy now, 0…1 ("Music drives Energy"): nothing below "Build
+    /// starts at", the chosen amount at "Drop starts at" and above, and nothing while no music is heard.
+    var musicEnergyBoost: Double {
+        guard autoScenesHearing else { return 0 }
+        return session.prefs.autoThresholds.drive(for: audioTap.sound.level) * session.prefs.audioEnergyAmount
     }
 
     /// Passes the listener's report on to Auto (about ten times a second, and once when listening stops).
     func feedAutoScenes() {
-        session.feedAutoScenes(energy: audioTap.energy, beat: session.snapshot.tempo.beat, active: autoScenesHearing)
+        session.feedAutoScenes(sound: audioTap.sound, beat: session.snapshot.tempo.beat, active: autoScenesHearing)
     }
 }

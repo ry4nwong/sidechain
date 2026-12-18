@@ -500,7 +500,7 @@ final class LaserSessionTests: XCTestCase {
         session.assignLaserLook(drop.id, toBank: .club, slot: .pulse)
         session.selectScene(.pulse)
         XCTAssertEqual(sent, ["Calm", "Groove", "Drop", "Calm", "Groove", "Drop"])
-        XCTAssertEqual(session.laserSettings.assignments["club/pulse"], drop.id)
+        XCTAssertEqual(session.laserSettings.assignments["club/aurora"], drop.id, "slot 3 of this bank is its pad 5")
         XCTAssertEqual(session.laserSettings.assignments["house/pulse"], nil)
     }
 

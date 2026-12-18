@@ -1,6 +1,7 @@
 import CoreAudio
 import Darwin
 import Foundation
+import RaysEngine
 import RaysTempo
 
 /// Hears the music this Mac plays to one audio output (only when the beat source is "Listen").
@@ -55,11 +56,18 @@ final class AudioTapListener: ObservableObject {
     /// 0…1 in steps of 0.01: the bass against the loudest bass heard recently. A drop reads near 1,
     /// a breakdown near 0. Updated about ten times a second.
     @Published private(set) var energy: Double = 0
+    /// The true loudness, the bass and whether anything plays (see `SoundReading`). Published only
+    /// when the meter moves by a hundredth, the silence begins or ends, or the bass comes or goes
+    /// (`HeardSound`), so a steady track redraws nothing. `SoundReading.none` while not listening.
+    @Published private(set) var sound = SoundReading.none
+    /// The bass carries the music in `sound`: a kick or a bass line. Changes only together with `sound`.
+    private(set) var bassPresent = false
+    private var heard = HeardSound()
 
     /// Sound is arriving on the chosen channels (not silence, not a tap without buffers).
     var hearsSound: Bool { isRunning && isReceiving && level > 0 }
 
-    /// Called on the main actor after `bpm`, `locked`, `energy` and `level` were refreshed: about
+    /// Called on the main actor after `bpm`, `locked`, `energy`, `sound` and `level` were refreshed: about
     /// ten times a second while listening, and once when listening stops.
     var onUpdate: (() -> Void)?
 
@@ -206,6 +214,9 @@ final class AudioTapListener: ObservableObject {
         if bpm != nil { bpm = nil }
         if locked { locked = false }
         if energy != 0 { energy = 0 }
+        heard = HeardSound()
+        bassPresent = false
+        if sound != .none { sound = .none }
         if wasOpen { onUpdate?() }
     }
 
@@ -220,6 +231,11 @@ final class AudioTapListener: ObservableObject {
         if bpm != tempo { bpm = tempo }
         if locked != status.locked { locked = status.locked }
         if energy != bass { energy = bass }
+        if heard.take(SoundReading(loudness: status.loudness, bass: status.bass, silent: status.silent)) {
+            // The flag first: whoever observes `sound` reads the two together.
+            bassPresent = heard.bassPresent
+            sound = heard.sound
+        }
         onUpdate?()
     }
 
@@ -375,6 +391,12 @@ private final class AudioTapSession: @unchecked Sendable {
         var locked: Bool
         /// 0…1 bass against its recent peak.
         var energy: Double
+        /// True loudness in dBFS: RMS over the last second of sound.
+        var loudness: Double
+        /// True level below 150 Hz in dBFS: RMS over the last half second of sound.
+        var bass: Double
+        /// Nothing is playing, or no audio buffers arrive at all.
+        var silent: Bool
     }
 
     let target: AudioTapTarget
@@ -612,11 +634,13 @@ private final class AudioTapSession: @unchecked Sendable {
         // the start) means the tap is not running.
         let quiet = now - (lastAudio ?? started)
         let receiving = lastAudio == nil ? quiet < 1.5 : quiet < 1
-        // Without buffers the analysis stands still at its last answer: nothing is locked then.
+        // Without buffers the analysis stands still at its last answer: nothing is locked then, and
+        // nothing plays. The loudness and the bass stay where the music left them, as in a silence.
         onStatus(
             Status(
                 level: Self.meter(peak), receiving: receiving, bpm: heard.bpm, locked: receiving && heard.locked,
-                energy: receiving ? heard.energy : 0))
+                energy: receiving ? heard.energy : 0, loudness: heard.loudness, bass: heard.bass,
+                silent: !receiving || heard.silent))
         peak = 0
     }
 

@@ -159,9 +159,11 @@
 "bottom left ray" = "raggio in basso a sinistra";
 "bottom right ray" = "raggio in basso a destra";
 "Bounce" = "Rimbalzo";
+"Breakdown" = "Breakdown";
 "Brightness comes from the choreography and the tracks. Black = off. Tracks pick 1, 2, 3 or all in turn." = "La luminosità la decidono la coreografia e le tracce. Nero = spento. Le tracce scelgono 1, 2, 3 o tutti a turno.";
 "Brightness of all the lights, warm light included. At 0% no light comes out." = "Luminosità di tutte le luci, compresa la luce calda. A 0% non esce luce.";
 "Brightness of the %@ light, combined with master brightness." = "Luminosità della luce %@, combinata con la luminosità generale.";
+"Build" = "Build";
 "Build · 16 beats" = "Salita · 16 battiti";
 "Build · 8 beats" = "Salita · 8 battiti";
 "Build → Drop (hold)" = "Build → Drop (tieni)";
@@ -252,6 +254,7 @@
 "DMX output" = "Uscita DMX";
 "DMX USB Pro: one universe only. The interface doesn't acknowledge what it receives, so RAYS can't verify it." = "DMX USB Pro: un solo universo. L'interfaccia non conferma la ricezione, quindi RAYS non può verificarla.";
 "Drag the points: attack start (attack and floor), hit (peak), hold end (hold and peak), release end (release and floor)." = "Trascina i punti: inizio attacco (attacco e fondo), colpo (picco), fine tenuta (tenuta e picco), fine rilascio (rilascio e fondo).";
+"Drop" = "Drop";
 "Dry" = "Secco";
 "Duplicate" = "Duplica";
 "Duplicate the track" = "Duplica la traccia";

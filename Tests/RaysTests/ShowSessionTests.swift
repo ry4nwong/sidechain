@@ -231,8 +231,10 @@ final class ShowSessionTests: XCTestCase {
 
         engine.calls = []
         session.perform(.scene(.pulse))
-        XCTAssertEqual(session.prefs.scene, .pulse)
-        XCTAssertEqual(session.activeCustomSceneID, ClubSceneBank.scene(for: .pulse).id, "the Club pad plays its factory look")
+        // Slot 3 is not a pad of this bank: the pad that stands in for it plays.
+        let pad = ClubSceneBank.scene(for: SceneBankInfo.club.pad(for: .pulse))
+        XCTAssertEqual(session.prefs.scene, pad.base)
+        XCTAssertEqual(session.activeCustomSceneID, pad.id, "the Club pad plays its factory look")
 
         engine.calls = []
         session.perform(.toggleBlackout)
@@ -755,7 +757,7 @@ final class ShowSessionTests: XCTestCase {
         XCTAssertEqual(session.prefs.energy, 0.8)
         XCTAssertEqual(engine.calls.first, "scene pulse look=Saved immediate=true")
 
-        let club = ClubSceneBank.scene(for: .chase)
+        let club = ClubSceneBank.scene(for: SceneBankInfo.club.pad(for: .chase))
         defaults.set(club.id.uuidString, forKey: DefaultsKey.customScene)
         let clubSession = makeSession(defaults: defaults)
         clubSession.restoreLastCustomScene()
@@ -868,7 +870,7 @@ final class ShowSessionTests: XCTestCase {
         XCTAssertEqual(defaults.string(forKey: DefaultsKey.sceneBank), bank.id.rawValue)
 
         let pad = try XCTUnwrap(session.presetLook(.pulse))
-        let club = ClubSceneBank.scene(for: .pulse)
+        let club = ClubSceneBank.scene(for: bank.pad(for: .pulse))
         XCTAssertEqual(pad.program, club.program)
         XCTAssertEqual(pad.name, club.name)
         XCTAssertEqual(pad.presetBank, bank.id)

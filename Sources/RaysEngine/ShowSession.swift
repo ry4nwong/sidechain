@@ -65,8 +65,7 @@ public final class ShowSession {
     /// Auto is on and the pad of `autoLevel` has still to be started: Auto was switched on without
     /// music, came on from the last run, or the level changed while the show was paused or edited.
     private var autoWaiting: Bool
-    /// The music as last reported to `feedAutoScenes`.
-    private var autoEnergy = 0.0
+    /// Music was heard in the last report to `feedAutoScenes`.
     private var autoHearing = false
     /// Stop, Pause or the launch hold was the last show command. The engine's snapshot says the
     /// same a frame later; until then Auto must not start a pad over it.
@@ -124,10 +123,17 @@ public final class ShowSession {
     }
 
     /// Relaunches the custom scene or edited preset that was playing at quit, if it still exists.
+    /// A pad of a slot its bank no longer shows (the EDM bank had six pads) is not brought back:
+    /// Play then starts the pad that stands in for the saved slot.
     public func restoreLastCustomScene() {
         guard let raw = defaults.string(forKey: DefaultsKey.customScene), let id = UUID(uuidString: raw),
             let saved = presets.scene(id: id) ?? FactoryScenes.scene(id: id, banks: presets.sceneBanks)
         else { return }
+        if let slot = saved.presetSlot, let bank = presets.sceneBanks.first(where: { $0.id == saved.presetBank }),
+            bank.pad(for: slot) != slot
+        {
+            return
+        }
         applyCustomScene(saved, immediate: true)
     }
 
@@ -153,16 +159,24 @@ public final class ShowSession {
     /// The selected bank's name and origin (House if it has just been removed).
     public var sceneBankInfo: SceneBankInfo { presets.sceneBanks.first { $0.id == sceneBank } ?? .house }
 
+    /// The pad of the selected bank that plays when `slot` is asked for: the slot itself when the
+    /// bank shows it, otherwise the pad that stands in for it (the EDM bank shows three pads).
+    /// Everything below that takes a slot of the selected bank goes through this first, so
+    /// `prefs.scene`, `laserPad` and the saved edits only ever name a pad the bank shows.
+    public func pad(for slot: SceneID) -> SceneID { sceneBankInfo.pad(for: slot) }
+
     /// The pad's original scene in the selected bank.
-    public func factoryScene(_ slot: SceneID) -> CustomScene { FactoryScenes.scene(for: slot, in: sceneBankInfo) }
+    public func factoryScene(_ slot: SceneID) -> CustomScene { FactoryScenes.scene(for: pad(for: slot), in: sceneBankInfo) }
 
     /// The scene a pad of the selected bank shows and opens in the editor: the user's edit or the original.
-    public func presetScene(_ slot: SceneID) -> CustomScene { presets.preset(slot, bank: sceneBank) ?? factoryScene(slot) }
+    public func presetScene(_ slot: SceneID) -> CustomScene {
+        presets.preset(pad(for: slot), bank: sceneBank) ?? factoryScene(slot)
+    }
 
     /// What a pad of the selected bank launches: the user's edit, the factory look, or nil for an
     /// untouched House pad, which plays as it always has (keeping the live Energy, speed and levels).
     public func presetLook(_ slot: SceneID) -> CustomScene? {
-        if let edit = presets.preset(slot, bank: sceneBank) { return edit }
+        if let edit = presets.preset(pad(for: slot), bank: sceneBank) { return edit }
         return sceneBank == .house ? nil : factoryScene(slot)
     }
 
@@ -175,8 +189,10 @@ public final class ShowSession {
     }
 
     /// Starts a pad of the selected bank: its edited look, the bank's factory look or the plain House
-    /// scene, with the pad's laser look. Shared by the user's press and by Auto.
-    private func startPad(_ s: SceneID) {
+    /// scene, with the pad's laser look. Shared by the user's press and by Auto. A slot the bank does
+    /// not show starts the pad that stands in for it.
+    private func startPad(_ slot: SceneID) {
+        let s = pad(for: slot)
         sceneCommandID = UUID()
         buildIsHeld = false
         showHeld = false
@@ -360,7 +376,7 @@ public final class ShowSession {
 
     /// Deletes the bank's edit of a pad. If it was playing, the plain pad takes over.
     public func resetPreset(_ slot: SceneID) {
-        guard let saved = presets.preset(slot, bank: sceneBank) else { return }
+        guard let saved = presets.preset(pad(for: slot), bank: sceneBank) else { return }
         presets.delete(id: saved.id)
         if activeCustomSceneID == saved.id { startPad(slot) }
     }
@@ -664,10 +680,11 @@ public final class ShowSession {
     }
 
     /// Gives a pad its look; nil removes the assignment, so the pad plays the default look. A look that
-    /// does not exist is ignored.
+    /// does not exist is ignored. A slot `bank` does not show names the pad that stands in for it.
     public func assignLaserLook(_ id: UUID?, toBank bank: SceneBank, slot: SceneID) {
+        let info = presets.sceneBanks.first { $0.id == bank }
         var next = laserSettings
-        next.assign(id, bank: bank, slot: slot)
+        next.assign(id, bank: bank, slot: info?.pad(for: slot) ?? slot)
         setLaserSettings(next)
     }
 
@@ -729,7 +746,7 @@ public final class ShowSession {
         startAutoPadIfPossible()
     }
 
-    /// Where "Medium" and "Drop" begin. Nothing starts by itself: the next reports of the music are
+    /// Where "Build" and "Drop" begin. Nothing starts by itself: the next reports of the music are
     /// judged with the new values.
     public func setAutoThresholds(_ thresholds: AutoThresholds) {
         guard thresholds != prefs.autoThresholds else { return }
@@ -740,19 +757,18 @@ public final class ShowSession {
 
     /// The music as the Listen beat source hears it, about ten times a second and once when it stops.
     /// - Parameters:
-    ///   - energy: 0…1 bass energy.
+    ///   - sound: the true loudness, the bass and whether anything plays.
     ///   - beat: beat position of the timeline, for the holds.
-    ///   - active: Listen is the beat source, its beat is locked and sound is arriving. Without that
-    ///     the level stays and Auto leaves the scene alone.
-    public func feedAutoScenes(energy: Double, beat: Double, active: Bool) {
+    ///   - active: Listen is the beat source and hears sound. Without that, and while `sound` is
+    ///     silent, the level stays and Auto leaves the scene alone.
+    public func feedAutoScenes(sound: SoundReading, beat: Double, active: Bool) {
         let wasHearing = autoHearing
-        autoEnergy = energy.isFinite ? energy : 0
-        autoHearing = active
+        autoHearing = active && !sound.silent
         // Music that was not being followed (first heard, or Auto still waiting for it) is judged
-        // afresh. After a short loss of the beat while Auto follows, the level and its holds stay.
+        // afresh. After a silence while Auto follows, the level stays and its holds start again.
         let following = prefs.autoScenes && !autoWaiting
-        if active, !wasHearing, !following { auto.reset(to: autoEnergy) }
-        let decided = auto.update(energy: energy, beat: beat, active: active)
+        if autoHearing, !wasHearing, !following { auto.reset(to: sound) }
+        let decided = auto.update(sound: sound, beat: beat, active: active)
         autoLevel = auto.level
         guard prefs.autoScenes else { return }
         if decided != nil { autoWaiting = true }
@@ -770,7 +786,7 @@ public final class ShowSession {
     /// A pad that is already the one playing is not started again.
     private func startAutoPad() {
         autoWaiting = false
-        let slot = prefs.autoScenePads[autoLevel]
+        let slot = pad(for: prefs.autoScenePads[autoLevel])
         let dark = showHeld || snapshot.stopped
         if !dark, laserPad == LaserPad(bank: sceneBank, slot: slot) { return }
         startPad(slot)
