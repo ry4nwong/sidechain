@@ -499,7 +499,7 @@ final class LaserSessionTests: XCTestCase {
         XCTAssertEqual(session.laserPad, LaserPad(bank: .club, slot: .aurora))
         session.assignLaserLook(drop.id, toBank: .club, slot: .ambra)
         session.selectScene(.ambra)
-        XCTAssertEqual(sent, ["Calm", "Groove", "Drop", "Calm", "Groove", "Drop"])
+        XCTAssertEqual(sent, ["Calm", "Groove", "Drop", "Calm", "Off", "Drop"], "the EDM bank keeps the laser dark outside the drop")
         XCTAssertEqual(session.laserSettings.assignments["club/ambra"], drop.id)
         XCTAssertEqual(session.laserSettings.assignments["house/ambra"], nil)
     }
@@ -569,7 +569,7 @@ final class LaserSessionTests: XCTestCase {
         session.cancelPendingLaunch()
         engine.pendingCancel?(.aurora, ClubSceneBank.scene(for: .aurora))
         XCTAssertEqual(session.laserPad, LaserPad(bank: .club, slot: .aurora))
-        XCTAssertEqual(sent.last, "Groove")
+        XCTAssertEqual(sent.last, "Off")
     }
 
     func testAssigningTheRunningPadSwitchesAtOnceAndIsSavedDebounced() {
@@ -624,16 +624,16 @@ final class LaserSessionTests: XCTestCase {
         edited.controls[4] = .fixed(9)
         session.upsertLaserLook(edited)
         XCTAssertEqual(engine.laserLooks.last??.controls[4], .fixed(9), "editing the running look reaches the engine")
-        XCTAssertEqual(session.laserSettings.looks.count, 3)
+        XCTAssertEqual(session.laserSettings.looks.count, 4)
         XCTAssertEqual(session.laserSettings.looks[0], edited)
 
         let sentBefore = engine.laserLooks.count
         let added = session.upsertLaserLook(LaserLook(name: "  Tunnel \n", gate: .always, controls: [4: .fixed(30)]))
         XCTAssertEqual(added.name, "Tunnel")
-        XCTAssertEqual(session.laserSettings.looks.map(\.name), ["Calm", "Groove", "Drop", "Tunnel"])
+        XCTAssertEqual(session.laserSettings.looks.map(\.name), ["Calm", "Groove", "Drop", "Off", "Tunnel"])
         XCTAssertEqual(engine.laserLooks.count, sentBefore, "a look nobody plays changes nothing on stage")
         scheduler.fire()
-        XCTAssertEqual(store.lasers.last?.looks.count, 4)
+        XCTAssertEqual(store.lasers.last?.looks.count, 5)
     }
 
     func testDeletingALookRemovesItsAssignmentsAndMovesTheDefault() {
@@ -643,7 +643,7 @@ final class LaserSessionTests: XCTestCase {
         XCTAssertEqual(sent, ["Calm", "Drop"])
 
         XCTAssertTrue(session.deleteLaserLook(drop.id))
-        XCTAssertEqual(session.laserSettings.looks.map(\.name), ["Calm", "Groove"])
+        XCTAssertEqual(session.laserSettings.looks.map(\.name), ["Calm", "Groove", "Off"])
         XCTAssertNil(session.laserSettings.assignments["house/respiro"])
         XCTAssertNil(session.laserSettings.assignments["club/respiro"])
         XCTAssertEqual(session.laserSettings.assignments["house/aurora"], groove.id)
@@ -653,6 +653,8 @@ final class LaserSessionTests: XCTestCase {
         XCTAssertTrue(session.deleteLaserLook(calm.id))
         XCTAssertEqual(session.laserSettings.defaultLook, groove.id)
         XCTAssertEqual(sent.last, "Groove")
+        XCTAssertTrue(session.deleteLaserLook(LaserLook.starters[3].id))
+        XCTAssertNil(session.laserSettings.assignments["club/aurora"])
         // The last look stays: there is always a default.
         XCTAssertFalse(session.deleteLaserLook(groove.id))
         XCTAssertFalse(session.deleteLaserLook(UUID()))
@@ -684,7 +686,7 @@ final class LaserSessionTests: XCTestCase {
         let session = makeSession(laser: settings)
         session.applyLaunchState()
         XCTAssertEqual(sent, ["Calm"])
-        XCTAssertEqual(session.laserSettings.assignments.count, 5, "the entry itself is kept")
+        XCTAssertEqual(session.laserSettings.assignments.count, 6, "the entry itself is kept")
     }
 
     func testAFailedLaserSaveIsReported() {
@@ -709,13 +711,20 @@ final class LaserSettingsTests: XCTestCase {
         try JSONDecoder().decode(LaserSettings.self, from: Data(json.utf8))
     }
 
-    func testDefaultsAreTheStartersWithBuildAndDropAssignedInEveryBuiltInBank() {
+    func testDefaultsAreTheStartersWithHouseOnGrooveAndDropAndTheEDMBankLitOnlyInTheDrop() {
         let settings = LaserSettings()
+        let off = LaserLook.starters[3]
         XCTAssertEqual(settings.looks, LaserLook.starters)
         XCTAssertEqual(settings.defaultLook, calm.id)
         XCTAssertEqual(
             settings.assignments,
-            ["house/aurora": groove.id, "house/respiro": drop.id, "club/aurora": groove.id, "club/respiro": drop.id])
+            [
+                "house/aurora": groove.id, "house/respiro": drop.id,
+                "club/ambra": off.id, "club/aurora": off.id, "club/respiro": drop.id,
+            ])
+        XCTAssertEqual(settings.look(bank: .club, slot: .ambra)?.gate, .off)
+        XCTAssertEqual(settings.look(bank: .club, slot: .aurora)?.gate, .off)
+        XCTAssertEqual(settings.look(bank: .club, slot: .respiro)?.gate, .always)
         XCTAssertEqual(LaserSettings.key(bank: .club, slot: .respiro), "club/respiro")
         XCTAssertEqual(settings.look(bank: .house, slot: .aurora), groove)
         XCTAssertEqual(settings.look(bank: .club, slot: .respiro), drop)
@@ -806,10 +815,13 @@ final class LaserSettingsTests: XCTestCase {
         renamed.name = String(repeating: "x", count: 100)
         settings.upsert(renamed)
         XCTAssertEqual(settings.looks[1].name.count, LaserSettings.maxNameLength)
-        XCTAssertEqual(settings.looks.count, 3)
+        XCTAssertEqual(settings.looks.count, 4)
 
+        let off = LaserLook.starters[3]
         XCTAssertTrue(settings.delete(drop.id))
-        XCTAssertEqual(settings.assignments, ["house/aurora": groove.id, "club/aurora": groove.id])
+        XCTAssertEqual(settings.assignments, ["house/aurora": groove.id, "club/ambra": off.id, "club/aurora": off.id])
+        XCTAssertTrue(settings.delete(off.id))
+        XCTAssertEqual(settings.assignments, ["house/aurora": groove.id])
         XCTAssertTrue(settings.delete(calm.id))
         XCTAssertEqual(settings.defaultLook, groove.id)
         XCTAssertFalse(settings.delete(groove.id), "the last look cannot be deleted")

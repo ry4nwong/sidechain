@@ -538,17 +538,20 @@ final class LaserTests: XCTestCase {
 
     // MARK: Starter looks
 
-    func testStarterLooksAreCalmGrooveAndDropWithFixedIDs() throws {
+    func testStarterLooksAreCalmGrooveDropAndOffWithFixedIDs() throws {
         let starters = LaserLook.starters
-        XCTAssertEqual(starters.map(\.name), ["Calm", "Groove", "Drop"])
+        XCTAssertEqual(starters.map(\.name), ["Calm", "Groove", "Drop", "Off"])
         XCTAssertEqual(
             starters.map(\.id.uuidString),
-            ["1A5E0000-0000-4000-8000-000000000001", "1A5E0000-0000-4000-8000-000000000002", "1A5E0000-0000-4000-8000-000000000003"])
+            [
+                "1A5E0000-0000-4000-8000-000000000001", "1A5E0000-0000-4000-8000-000000000002",
+                "1A5E0000-0000-4000-8000-000000000003", "1A5E0000-0000-4000-8000-000000000004",
+            ])
         XCTAssertEqual(LaserLook.starters, starters, "stable")
-        XCTAssertEqual(starters.map(\.gate), [.followScene, .followScene, .always])
+        XCTAssertEqual(starters.map(\.gate), [.followScene, .followScene, .always, .off])
 
         let profile = try l2600()
-        for look in starters {
+        for look in starters where look.gate != .off {
             XCTAssertFalse(look.controls.isEmpty, look.name)
             for channel in look.controls.keys {
                 XCTAssertTrue((1...34).contains(channel), "\(look.name) CH\(channel)")
@@ -559,6 +562,18 @@ final class LaserTests: XCTestCase {
             XCTAssertEqual(bytes[17], 0, "\(look.name): layer B stays off")
             XCTAssertTrue(
                 (1...99).contains(bytes[0]) == false && (100...199).contains(bytes[0]) == false, "never an auto or sound programme")
+        }
+    }
+
+    func testTheOffLookNeverOpensTheLaser() throws {
+        let profile = try l2600()
+        let off = LaserLook.starters[3]
+        XCTAssertEqual(off.gate, .off)
+        XCTAssertTrue(off.controls.isEmpty)
+        for lit in [false, true] {
+            let bytes = off.bytes(profile: profile, beat: 2, energy: 1, sceneColor: LightColor(1, 0, 0), lit: lit && off.gate != .off)
+            XCTAssertEqual(bytes[0], 0)
+            XCTAssertEqual(bytes[17], 0)
         }
     }
 

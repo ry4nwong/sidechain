@@ -36,7 +36,7 @@ public struct LaserSettings: Codable, Equatable, Sendable {
     /// The look of every pad without an assignment, and of personal scenes.
     public var defaultLook: UUID?
 
-    /// The starter looks, Calm as default, and the Build and Drop pads of every built-in bank on Groove and Drop.
+    /// The starter looks, Calm as default, and the pads of the built-in banks as `starterAssignments` says.
     public init() {
         self.init(looks: LaserLook.starters, assignments: Self.starterAssignments, defaultLook: LaserLook.starters.first?.id)
     }
@@ -48,15 +48,17 @@ public struct LaserSettings: Codable, Equatable, Sendable {
         self = sanitized
     }
 
-    /// Build (`aurora`) → Groove and Drop (`respiro`) → Drop for every built-in bank.
+    /// House: Build (`aurora`) → Groove and Drop (`respiro`) → Drop. The EDM bank (`club`) keeps the
+    /// laser for the drop: Breakdown and Build → Off, Drop → Drop.
     static let starterAssignments: [String: UUID] = {
         let starters = LaserLook.starters
         var map: [String: UUID] = [:]
-        guard starters.count >= 3 else { return map }
-        for bank in SceneBank.builtIn {
-            map[key(bank: bank, slot: .aurora)] = starters[1].id
-            map[key(bank: bank, slot: .respiro)] = starters[2].id
-        }
+        guard starters.count >= 4 else { return map }
+        map[key(bank: .house, slot: .aurora)] = starters[1].id
+        map[key(bank: .house, slot: .respiro)] = starters[2].id
+        map[key(bank: .club, slot: .ambra)] = starters[3].id
+        map[key(bank: .club, slot: .aurora)] = starters[3].id
+        map[key(bank: .club, slot: .respiro)] = starters[2].id
         return map
     }()
 
