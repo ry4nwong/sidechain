@@ -42,7 +42,7 @@ final class AudioBeatPipeline: @unchecked Sendable {
         lock.unlock()
     }
 
-    /// "Lights earlier / later" in milliseconds; positive puts the lights later.
+    /// "Light timing" in milliseconds; positive puts the lights later.
     func setOffset(_ milliseconds: Double) {
         lock.lock()
         offsetMs = milliseconds

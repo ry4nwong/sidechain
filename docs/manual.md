@@ -139,9 +139,9 @@ them, also while you move the tempo fader. To set it up:
 2. Play a track. After a few seconds the status shows the tempo and **Locked**; at the top of the Live
    window it reads **Listen · 140.0 BPM**.
 3. RAYS hears the beats but not where a bar starts: press **R** on the "one".
-4. **Lights earlier / later** moves the lights against the beat, up to 150 ms each way. If they hit
+4. **Light timing** moves the lights against the beat, up to 150 ms each way. If they hit
    after the beat you hear, move it left; if they hit before it, move it right.
-5. **Music drives Energy** lets loud music push Energy up on top of your fader: nothing in a breakdown,
+5. **Energy boost** lets loud music push Energy up on top of your fader: nothing in a breakdown,
    the amount you set in a drop (it follows the same two thresholds as Auto, below). The fader stays
    where you put it. **Off** switches it off.
 6. **Hold still when the music stops** is on from the start. When you cut the music, pull the fader down
@@ -169,8 +169,9 @@ bank they are Amber, Pulse and Drop. Choose other pads in *Setup › Controller*
 - The meter in Setup shows the true loudness of what plays, on a fixed scale: **100 %** is the loudest a
   track can be (0 dB), **0 %** is 30 dB below that. It is not compared with the rest of the track, so a
   threshold means the same in every track.
-- Two thresholds are drawn on the meter. **Build starts at** begins at 63 % (−11 dB) and **Drop starts
-  at** at 80 % (−6 dB). Move them so the breakdowns of your music sit left of the first marker and the
+- Two thresholds are markers on the meter, and the meter is their slider: drag a marker to move it. Their
+  positions are written under it. **Build starts at** begins at 63 % (−11 dB) and **Drop starts at** at
+  80 % (−6 dB). Move them so the breakdowns of your music sit left of the first marker and the
   drops right of the second. How loud the music arrives depends on the trim and master of your DJ
   software: if it never reaches a marker, move the marker left. It works with Auto off, so you can watch
   a track first.

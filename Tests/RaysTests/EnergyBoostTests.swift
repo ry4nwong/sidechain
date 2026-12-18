@@ -5,7 +5,7 @@ import XCTest
 @testable import RaysControl
 @testable import RaysEngine
 
-/// "Music drives Energy": the boost the Listen beat source adds on top of the Energy fader.
+/// "Energy boost": the boost the Listen beat source adds on top of the Energy fader.
 /// The laser's "follows Energy" channel is the probe: its byte is the engine's smoothed Energy.
 final class EnergyBoostTests: XCTestCase {
     private static let laserID = "ehaho.l2600-34ch"

@@ -10,46 +10,55 @@ struct StreamDeckSetup: View {
     @EnvironmentObject private var model: AppModel
 
     var body: some View {
-        StreamDeckSetupBody(deck: model.streamDeck)
+        StreamDeckLink(deck: model.streamDeck)
     }
 }
 
-/// Observes the deck itself, so plugging it in redraws only this block.
-private struct StreamDeckSetupBody: View {
-    @EnvironmentObject private var model: AppModel
-    @ObservedObject var deck: StreamDeckService
+/// The Stream Deck block, drawn from plain values: the switch beside the title, the status under it.
+struct StreamDeckPanel: View {
+    let enabled: Bool
+    let status: String
+    let statusIcon: String
+    let statusColor: Color
+    /// Key brightness in percent.
+    let brightness: Int
+    /// What is in the way, in plain words; nil when nothing is.
+    let problem: String?
+    let setEnabled: (Bool) -> Void
+    let setBrightness: (Int) -> Void
 
     var body: some View {
         Panel {
-            VStack(alignment: .leading, spacing: 10) {
-                HStack {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(spacing: 12) {
                     SectionLabel("Stream Deck")
                     Spacer()
-                    Label(statusText, systemImage: statusIcon).font(small).foregroundStyle(statusColor)
+                    // The title names it: the switch stands alone, and is read out with its full name.
+                    Toggle(isOn: Binding(get: { enabled }, set: setEnabled)) { EmptyView() }
+                        .accessibilityLabel(String(localized: "Use the Stream Deck"))
                 }
-                Toggle(
-                    String(localized: "Use the Stream Deck"),
-                    isOn: Binding(get: { model.prefs.streamDeckEnabled }, set: { model.setStreamDeckEnabled($0) })
-                )
-                .font(small)
-                brightness
+                Label(status, systemImage: statusIcon).font(small).foregroundStyle(statusColor)
                 if let problem {
                     Text(problem).font(note).foregroundStyle(Theme.warn).fixedSize(horizontal: false, vertical: true)
                 }
-                Text("Quit the Elgato Stream Deck app while using RAYS: only one app can use the deck at a time.")
-                    .font(note).foregroundStyle(Theme.tertiary).fixedSize(horizontal: false, vertical: true)
+                brightnessRow
                 keyGuide
+                MoreInfo {
+                    Text("Quit the Elgato Stream Deck app while using RAYS: only one app can use the deck at a time.")
+                    Text(
+                        "Pads play the scenes of the bank on screen and show their names and colors. Flash and Build → Drop act while held; releasing Build → Drop starts the Drop."
+                    )
+                }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 
-    private var brightness: some View {
+    private var brightnessRow: some View {
         HStack(spacing: 10) {
             Text("Key brightness").font(small).frame(width: 150, alignment: .leading)
             Slider(
-                value: Binding(
-                    get: { Double(model.prefs.streamDeckBrightness) },
-                    set: { model.setStreamDeckBrightness(Int(($0 / 5).rounded()) * 5) }),
+                value: Binding(get: { Double(brightness) }, set: { setBrightness(Int(($0 / 5).rounded()) * 5) }),
                 in: brightnessRange
             )
             .frame(width: 220)
@@ -57,7 +66,7 @@ private struct StreamDeckSetupBody: View {
             .accessibilityValue(brightnessText)
             Text(brightnessText).font(small).monospacedDigit().foregroundStyle(Theme.secondary)
         }
-        .disabled(!model.prefs.streamDeckEnabled)
+        .disabled(!enabled)
     }
 
     private var brightnessRange: ClosedRange<Double> {
@@ -66,7 +75,7 @@ private struct StreamDeckSetupBody: View {
     }
 
     /// The percent sign stays out of the localized text: there it would be a format character.
-    private var brightnessText: String { "\(model.prefs.streamDeckBrightness) %" }
+    private var brightnessText: String { "\(brightness) %" }
 
     /// The fixed layout, drawn like the deck: three rows of five keys.
     private var keyGuide: some View {
@@ -82,11 +91,6 @@ private struct StreamDeckSetupBody: View {
                     }
                 }
             }
-            Text(
-                "Pads play the scenes of the bank on screen and show their names and colors. Flash and Build → Drop act while held; releasing Build → Drop starts the Drop."
-            )
-            .font(note).foregroundStyle(Theme.tertiary).fixedSize(horizontal: false, vertical: true)
-            .padding(.top, 2)
         }
         .accessibilityElement(children: .combine)
     }
@@ -105,6 +109,20 @@ private struct StreamDeckSetupBody: View {
         case .stop: return "Stop"
         case .blackout: return "Blackout"
         }
+    }
+}
+
+/// Reads the app's state for `StreamDeckPanel`. Observes the deck itself, so plugging it in redraws
+/// only this block.
+private struct StreamDeckLink: View {
+    @EnvironmentObject private var model: AppModel
+    @ObservedObject var deck: StreamDeckService
+
+    var body: some View {
+        StreamDeckPanel(
+            enabled: model.prefs.streamDeckEnabled, status: statusText, statusIcon: statusIcon, statusColor: statusColor,
+            brightness: model.prefs.streamDeckBrightness, problem: problem,
+            setEnabled: { model.setStreamDeckEnabled($0) }, setBrightness: { model.setStreamDeckBrightness($0) })
     }
 
     // MARK: Status

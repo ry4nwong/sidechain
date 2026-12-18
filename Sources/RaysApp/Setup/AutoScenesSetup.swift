@@ -5,116 +5,128 @@ import RaysEngine
 private let small = Font.system(size: 12)
 private let note = Font.system(size: 11.5)
 
-/// Auto in Setup › Controller, inside the Listen block: the switch, the pad of each part of a track,
-/// and the loudness meter with the two thresholds. Observes the listener (about ten reports a
-/// second) and the model (changes only), never the 30 Hz lighting frames.
+/// Auto in Setup › Controller, inside the Listen block. Reads the app's state for `AutoScenesPanel`.
+/// Observes the listener (about ten reports a second) and the model (changes only), never the 30 Hz
+/// lighting frames.
 struct AutoScenesSetup: View {
     @EnvironmentObject private var model: AppModel
     @ObservedObject var tap: AudioTapListener
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Toggle(
-                String(localized: "Auto: the music picks the scene"),
-                isOn: Binding(get: { model.prefs.autoScenes }, set: { model.setAutoScenes($0) })
-            )
-            .font(small)
-            padPicker(String(localized: "Breakdown plays"), .quiet)
-            padPicker(String(localized: "Build plays"), .medium)
-            padPicker(String(localized: "Drop plays"), .loud)
-            Text(
-                "With Auto on, breakdowns, builds and drops each start the pad you choose here, from the bank selected in the main window. Press a scene pad, Stop or Build → Drop to take over; the Auto button in the top bar hands the choice back to the music."
-            )
-            .font(note).foregroundStyle(Theme.tertiary).fixedSize(horizontal: false, vertical: true)
-            meterRow
-            thresholdSlider(String(localized: "Build starts at"), value: thresholds.medium) { $0.setMedium($1) }
-            thresholdSlider(String(localized: "Drop starts at"), value: thresholds.drop) { $0.setDrop($1) }
-            resetRow
-            Text(
-                "The meter shows how loud the music really is: 100 % is the loudest a track can be (0 dB), 0 % is 30 dB below that. Move the two markers so breakdowns sit left of the first one and drops sit right of the second. A drop also needs bass: loud music without it counts as a build. If your music never reaches a marker, move the marker left. It works with Auto off too, so you can watch a track first."
-            )
-            .font(note).foregroundStyle(Theme.tertiary).fixedSize(horizontal: false, vertical: true)
-        }
-    }
-
-    private var thresholds: AutoThresholds { model.prefs.autoThresholds }
-
-    /// Listen hears music: the only time Auto judges it (`AppModel.autoScenesHearing`). This view
-    /// observes the listener, so it is read again with each of its reports.
-    private var hearing: Bool { model.autoScenesHearing }
-
-    /// What the line next to the meter says, and the part of the track the meter highlights.
-    private var status: SoundLevelStatus {
-        SoundLevelStatus(hearing: hearing, still: model.stillInSilenceAllowed, meter: tap.sound.level, level: model.autoLevel)
-    }
-
-    // MARK: Pads
-
-    /// The pads the selected bank shows, numbered like their keys. A saved pad the bank does not show
-    /// reads as the pad that stands in for it, which is the one Auto starts.
-    private func padPicker(_ title: String, _ level: AutoLevel) -> some View {
+        // Listen hears music: the only time Auto judges it (`AppModel.autoScenesHearing`). This view
+        // observes the listener, so it is read again with each of its reports.
+        let hearing = model.autoScenesHearing
         let bank = model.sceneBankInfo
-        return HStack(spacing: 10) {
-            Text(title).font(small).frame(width: 150, alignment: .leading)
-            Dropdown(
-                options: bank.pads, selection: padBinding(level, in: bank),
-                label: { slot in "\(bank.key(for: slot)) · \(model.sceneTitle(slot))" }, title: title
-            )
-            .frame(width: 220)
-        }
-    }
-
-    private func padBinding(_ level: AutoLevel, in bank: SceneBankInfo) -> Binding<SceneID> {
-        Binding(
-            get: { bank.pad(for: model.prefs.autoScenePads[level]) },
-            set: { slot in
+        // What the line next to the meter says, and the part of the track the meter highlights.
+        let status = SoundLevelStatus(hearing: hearing, still: model.stillInSilenceAllowed, meter: tap.sound.level, level: model.autoLevel)
+        return AutoScenesPanel(
+            auto: model.prefs.autoScenes,
+            pads: bank.pads,
+            // The pads the selected bank shows, numbered like their keys.
+            padName: { slot in "\(bank.key(for: slot)) · \(model.sceneTitle(slot))" },
+            // A saved pad the bank does not show reads as the pad that stands in for it, which is the
+            // one Auto starts.
+            pad: { level in bank.pad(for: model.prefs.autoScenePads[level]) },
+            // The listener keeps its last loudness through a silence; the meter shows what plays now.
+            meter: hearing ? tap.sound.level : 0,
+            thresholds: model.prefs.autoThresholds,
+            reading: status.level,
+            status: status.label,
+            hearing: hearing,
+            bass: hearing && tap.bassPresent,
+            setAuto: { model.setAutoScenes($0) },
+            setPad: { level, slot in
                 var pads = model.prefs.autoScenePads
                 pads[level] = slot
                 model.setAutoScenePads(pads)
-            })
+            },
+            setThresholds: { model.setAutoThresholds($0) })
     }
+}
 
-    // MARK: Meter and thresholds
+/// Auto, drawn from plain values: the switch, the pad of each part of a track, and the loudness
+/// meter whose two markers are dragged to set the thresholds.
+struct AutoScenesPanel: View {
+    let auto: Bool
+    let pads: [SceneID]
+    let padName: (SceneID) -> String
+    let pad: (AutoLevel) -> SceneID
+    /// The music's loudness on the meter, 0…1.
+    let meter: Double
+    let thresholds: AutoThresholds
+    /// The part of the track Auto reads; nil while there is no music to judge.
+    let reading: AutoLevel?
+    let status: String
+    let hearing: Bool
+    let bass: Bool
+    let setAuto: (Bool) -> Void
+    let setPad: (AutoLevel, SceneID) -> Void
+    let setThresholds: (AutoThresholds) -> Void
 
-    private var meterRow: some View {
-        let status = status
-        return HStack(spacing: 10) {
-            // The listener keeps its last loudness through a silence; the meter shows what plays now.
-            AutoScenesMeter(level: hearing ? tap.sound.level : 0, thresholds: thresholds, reading: status.level)
-                .frame(width: 380, height: 26)
-            BassLight(on: hearing && tap.bassPresent)
-            Text(status.label).font(small).monospacedDigit().foregroundStyle(hearing ? Theme.secondary : Theme.tertiary).lineLimit(1)
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Toggle(String(localized: "Auto: the music picks the scene"), isOn: Binding(get: { auto }, set: setAuto))
+                .font(small)
+            HStack(alignment: .bottom, spacing: 14) {
+                padChoice("Breakdown plays", .quiet)
+                padChoice("Build plays", .medium)
+                padChoice("Drop plays", .loud)
+            }
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 10) {
+                    AutoScenesMeter(level: meter, thresholds: thresholds, reading: reading, move: setThresholds)
+                        .frame(width: 470, height: 34)
+                    BassLight(on: bass)
+                    Text(status).font(small).monospacedDigit().foregroundStyle(hearing ? Theme.secondary : Theme.tertiary).lineLimit(1)
+                }
+                HStack(spacing: 18) {
+                    marker(String(localized: "Build starts at"), .medium)
+                    marker(String(localized: "Drop starts at"), .drop)
+                    Button(String(localized: "Reset thresholds")) { setThresholds(AutoThresholds()) }
+                        .disabled(thresholds == AutoThresholds())
+                        .help("Puts both markers back where RAYS starts with them.")
+                }
+            }
         }
     }
 
-    private func thresholdSlider(
-        _ title: String, value: Double, move: @escaping (inout AutoThresholds, Double) -> Void
-    ) -> some View {
-        let text = SoundLevelWording.threshold(value)
-        return HStack(spacing: 10) {
-            Text(title).font(small).frame(width: 150, alignment: .leading)
-            Slider(
-                value: Binding(
-                    get: { value },
-                    set: { moved in
-                        var next = model.prefs.autoThresholds
-                        move(&next, (moved / 0.01).rounded() * 0.01)
-                        model.setAutoThresholds(next)
-                    }),
-                in: AutoThresholds.range
-            )
-            .frame(width: 220)
-            .accessibilityLabel(title)
-            .accessibilityValue(text)
-            Text(text).font(small).monospacedDigit().foregroundStyle(Theme.secondary)
+    private func padChoice(_ title: String.LocalizationValue, _ level: AutoLevel) -> some View {
+        let name = String(localized: title)
+        return VStack(alignment: .leading, spacing: 4) {
+            Text(name).font(.system(size: 11, weight: .medium)).foregroundStyle(Theme.secondary).lineLimit(1).fixedSize()
+            Dropdown(options: pads, selection: Binding(get: { pad(level) }, set: { setPad(level, $0) }), label: padName, title: name)
+                .frame(width: 180)
         }
     }
 
-    private var resetRow: some View {
-        Button(String(localized: "Reset thresholds")) { model.setAutoThresholds(AutoThresholds()) }
-            .controlSize(.small)
-            .disabled(thresholds == AutoThresholds())
-            .help("Puts both markers back where RAYS starts with them.")
+    /// Where a marker stands, under the meter. The marker itself is dragged on the meter; here it is
+    /// read out, and moved a step at a time by assistive technologies.
+    private func marker(_ title: String, _ which: AutoThresholds.Marker) -> some View {
+        let text = SoundLevelWording.threshold(thresholds.value(of: which))
+        return HStack(spacing: 6) {
+            Text(title).font(small).foregroundStyle(Theme.secondary)
+            Text(text).font(small).monospacedDigit()
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(title)
+        .accessibilityValue(text)
+        .accessibilityAdjustableAction { direction in
+            var next = thresholds
+            next.set(which, to: thresholds.value(of: which) + (direction == .increment ? 0.01 : -0.01))
+            setThresholds(next)
+        }
+    }
+}
+
+/// The long explanations of Auto, for the "More info" of the Listen block.
+struct AutoScenesNotes: View {
+    var body: some View {
+        Text(
+            "With Auto on, breakdowns, builds and drops each start the pad you choose here, from the bank selected in the main window. Press a scene pad, Stop or Build → Drop to take over; the Auto button in the top bar hands the choice back to the music."
+        )
+        Text(
+            "The meter shows how loud the music really is: 100 % is the loudest a track can be (0 dB), 0 % is 30 dB below that. Move the two markers so breakdowns sit left of the first one and drops sit right of the second. A drop also needs bass: loud music without it counts as a build. If your music never reaches a marker, move the marker left. It works with Auto off too, so you can watch a track first."
+        )
     }
 }
 
@@ -136,13 +148,18 @@ private struct BassLight: View {
 }
 
 /// The music's true loudness (0…1 on the meter of `SoundReading.level`, left to right) over the
-/// three zones of Auto, with the two thresholds drawn as markers and the zone Auto reads now
-/// highlighted.
+/// three zones of Auto, with the zone Auto reads now highlighted. The two thresholds are markers
+/// with a handle: with `move`, the meter is their slider, and a press takes the nearer one.
 struct AutoScenesMeter: View {
     let level: Double
     let thresholds: AutoThresholds
     /// The part of the track Auto reads; nil while there is no music to judge.
     let reading: AutoLevel?
+    /// Called while a marker is dragged; nil draws a meter that cannot be moved.
+    var move: ((AutoThresholds) -> Void)?
+
+    /// The marker under the pointer, from the press to the release.
+    @State private var held: AutoThresholds.Marker?
 
     private static func tint(_ level: AutoLevel) -> Color {
         switch level {
@@ -171,17 +188,33 @@ struct AutoScenesMeter: View {
                 Rectangle().fill(Theme.text.opacity(0.92)).frame(width: bar, height: Self.barHeight)
                     .offset(y: height - Self.barHeight)
                     .animation(.linear(duration: 0.1), value: level)
-                marker(at: medium, height: height)
-                marker(at: drop, height: height)
+                marker(.medium, at: medium, height: height)
+                marker(.drop, at: drop, height: height)
             }
             // Every part is placed by its offset from the top-left corner of the whole meter.
             .frame(width: width, height: height, alignment: .topLeading)
             .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.chip, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: Theme.Radius.chip, style: .continuous).strokeBorder(Theme.stroke))
+            .contentShape(Rectangle())
+            .gesture(drag(width: width), including: move == nil ? .none : .all)
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Loudness for Auto")
         .accessibilityValue(accessibilityText)
+    }
+
+    private func drag(width: CGFloat) -> some Gesture {
+        DragGesture(minimumDistance: 0)
+            .onChanged { value in
+                guard width > 0 else { return }
+                let position = Double(value.location.x / width)
+                let marker = held ?? thresholds.marker(nearest: Double(value.startLocation.x / width))
+                held = marker
+                var next = thresholds
+                next.set(marker, to: position)
+                if next != thresholds { move?(next) }
+            }
+            .onEnded { _ in held = nil }
     }
 
     /// One tinted zone with its name above the level bar; the zone Auto reads is stronger.
@@ -190,11 +223,11 @@ struct AutoScenesMeter: View {
         let width = max(0, end - start)
         return ZStack {
             Rectangle().fill(Self.tint(level).opacity(active ? 0.6 : 0.14))
-            if width >= 34 {
+            if width >= 44 {
                 Text(level.label)
-                    .font(.system(size: 10, weight: active ? .bold : .medium))
+                    .font(.system(size: 10.5, weight: active ? .bold : .medium))
                     .foregroundStyle(active ? Theme.text : Theme.secondary)
-                    .lineLimit(1).minimumScaleFactor(0.7).padding(.horizontal, 2)
+                    .lineLimit(1).minimumScaleFactor(0.7).padding(.horizontal, 8)
                     .padding(.bottom, Self.barHeight)
             }
         }
@@ -202,8 +235,20 @@ struct AutoScenesMeter: View {
         .offset(x: start)
     }
 
-    private func marker(at x: CGFloat, height: CGFloat) -> some View {
-        Rectangle().fill(Theme.text.opacity(0.85)).frame(width: 1.5, height: height).offset(x: x - 0.75)
+    /// A threshold: a line down the meter and, where it can be moved, a handle to take hold of.
+    private func marker(_ which: AutoThresholds.Marker, at x: CGFloat, height: CGFloat) -> some View {
+        let handle = CGSize(width: 9, height: height - Self.barHeight - 8)
+        return ZStack(alignment: .top) {
+            Rectangle().fill(Theme.text.opacity(0.85)).frame(width: 1.5, height: height)
+            if move != nil {
+                Capsule().fill(held == which ? Color.white : Theme.text)
+                    .frame(width: handle.width, height: handle.height)
+                    .shadow(color: .black.opacity(0.5), radius: 2)
+                    .padding(.top, 4)
+            }
+        }
+        .frame(width: handle.width, height: height)
+        .offset(x: x - handle.width / 2)
     }
 
     private var accessibilityText: String {

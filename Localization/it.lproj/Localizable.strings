@@ -821,9 +821,11 @@
 "%@ percent, %@" = "%@ per cento, %@";
 "Still · no sound" = "Fermo · nessun suono";
 "No sound" = "Nessun suono";
-"Music drives Energy" = "La musica guida l’Energia";
+"Energy boost" = "Spinta di Energia";
+"Light timing" = "Tempismo delle luci";
+"Up to +%@" = "Fino a +%@";
 "Loud music pushes Energy up by itself: nothing in a breakdown, all of this amount in a drop. Your Energy fader stays where you put it. Off: only the fader counts." = "La musica forte alza l’Energia da sola: niente in un breakdown, tutta questa quantità in un drop. Il fader Energia resta dove lo metti. Spento: conta solo il fader.";
-"%@ · adding %@ now" = "%@ · ora aggiunge %@";
+"Up to +%@ · +%@ now" = "Fino a +%@ · ora +%@";
 "Hold still when the music stops" = "Resta fermo quando la musica si ferma";
 "When you cut the music or a track ends, the lights ease to a dim, still glow and the laser goes dark, instead of flashing on with no sound. Turn it off to try scenes without music." = "Quando togli la musica o un brano finisce, le luci passano dolcemente a un bagliore tenue e fermo e il laser si spegne, invece di continuare a lampeggiare senza suono. Disattivalo per provare le scene senza musica.";
 "No sound · lights hold still" = "Nessun suono · luci ferme";

@@ -28,7 +28,7 @@ public struct AudioBeatFollower: Sendable {
     /// Link's beat may fall this many seconds from the beat heard before it is corrected. A third
     /// of a 30 Hz lighting frame, and within the analyser's own beat-to-beat jitter.
     public static let phaseTolerance = 0.010
-    /// The user's "Lights earlier / later" offset in milliseconds.
+    /// The user's "Light timing" offset in milliseconds.
     public static let offsetRange: ClosedRange<Double> = -150...150
     /// Tempos a beat may carry (the range the other external beat sources use).
     public static let bpmRange: ClosedRange<Double> = 20...400

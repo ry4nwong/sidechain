@@ -58,6 +58,7 @@ struct SetupView: View {
         // Every button and switch of Setup is the theme's own, unless a panel names another style.
         .buttonStyle(ControlButtonStyle())
         .toggleStyle(SwitchStyle())
+        .tint(Theme.lavender)
         .background(Theme.background)
         .foregroundStyle(Theme.text)
         // Freeze the opening tab, so finishing a step doesn't move the user elsewhere.

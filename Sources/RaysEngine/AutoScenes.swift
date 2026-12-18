@@ -101,6 +101,31 @@ public struct AutoThresholds: Codable, Equatable, Sendable {
         medium = Self.hundredths(min(medium, drop - Self.minimumGap))
     }
 
+    /// One of the two thresholds, as a marker on the loudness meter.
+    public enum Marker: Sendable, CaseIterable {
+        /// "Build starts at".
+        case medium
+        /// "Drop starts at".
+        case drop
+    }
+
+    public func value(of marker: Marker) -> Double { marker == .medium ? medium : drop }
+
+    /// The marker a press at `position` on the meter (0…1) takes hold of: the nearer one. Exactly
+    /// between the two it is "Build starts at".
+    public func marker(nearest position: Double) -> Marker {
+        abs(position - medium) <= abs(position - drop) ? .medium : .drop
+    }
+
+    /// Moves one marker, by the rules of `setMedium` and `setDrop`: the other is pushed along when
+    /// the two would be too close.
+    public mutating func set(_ marker: Marker, to value: Double) {
+        switch marker {
+        case .medium: setMedium(value)
+        case .drop: setDrop(value)
+        }
+    }
+
     /// Loud ends below this level: `loudFallback` under `drop`, never under `lowestFall`, and
     /// always under `drop` itself.
     public var leaveLoud: Double { Self.fall(from: drop, by: Self.loudFallback) }
@@ -135,7 +160,7 @@ public struct AutoThresholds: Codable, Equatable, Sendable {
         }
     }
 
-    /// How far the music pushes Energy ("Music drives Energy"), 0…1: nothing at or below "Build
+    /// How far the music pushes Energy ("Energy boost"), 0…1: nothing at or below "Build
     /// starts at", everything at or above "Drop starts at", in a straight line between the two.
     /// A level that is not a number pushes nothing.
     public func drive(for level: Double) -> Double {

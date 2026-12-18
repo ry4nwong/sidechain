@@ -28,7 +28,7 @@ extension AppModel {
     /// judges the music and the music pushes Energy. A locked beat is not needed.
     var autoScenesHearing: Bool { session.prefs.beatSource == .audio && audioTap.hearsMusic }
 
-    /// How far the music pushes Energy now, 0…1 ("Music drives Energy"): nothing below "Build
+    /// How far the music pushes Energy now, 0…1 ("Energy boost"): nothing below "Build
     /// starts at", the chosen amount at "Drop starts at" and above, and nothing while no music is heard.
     var musicEnergyBoost: Double {
         guard autoScenesHearing else { return 0 }
