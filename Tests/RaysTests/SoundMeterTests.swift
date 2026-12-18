@@ -94,18 +94,104 @@ final class SoundMeterTests: XCTestCase {
         XCTAssertEqual(meter.bass, 10 * log10(0.002), accuracy: 1e-9)
     }
 
-    func testLoudnessCoversOneSecondAndBassHalfASecond() {
+    /// Slow down: when the music gets quieter the long average holds the reading, which takes the
+    /// whole second to come down.
+    func testAQuieterPartComesDownOverOneSecond() {
         var meter = SoundMeter(frameRate: 100)
         for _ in 0..<300 { meter.add(frame(0.1)) }
         XCTAssertEqual(meter.loudness, -10, accuracy: 1e-9)
         XCTAssertEqual(meter.bass, -10, accuracy: 1e-9)
         for _ in 0..<50 { meter.add(frame(0.001)) }
-        XCTAssertEqual(meter.bass, -30, accuracy: 1e-9, "half a second later the bass is the new level")
-        XCTAssertEqual(meter.loudness, 10 * log10((0.1 + 0.001) / 2), accuracy: 1e-9, "the loudness is half way")
+        XCTAssertEqual(meter.loudness, 10 * log10((0.1 + 0.001) / 2), accuracy: 1e-9, "half a second later the loudness is half way")
+        XCTAssertEqual(meter.bass, meter.loudness, accuracy: 1e-9, "all of the sound is bass, before and after")
         for _ in 0..<49 { meter.add(frame(0.001)) }
-        XCTAssertGreaterThan(meter.loudness, -30 + 0.1, "one hop of the old level is still in the window")
+        XCTAssertGreaterThan(meter.loudness, -30 + 0.1, "one hop of the old level is still in the long average")
         meter.add(frame(0.001))
         XCTAssertEqual(meter.loudness, -30, accuracy: 1e-9)
+        XCTAssertEqual(meter.bass, -30, accuracy: 1e-9)
+    }
+
+    /// Fast up: when the music gets louder the short average shows it. The new level is read in
+    /// full after four tenths of a second; the long average alone would need the whole second.
+    func testALouderPartIsReadWithinFourTenthsOfASecond() {
+        var meter = SoundMeter(frameRate: 100)
+        for _ in 0..<300 { meter.add(frame(0.01)) }
+        XCTAssertEqual(meter.loudness, -20, accuracy: 1e-9)
+        for _ in 0..<10 { meter.add(frame(0.25)) }
+        // A tenth of a second in: the short average holds 10 loud hops in 40, the long one 10 in 100.
+        XCTAssertEqual(meter.loudness, 10 * log10((10 * 0.25 + 30 * 0.01) / 40), accuracy: 1e-9)
+        XCTAssertGreaterThan(meter.loudness, 10 * log10((10 * 0.25 + 90 * 0.01) / 100) + 3, "well above the long average alone")
+        for _ in 0..<30 { meter.add(frame(0.25)) }
+        XCTAssertEqual(meter.loudness, 10 * log10(0.25), accuracy: 1e-9, "the new level, after 0.4 s")
+        XCTAssertLessThan(10 * log10((40 * 0.25 + 60 * 0.01) / 100), 10 * log10(0.25) - 3.5, "the long average is still 3.5 dB short")
+        for _ in 0..<200 { meter.add(frame(0.25)) }
+        XCTAssertEqual(meter.loudness, 10 * log10(0.25), accuracy: 1e-9, "and it stays there")
+    }
+
+    /// Hits with gaps between them: the short average rises and falls with every hit, and the long
+    /// one keeps the reading from following it down.
+    func testTheReadingDoesNotDipBetweenTwoHits() {
+        var meter = SoundMeter(frameRate: 100)
+        var powers: [Double] = []
+        var lowest = Double.infinity
+        for hop in 0..<600 {
+            // A tenth of a second loud, four tenths soft: a kick every half second.
+            let power = hop % 50 < 10 ? 0.3 : 0.003
+            meter.add(frame(power))
+            powers.append(power)
+            guard hop >= 100 else { continue }
+            let long = 10 * log10(powers.suffix(100).reduce(0, +) / 100)
+            XCTAssertGreaterThanOrEqual(meter.loudness, long - 1e-9, "never under the average of the last second")
+            lowest = min(lowest, meter.loudness)
+        }
+        // The average of a full second of this pattern: the reading never falls under it.
+        XCTAssertEqual(lowest, 10 * log10((20 * 0.3 + 80 * 0.003) / 100), accuracy: 1e-9)
+    }
+
+    /// The bass is read as its share of the sound on both spans, and the larger share counts.
+    func testTheBassOfADropIsThereAtOnceAndASnareDoesNotTakeItAway() {
+        var meter = SoundMeter(frameRate: 100)
+        // A build: sound without bass.
+        for _ in 0..<300 { meter.add(frame(0.001, low: 0)) }
+        XCTAssertEqual(meter.bass, AudioAnalysisStatus.noSound)
+        // The drop: half of the sound is bass. Two tenths of a second in, both spans already show
+        // it well within 8 dB of the loudness (`SoundReading.bassEnters`). The long span reads the
+        // bass on its last half second against the loudness of the whole second, so there it has
+        // the larger share.
+        for _ in 0..<20 { meter.add(frame(0.1, low: 0.05)) }
+        XCTAssertEqual(meter.loudness, 10 * log10((20 * 0.1 + 20 * 0.001) / 40), accuracy: 1e-9)
+        let early = (20 * 0.05) / (20 * 0.1 + 20 * 0.001)
+        let earlyLong = ((20 * 0.05) / 50) / ((20 * 0.1 + 80 * 0.001) / 100)
+        XCTAssertEqual(meter.loudness - meter.bass, -10 * log10(max(early, earlyLong)), accuracy: 1e-9)
+        XCTAssertLessThan(-10 * log10(early), 3.1, "the short span alone has it too")
+        // The drop goes on, then a loud hit without bass (a snare): the long span keeps the bass.
+        for _ in 0..<200 { meter.add(frame(0.1, low: 0.05)) }
+        XCTAssertEqual(meter.loudness - meter.bass, 10 * log10(2), accuracy: 1e-9)
+        for _ in 0..<10 { meter.add(frame(0.3, low: 0)) }
+        let short = (30 * 0.05) / (30 * 0.1 + 10 * 0.3)
+        let long = ((40 * 0.05) / 50) / ((90 * 0.1 + 10 * 0.3) / 100)
+        XCTAssertGreaterThan(long, short)
+        XCTAssertEqual(meter.loudness - meter.bass, -10 * log10(long), accuracy: 1e-9)
+        XCTAssertLessThan(meter.loudness - meter.bass, 8, "still within the limit of a present bass")
+    }
+
+    /// The long span reads the bass on half a second and the loudness on a whole one, so right after
+    /// a drop made of bass lands its bass alone would outweigh the whole second. A part is never
+    /// more than the whole: the bass never reads above the loudness.
+    func testTheBassNeverReadsAboveTheLoudness() {
+        var meter = SoundMeter(frameRate: 100)
+        // A quiet build without bass, then a drop that is all bass.
+        for _ in 0..<300 { meter.add(frame(0.001, low: 0)) }
+        for hop in 0..<200 {
+            meter.add(frame(0.2, low: 0.2))
+            XCTAssertLessThanOrEqual(meter.bass, meter.loudness + 1e-9, "hop \(hop)")
+        }
+        // Without the limit the long span, half a second in, would say 0.2 against a second's 0.1005.
+        var early = SoundMeter(frameRate: 100)
+        for _ in 0..<300 { early.add(frame(0.001, low: 0)) }
+        for _ in 0..<50 { early.add(frame(0.2, low: 0.2)) }
+        XCTAssertEqual(early.loudness, 10 * log10(0.2), accuracy: 1e-9)
+        XCTAssertEqual(early.bass, early.loudness, accuracy: 1e-9, "all of the sound, and no more")
     }
 
     func testHopsUnderTheSilenceLimitAreNotWritten() {
@@ -189,10 +275,14 @@ final class SoundMeterTests: XCTestCase {
             meter.add(frame(power, low: power / 3))
             recent.append(power)
         }
-        let last = recent.suffix(100).reduce(0, +) / 100
-        let lastBass = recent.suffix(50).reduce(0, +) / 50 / 3
-        XCTAssertEqual(meter.loudness, 10 * log10(last), accuracy: 1e-9)
-        XCTAssertEqual(meter.bass, 10 * log10(lastBass), accuracy: 1e-9)
+        let long = recent.suffix(100).reduce(0, +) / 100
+        let short = recent.suffix(40).reduce(0, +) / 40
+        let loudest = max(long, short)
+        // The bass is a third of every hop: a third of the short span, and of the long one the
+        // share its last half second has in the whole second.
+        let share = max(1.0 / 3, recent.suffix(50).reduce(0, +) / 50 / 3 / long)
+        XCTAssertEqual(meter.loudness, 10 * log10(loudest), accuracy: 1e-9)
+        XCTAssertEqual(meter.bass, 10 * log10(loudest * share), accuracy: 1e-9)
     }
 
     func testAHugeHopIsGoneFromTheSumsAfterOneTurnOfTheWindow() {

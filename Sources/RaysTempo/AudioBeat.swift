@@ -25,11 +25,13 @@ public struct AudioAnalysisStatus: Equatable, Sendable {
     public var level: Double
     /// 0…1 bass intensity against a slow running peak (drop sensing).
     public var energy: Double
-    /// True loudness in dBFS: RMS of the mono mix over the last second of sound. Silent audio is
+    /// True loudness in dBFS: RMS of the mono mix, the higher of its average over the last 0.4 s and
+    /// over the last second of sound (fast up, slow down). Silent audio is
     /// left out of the average, so the value stays where it was while nothing plays.
     /// `AudioAnalysisStatus.noSound` before any sound.
     public var loudness: Double
-    /// True level below 150 Hz in dBFS: RMS over the last half second of sound, silent audio left out.
+    /// True level below 150 Hz in dBFS, as it goes with `loudness`: on steady music the RMS over the
+    /// last half second of sound, silent audio left out.
     public var bass: Double
     /// Nothing is playing: the level of the last 50 ms is under −45 dBFS. Ends above −40 dBFS.
     public var silent: Bool

@@ -12,9 +12,11 @@ public struct SoundReading: Equatable, Sendable {
     /// …and, once present, until it is this many decibels under it.
     public static let bassLeaves = 11.0
 
-    /// RMS of the mono mix over the last second of sound, dBFS.
+    /// RMS of the mono mix in dBFS, fast up and slow down: the higher of its average over the last
+    /// 0.4 s and over the last second of sound (`SoundMeter`).
     public var loudness: Double
-    /// RMS below 150 Hz over the last half second of sound, dBFS.
+    /// The level of the bass (below 150 Hz) that goes with `loudness`, dBFS: on steady music its RMS
+    /// over the last half second of sound.
     public var bass: Double
     /// Nothing is playing.
     public var silent: Bool

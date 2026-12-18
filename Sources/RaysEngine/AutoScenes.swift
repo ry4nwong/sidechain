@@ -222,7 +222,7 @@ public struct AutoScenes: Sendable {
 
     public init(thresholds: AutoThresholds = AutoThresholds()) { self.thresholds = thresholds }
 
-    /// Feed about ten times a second with the reading of the listener and the beat position of the timeline.
+    /// Feed about thirty times a second with the reading of the listener and the beat position of the timeline.
     /// - Parameter active: false while there is no music to judge (no sound, another beat source).
     ///   Nothing changes then, nor while `sound.silent`, and a hold in progress starts again afterwards.
     /// - Returns: the level to switch to, or nil. `level` is already that level on return.
@@ -270,7 +270,7 @@ public struct AutoScenes: Sendable {
     }
 }
 
-/// The listener's reading as the screen and Auto get it. The listener reports ten times a second;
+/// The listener's reading as the screen and Auto get it. The listener reports thirty times a second;
 /// a new reading replaces the one kept only when it would look different: the meter moved by a
 /// hundredth, the silence began or ended, or the bass came or went. A steady track therefore
 /// redraws nothing.

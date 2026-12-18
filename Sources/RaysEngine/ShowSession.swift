@@ -755,7 +755,7 @@ public final class ShowSession {
         scheduleSave()
     }
 
-    /// The music as the Listen beat source hears it, about ten times a second and once when it stops.
+    /// The music as the Listen beat source hears it, about thirty times a second and once when it stops.
     /// - Parameters:
     ///   - sound: the true loudness, the bass and whether anything plays.
     ///   - beat: beat position of the timeline, for the holds.

@@ -35,7 +35,7 @@ extension AppModel {
         return session.prefs.autoThresholds.drive(for: audioTap.sound.level) * session.prefs.audioEnergyAmount
     }
 
-    /// Passes the listener's report on to Auto (about ten times a second, and once when listening stops).
+    /// Passes the listener's report on to Auto (about thirty times a second, and once when listening stops).
     func feedAutoScenes() {
         session.feedAutoScenes(sound: audioTap.sound, beat: session.snapshot.tempo.beat, active: autoScenesHearing)
     }

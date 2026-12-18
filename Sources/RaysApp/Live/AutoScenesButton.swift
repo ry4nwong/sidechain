@@ -7,7 +7,7 @@ struct AutoScenesButton: View {
     @EnvironmentObject private var model: AppModel
 
     var body: some View {
-        // The listener reports ten times a second: it is observed only while Auto follows it.
+        // The listener reports thirty times a second: it is observed only while Auto follows it.
         if model.prefs.autoScenes, model.prefs.beatSource == .audio {
             ListeningAutoScenesButton(tap: model.audioTap)
         } else {
