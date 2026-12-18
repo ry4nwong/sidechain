@@ -36,6 +36,7 @@ private struct BluetoothLightPanel: View {
                 )
                 .font(small)
                 BluetoothLightStatusLine(status: light.status)
+                if enabled, light.isConnected { BluetoothLightShowLine() }
                 if enabled {
                     BluetoothLightFinder(light: light, chosen: chosen)
                     BluetoothLightMirrorPicker()
@@ -100,6 +101,36 @@ private struct BluetoothLightStatusLine: View {
         case .bluetoothOff, .notAllowed, .unsupported: return Theme.warn
         case .noDevice, .searching: return Theme.secondary
         case .off: return Theme.tertiary
+        }
+    }
+}
+
+/// Connected is not the same as lit: whether the show reaches the light now, or what keeps it dark
+/// and what to press (`BluetoothLightHold`).
+private struct BluetoothLightShowLine: View {
+    @EnvironmentObject private var model: AppModel
+    /// In Setup this is the change-only snapshot: enough for lights, Blackout, Stop and the master.
+    @EnvironmentObject private var live: LiveState
+
+    var body: some View {
+        let hold = BluetoothLightHold.reason(hasLight: model.bluetoothLightFixture != nil, snapshot: live.snapshot)
+        Label(text(hold), systemImage: hold == nil ? "play.circle.fill" : "moon.fill")
+            .font(small).foregroundStyle(hold == nil ? Theme.good : Theme.warn)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func text(_ hold: BluetoothLightHold?) -> String {
+        switch hold {
+        case nil: return String(localized: "The show is on the light.")
+        case .noLight:
+            return String(localized: "Dark: no light of the rig is mirrored. Load “Laser + rope” or “Rope only” in Setup › Lights.")
+        case .lightsNotConfirmed:
+            return String(localized: "Dark until the lights are confirmed: tick the confirmation in Setup › Lights and save.")
+        case .lightsOff:
+            return String(localized: "Dark because Lights are off: close Setup and press Space.")
+        case .blackout: return String(localized: "Dark because Blackout is on.")
+        case .masterAtZero: return String(localized: "Dark because the master fader is at zero.")
+        case .stopped: return String(localized: "Dark because no scene is playing: press a pad or Play.")
         }
     }
 }

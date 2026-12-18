@@ -112,8 +112,7 @@ struct TopBar: View {
                     value: TempoWording.status(s.tempo, source: model.prefs.beatSource, xdj: xdj, listen: model.audioTap),
                     color: tempoColor(s.tempo))
             }
-            StatusPill(title: String(localized: "Lights"), value: dmxText(s), color: dmxColor(s))
-                .help(s.readiness.message)
+            LightsStatusPill(light: model.bluetoothLight, snapshot: s, text: dmxText(s), color: dmxColor(s))
             Button {
                 layout.editing.toggle()
             } label: {
@@ -201,6 +200,23 @@ struct TopBar: View {
 }
 
 /// Always in the top bar, whatever the layout: Esc engages it from anywhere, B or a click resumes.
+/// The Lights pill of the top bar. With lights on and no DMX interface, a connected Bluetooth light is
+/// what is lit: the pill says so instead of "Reconnecting…".
+private struct LightsStatusPill: View {
+    @EnvironmentObject private var model: AppModel
+    @ObservedObject var light: BluetoothLightService
+    let snapshot: EngineSnapshot
+    let text: String
+    let color: Color
+
+    var body: some View {
+        let bluetooth = !snapshot.armed && snapshot.outputRequested && model.bluetoothLightReady
+        let shown = snapshot.blackout ? "Blackout" : String(localized: "Bluetooth only")
+        StatusPill(title: String(localized: "Lights"), value: bluetooth ? shown : text, color: bluetooth ? Theme.good : color)
+            .help(snapshot.readiness.message)
+    }
+}
+
 struct TopBlackoutButton: View {
     let blackout: Bool
     let action: () -> Void
@@ -814,8 +830,16 @@ struct PendingCountdownRing: View {
 
 struct ControlBar: View {
     @EnvironmentObject private var model: AppModel
+
+    var body: some View { ControlBarContent(light: model.bluetoothLight) }
+}
+
+/// Observes the Bluetooth light as well, so the bar shows lights on when it is the only light that is lit.
+private struct ControlBarContent: View {
+    @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var live: LiveState
     @EnvironmentObject private var faders: LiveFaderStore
+    @ObservedObject var light: BluetoothLightService
 
     var body: some View {
         let s = live.snapshot
@@ -824,7 +848,8 @@ struct ControlBar: View {
                 master: model.prefs.master, energy: model.prefs.energy,
                 show: model.showSettings, faderSetup: model.faderSetup,
                 faders: faders.layout.visible(in: model.faderSetup), blackout: s.blackout, armed: s.armed,
-                outputRequested: s.outputRequested, live: s.isLive, readiness: s.readiness),
+                outputRequested: s.outputRequested, live: s.isLive, readiness: s.readiness,
+                bluetooth: s.outputRequested && model.bluetoothLightReady),
             onMaster: model.setMaster, onWhite: model.setWhiteLevel, onEnergy: model.setEnergy,
             onLevel: { model.setLevel(group: $0, $1) }, onOutput: model.toggleOutput,
             onBuild: model.setBuildDropHeld, onFlash: model.engine.setAccent)

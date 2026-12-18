@@ -30,6 +30,10 @@ struct PerformanceControlState: Equatable {
     var outputRequested: Bool
     var live: Bool
     var readiness: OutputReadiness
+    /// Lights are asked for and a connected Bluetooth light shows them, with or without a DMX interface.
+    var bluetooth = false
+    /// Some real light shows the show now: over DMX, or over Bluetooth.
+    var lit: Bool { live || bluetooth }
 
     func value(_ fader: LiveFader) -> Double {
         switch fader {
@@ -80,18 +84,9 @@ struct PerformanceControls: View {
 
                 VStack(spacing: 8) {
                     HStack(spacing: 6) {
-                        Circle().fill(state.blackout ? Theme.bad : (state.live ? Theme.good : Theme.tertiary)).frame(width: 5, height: 5)
-                        Text(
-                            state.blackout
-                                ? String(localized: "Blackout on")
-                                : (state.live
-                                    ? String(localized: "Lights on")
-                                    : (state.armed
-                                        ? String(localized: "Output on")
-                                        : (state.outputRequested
-                                            ? String(localized: "Automatic reconnection") : String(localized: "Preview only"))))
-                        )
-                        .foregroundStyle(state.blackout ? Theme.bad : (state.live ? Theme.good : Theme.secondary))
+                        Circle().fill(state.blackout ? Theme.bad : (state.lit ? Theme.good : Theme.tertiary)).frame(width: 5, height: 5)
+                        Text(Self.outputLabel(state))
+                            .foregroundStyle(state.blackout ? Theme.bad : (state.lit ? Theme.good : Theme.secondary))
                         Spacer(minLength: 4)
                         Text(state.readiness.shortText).foregroundStyle(Theme.tertiary)
                             .lineLimit(1).truncationMode(.tail)
@@ -101,7 +96,8 @@ struct PerformanceControls: View {
                     .help(state.readiness.message)
 
                     OutputButton(
-                        armed: state.armed, outputRequested: state.outputRequested, readiness: state.readiness, action: onOutput)
+                        armed: state.armed || state.bluetooth, outputRequested: state.outputRequested, readiness: state.readiness,
+                        action: onOutput)
                     HStack(spacing: 8) {
                         HoldControl(
                             title: "Build → Drop", subtitle: String(localized: "hold · release"), color: Theme.lavender, onHold: onBuild
@@ -170,6 +166,18 @@ struct LabeledSlider: View {
                 .accessibilityValue("\(String(describing: Int((value * 100).rounded()))) percent")
         }
         .frame(maxWidth: .infinity)
+    }
+}
+
+extension PerformanceControls {
+    /// What the lights are doing, in two or three words above the output button.
+    static func outputLabel(_ state: PerformanceControlState) -> String {
+        if state.blackout { return String(localized: "Blackout on") }
+        if state.live { return String(localized: "Lights on") }
+        if state.armed { return String(localized: "Output on") }
+        if state.bluetooth { return String(localized: "Lights on · Bluetooth") }
+        if state.outputRequested { return String(localized: "Automatic reconnection") }
+        return String(localized: "Preview only")
     }
 }
 

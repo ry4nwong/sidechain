@@ -14,6 +14,12 @@ extension AppModel {
         session.prefs.bluetoothLight.mirroredFixture(in: patch, library: library)
     }
 
+    /// The Bluetooth light is on, its controller is connected and a patched light is mirrored: with
+    /// Lights on, the show is on a real light even without any DMX interface.
+    var bluetoothLightReady: Bool {
+        session.prefs.bluetoothLight.enabled && bluetoothLight.isConnected && bluetoothLightFixture != nil
+    }
+
     /// Connects the engine's mirror and the Bluetooth link to the saved settings and the saved
     /// patch. Called at start, after every saved patch and after every change in Setup. With the
     /// light off the engine has no sink and the link does not touch Bluetooth.

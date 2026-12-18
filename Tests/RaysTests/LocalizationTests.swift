@@ -91,6 +91,11 @@ final class LocalizationTests: XCTestCase {
             "Close the phone app while RAYS uses the light: the controller accepts one connection at a time.",
             "If Bluetooth drops, the light keeps its last colour until RAYS reconnects. Blackout cannot reach it during that time.",
             "The light follows Lights on, Blackout, Stop and the faders like every other light.",
+            "The show is on the light.",
+            "Dark: no light of the rig is mirrored. Load “Laser + rope” or “Rope only” in Setup › Lights.",
+            "Dark until the lights are confirmed: tick the confirmation in Setup › Lights and save.",
+            "Dark because Lights are off: close Setup and press Space.", "Dark because Blackout is on.",
+            "Dark because the master fader is at zero.", "Dark because no scene is playing: press a pad or Play.",
         ]
         for key in keys {
             XCTAssertNotNil(it[key], "no Italian line for \(key)")

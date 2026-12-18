@@ -790,3 +790,14 @@
 "Close the phone app while RAYS uses the light: the controller accepts one connection at a time." = "Chiudi l’app sul telefono mentre RAYS usa la luce: il controller accetta una sola connessione alla volta.";
 "If Bluetooth drops, the light keeps its last colour until RAYS reconnects. Blackout cannot reach it during that time." = "Se il Bluetooth cade, la luce mantiene l’ultimo colore finché RAYS non si ricollega. In quel tempo il Blackout non può raggiungerla.";
 "The light follows Lights on, Blackout, Stop and the faders like every other light." = "La luce segue l’accensione delle luci, Blackout, Stop e i fader come ogni altra luce.";
+
+/* Bluetooth light: connected is not the same as lit */
+"The show is on the light." = "Lo show è sulla luce.";
+"Dark: no light of the rig is mirrored. Load “Laser + rope” or “Rope only” in Setup › Lights." = "Spenta: nessuna luce dell’impianto viene replicata. Carica «Laser + corda luminosa» o «Solo corda luminosa» in Configurazione › Luci.";
+"Dark until the lights are confirmed: tick the confirmation in Setup › Lights and save." = "Spenta finché le luci non sono confermate: spunta la conferma in Configurazione › Luci e salva.";
+"Dark because Lights are off: close Setup and press Space." = "Spenta perché le luci sono spente: chiudi la Configurazione e premi Spazio.";
+"Dark because Blackout is on." = "Spenta perché il Blackout è attivo.";
+"Dark because the master fader is at zero." = "Spenta perché il fader master è a zero.";
+"Dark because no scene is playing: press a pad or Play." = "Spenta perché nessuna scena è in riproduzione: premi un pad o Play.";
+"Bluetooth only" = "Solo Bluetooth";
+"Lights on · Bluetooth" = "Luci accese · Bluetooth";
