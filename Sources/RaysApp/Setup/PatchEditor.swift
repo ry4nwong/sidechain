@@ -136,6 +136,17 @@ struct PatchEditor: View {
                             draft = LaserRig.laserOnlyPatch(universe: nodeUniverse)
                         }
                     }
+                    // The rope's rigs, offered when its profile is installed; the pair needs the laser's too.
+                    if library.profile(id: RopeRig.profileID) != nil {
+                        PresetRow(title: RopeRig.ropeOnlyTitle, lines: RopeRig.ropeOnlyInstructions) {
+                            draft = RopeRig.ropeOnlyPatch(universe: nodeUniverse)
+                        }
+                        if library.profile(id: LaserRig.profileID) != nil {
+                            PresetRow(title: RopeRig.laserAndRopeTitle, lines: RopeRig.laserAndRopeInstructions) {
+                                draft = RopeRig.laserAndRopePatch(universe: nodeUniverse)
+                            }
+                        }
+                    }
                 }
                 .padding(.top, 8)
             }

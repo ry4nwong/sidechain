@@ -760,3 +760,11 @@
 "Restore default" = "Ripristina predefiniti";
 "Show or hide this fader" = "Mostra o nascondi questo fader";
 "Master brightness is always shown" = "La luminosità generale è sempre visibile";
+
+/* Rope ready-made rigs */
+"Rope" = "Corda luminosa";
+"Rope only · RGB · A035" = "Solo corda luminosa · RGB · A035";
+"Laser + rope · A001 + A035" = "Laser + corda luminosa · A001 + A035";
+"On the rope: set its DMX decoder to address 35 (the display shows A035)." = "Sulla corda luminosa: imposta il decoder DMX sull’indirizzo 35 (il display mostra A035).";
+"No decoder? Turn on the Bluetooth light in Setup › DMX output instead: the rope follows this light over Bluetooth." = "Niente decoder? Attiva invece la luce Bluetooth in Configurazione › Uscita DMX: la corda luminosa segue questa luce via Bluetooth.";
+"The stage then shows only the rope." = "Il palco mostra allora solo la corda luminosa.";
