@@ -160,7 +160,7 @@ public final class ShowSession {
     public var sceneBankInfo: SceneBankInfo { presets.sceneBanks.first { $0.id == sceneBank } ?? .house }
 
     /// The pad of the selected bank that plays when `slot` is asked for: the slot itself when the
-    /// bank shows it, otherwise the pad that stands in for it (the EDM bank shows three pads).
+    /// bank shows it, otherwise the pad that stands in for it (the EDM bank shows four of the six).
     /// Everything below that takes a slot of the selected bank goes through this first, so
     /// `prefs.scene`, `laserPad` and the saved edits only ever name a pad the bank shows.
     public func pad(for slot: SceneID) -> SceneID { sceneBankInfo.pad(for: slot) }
