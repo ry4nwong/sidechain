@@ -69,6 +69,36 @@ public enum RopeRig {
     /// the app shows it is still 23 by 12.5 points, enough for the housing and its aperture.
     public static let laserScale = 0.45
 
+    /// Where the laser of "Laser + rope" was drawn before it moved inside the arch, and its size then.
+    static let earlierLaserOffset = StagePoint(x: -0.46, y: -1.19)
+    static let earlierLaserScale = 0.5
+
+    /// A saved patch that still draws its laser where the earlier "Laser + rope" preset put it (beside a
+    /// smaller arch), with the laser drawn as the preset draws it today; nil for every other patch.
+    ///
+    /// Only the two drawing values change, and only when both are exactly the earlier preset's and the
+    /// rope's arch is in the patch: a laser the user placed or sized differently is left alone. Addresses,
+    /// groups, roles and the confirmation are untouched (the drawing is not part of what is confirmed).
+    public static func redrawn(_ patch: Patch) -> Patch? {
+        guard var layout = patch.layout, layout.groups.contains(where: { $0.id == group && $0.shape == .arch }) else { return nil }
+        var fixtures = patch.fixtures
+        var changed = false
+        for index in fixtures.indices where fixtures[index].offset == earlierLaserOffset {
+            guard
+                let g = layout.groups.firstIndex(where: { $0.id == fixtures[index].group }),
+                layout.groups[g].shape == .laser, layout.groups[g].scale == earlierLaserScale, layout.groups[g].rotation == laserAim
+            else { continue }
+            fixtures[index].offset = laserOffset
+            layout.groups[g].scale = laserScale
+            changed = true
+        }
+        guard changed else { return nil }
+        var out = patch
+        out.fixtures = fixtures
+        out.layout = layout
+        return out
+    }
+
     /// The rope alone: one RGB light at address 35 in its own centred group, drawn as an arch. The layout
     /// is not the classic one, so no stand-in triangles appear next to it. Returned unconfirmed, like the
     /// other presets.

@@ -703,6 +703,42 @@ final class RopeRigTests: XCTestCase {
         }
     }
 
+    func testASavedEarlierPresetIsRedrawnWithTheLaserInsideTheArch() throws {
+        var saved = try JSONDecoder().decode(Patch.self, from: Data(savedWithTheLaserBesideTheArch.utf8))
+        saved.setConfirmed(true, library: library)
+        let redrawn = try XCTUnwrap(RopeRig.redrawn(saved))
+        XCTAssertEqual(redrawn.fixtures.map(\.offset), [RopeRig.laserOffset, nil])
+        XCTAssertEqual(redrawn.layout?.groups.map(\.scale), [RopeRig.laserScale, 1])
+        XCTAssertEqual(redrawn.layout?.groups.map(\.rotation), [RopeRig.laserAim, 0])
+        XCTAssertTrue(redrawn.isConfirmed(library: library), "what was confirmed did not change")
+        XCTAssertEqual(redrawn.fixtures.map(\.id), saved.fixtures.map(\.id))
+        XCTAssertEqual(redrawn.fixtures.map(\.address), saved.fixtures.map(\.address))
+        XCTAssertEqual(PatchRig(patch: redrawn, library: library).spatial, PatchRig(patch: saved, library: library).spatial)
+        XCTAssertNil(RopeRig.redrawn(redrawn), "once is enough")
+    }
+
+    func testOnlyTheUntouchedEarlierPresetIsRedrawn() throws {
+        let saved = try JSONDecoder().decode(Patch.self, from: Data(savedWithTheLaserBesideTheArch.utf8))
+        XCTAssertNil(RopeRig.redrawn(RopeRig.laserAndRopePatch()), "today's preset")
+        XCTAssertNil(RopeRig.redrawn(RopeRig.ropeOnlyPatch()))
+        XCTAssertNil(RopeRig.redrawn(LaserRig.laserOnlyPatch()))
+        XCTAssertNil(RopeRig.redrawn(.empty))
+
+        var moved = saved
+        moved.fixtures[0].offset = StagePoint(x: -0.4, y: -1.19)
+        XCTAssertNil(RopeRig.redrawn(moved), "a laser the user placed stays where they put it")
+        var sized = saved
+        sized.layout?.groups[0].scale = 0.7
+        XCTAssertNil(RopeRig.redrawn(sized), "a laser the user sized keeps its size")
+        var aimed = saved
+        aimed.layout?.groups[0].rotation = 20
+        XCTAssertNil(RopeRig.redrawn(aimed), "a laser the user aimed is theirs")
+        var withoutRope = saved
+        withoutRope.fixtures.removeLast()
+        withoutRope.layout?.groups.removeLast()
+        XCTAssertNil(RopeRig.redrawn(withoutRope), "without the arch there is no corner to hang it in")
+    }
+
     // MARK: The preset rows
 
     func testThePresetRowsSayHowToSetTheUnits() {

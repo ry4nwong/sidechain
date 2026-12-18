@@ -131,6 +131,25 @@ final class StartingDefaultsTests: XCTestCase {
         XCTAssertEqual(store.launchPatch(library: library).patch, laser, "a saved single light other than the bench lamp is kept")
     }
 
+    func testTheEarlierLaserAndRopeRigIsRedrawnOnceAndStaysConfirmed() throws {
+        var saved = RopeRig.laserAndRopePatch()
+        saved.fixtures[0].offset = StagePoint(x: -0.46, y: -1.19)
+        saved.layout?.groups[0].scale = 0.5
+        saved.setConfirmed(true, library: library)
+        try store.savePatch(saved)
+
+        var today = RopeRig.laserAndRopePatch()
+        for index in today.fixtures.indices { today.fixtures[index].id = saved.fixtures[index].id }
+        today.setConfirmed(true, library: library)
+
+        let launch = store.launchPatch(library: library)
+        XCTAssertEqual(launch.patch, today, "the laser is drawn inside the arch, nothing else changed")
+        XCTAssertTrue(launch.patch.isConfirmed(library: library))
+        XCTAssertEqual(launch.errors, [])
+        XCTAssertEqual(try store.loadPatch(), today, "the file was updated")
+        XCTAssertEqual(store.launchPatch(library: library).patch, today, "and the next launch finds it as it is")
+    }
+
     /// Unchanged from before: only the original single-lamp bench patch is upgraded, once, with a backup.
     func testTheSavedBenchPatchIsStillUpgradedWithABackup() throws {
         let bench = VarytecRig.tri180Test()
