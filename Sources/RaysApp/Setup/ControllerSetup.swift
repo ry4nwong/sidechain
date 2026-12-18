@@ -193,7 +193,7 @@ struct AudioListenStatus: View {
 }
 
 /// Reads the app's state for `ListenPanel`. Observes the listener itself: its values change about
-/// ten times a second, and only this block should redraw then.
+/// thirty times a second, and only this block should redraw then.
 private struct AudioListenStatusBody: View {
     @EnvironmentObject private var model: AppModel
     @ObservedObject var tap: AudioTapListener

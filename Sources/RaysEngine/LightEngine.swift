@@ -359,7 +359,7 @@ public final class LightEngine: @unchecked Sendable {
     public func setEnergy(_ v: Double) { queue.async { self.params.energy = clamp01(v) } }
 
     /// "Energy boost": 0…1 that the music adds on top of the Energy fader (the Listen beat
-    /// source sends the bass energy it hears, about ten times a second). The lights and the laser are
+    /// source sends the bass energy it hears, about thirty times a second). The lights and the laser are
     /// rendered with `fader + boost`, limited to 1 and smoothed like a fader move. The fader itself,
     /// its saved value and `EngineSnapshot.energy` do not change. 0 switches it off.
     public func setEnergyBoost(_ v: Double) { queue.async { self.energyBoost = clamp01(v) } }

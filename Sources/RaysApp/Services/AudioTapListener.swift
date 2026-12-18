@@ -42,7 +42,7 @@ final class AudioTapListener: ObservableObject {
     /// False when the tap is open but has delivered no audio buffers for more than a second.
     @Published private(set) var isReceiving = false
     /// Peak of the chosen pair over the last tenth of a second, 0…1 on a decibel scale
-    /// (0 = −60 dBFS or less, 1 = full scale). Updated about ten times a second.
+    /// (0 = −60 dBFS or less, 1 = full scale). Updated about thirty times a second.
     @Published private(set) var level: Double = 0
     /// Why nothing is heard, or what was changed to keep listening (a missing device or channel
     /// pair falls back to one that exists). Can be set while `isRunning` is true.
@@ -56,7 +56,7 @@ final class AudioTapListener: ObservableObject {
     /// True while the beats heard are steady: only then are they sent to `timeline`.
     @Published private(set) var locked = false
     /// 0…1 in steps of 0.01: the bass against the loudest bass heard recently. A drop reads near 1,
-    /// a breakdown near 0. Updated about ten times a second.
+    /// a breakdown near 0. Updated about thirty times a second.
     @Published private(set) var energy: Double = 0
     /// The true loudness, the bass and whether anything plays (see `SoundReading`). Published only
     /// when the meter moves by a hundredth, the silence begins or ends, or the bass comes or goes
@@ -76,7 +76,7 @@ final class AudioTapListener: ObservableObject {
     var hearsMusic: Bool { hearsSound && !sound.silent }
 
     /// Called on the main actor after `bpm`, `locked`, `energy`, `sound` and `level` were refreshed: about
-    /// ten times a second while listening, and once when listening stops.
+    /// thirty times a second while listening, and once when listening stops.
     var onUpdate: (() -> Void)?
 
     /// Where the beats go (the Link session). Called on the analysis queue.
@@ -408,9 +408,9 @@ private final class AudioTapSession: @unchecked Sendable {
         var locked: Bool
         /// 0…1 bass against its recent peak.
         var energy: Double
-        /// True loudness in dBFS: RMS over the last second of sound.
+        /// True loudness in dBFS: RMS, the higher of the last 0.4 s and the last second of sound.
         var loudness: Double
-        /// True level below 150 Hz in dBFS: RMS over the last half second of sound.
+        /// True level below 150 Hz in dBFS, as it goes with the loudness.
         var bass: Double
         /// Nothing is playing, or no audio buffers arrive at all.
         var silent: Bool
@@ -433,6 +433,9 @@ private final class AudioTapSession: @unchecked Sendable {
     private var ioStarted = false
 
     private var peak: Float = 0
+    /// Seconds between two reports to the screen and to Auto: thirty a second, the rate the lights
+    /// themselves are drawn at. The analysis runs on every 10 ms of audio whatever this is.
+    private static let statusInterval = 1.0 / 30
     private var started: TimeInterval = 0
     private var lastAudio: TimeInterval?
     private var lastStatus: TimeInterval = 0
@@ -641,7 +644,7 @@ private final class AudioTapSession: @unchecked Sendable {
 
     /// Empties the ring, runs the beat analysis on the samples (which sends the beats to the
     /// timeline), hands the samples on, tells `onSilence` when a silence begins or ends, and reports
-    /// the level and the tempo ten times a second.
+    /// the level and the tempo thirty times a second.
     private func drain() {
         let now = ProcessInfo.processInfo.systemUptime
         if let chunk = ring?.read() {
@@ -663,7 +666,7 @@ private final class AudioTapSession: @unchecked Sendable {
         // The fast path, every 10 ms: the same answer the report below carries as `silent`, told
         // only when it changes.
         if let changed = silence.take(!receiving || heard.silent) { onSilence(changed) }
-        guard now - lastStatus >= 0.1 else { return }
+        guard now - lastStatus >= Self.statusInterval else { return }
         lastStatus = now
         // Without buffers the analysis stands still at its last answer: nothing is locked then, and
         // nothing plays. The loudness and the bass stay where the music left them, as in a silence.

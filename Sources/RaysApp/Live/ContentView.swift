@@ -429,7 +429,7 @@ enum TempoWording {
     static func listenColor(locked: Bool) -> Color { locked ? Theme.good : Theme.warn }
 }
 
-/// The Tempo pill for "Listen". It observes the listener, which reports about ten times a second,
+/// The Tempo pill for "Listen". It observes the listener, which reports about thirty times a second,
 /// so it does not depend on the 30 Hz lighting frames.
 private struct ListenTempoPill: View {
     @ObservedObject var tap: AudioTapListener

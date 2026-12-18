@@ -7,7 +7,7 @@ private let note = Font.system(size: 11.5)
 
 /// Auto in Setup › Controller, shown while the beat source is Listen. Reads the app's state for
 /// `AutoScenesPanel`.
-/// Observes the listener (about ten reports a second) and the model (changes only), never the 30 Hz
+/// Observes the listener (about thirty reports a second) and the model (changes only), never the 30 Hz
 /// lighting frames.
 struct AutoScenesSetup: View {
     @EnvironmentObject private var model: AppModel

@@ -42,6 +42,11 @@ private struct MeanWindow: Sendable {
 ///
 /// Unlike `EnergyMeter` nothing here is a ratio against a running peak: a sine of amplitude 1
 /// reads -3 dBFS on every track. One `OnsetFrame` (about 10 ms) at a time.
+///
+/// Fast up, slow down: the loudness is the higher of two averages, a short one
+/// (`attackSeconds`) and a long one (`loudnessSeconds`). When the music gets louder the short one
+/// shows it within a few tenths of a second, so a drop is not read late; between two hits and when
+/// the music gets quieter the long one holds the reading, so it does not flicker with the beat.
 struct SoundMeter: Sendable {
     /// The level (dBFS) of the last `silenceSeconds` under which nothing is playing…
     static let silenceBelow = -45.0
@@ -49,9 +54,12 @@ struct SoundMeter: Sendable {
     static let soundAbove = -40.0
     /// Seconds of audio that decide between sound and silence.
     static let silenceSeconds = 0.05
-    /// Seconds of sound the loudness is measured on.
+    /// Seconds of sound of the long average of the loudness: what holds the reading up.
     static let loudnessSeconds = 1.0
-    /// Seconds of sound the bass is measured on: about one beat.
+    /// Seconds of sound of the short average of the loudness and of the bass: what lets the reading
+    /// rise quickly. The span of "momentary" loudness in ITU-R BS.1770, and about one beat at 150 BPM.
+    static let attackSeconds = 0.4
+    /// Seconds of sound of the long average of the bass: about one beat.
     static let bassSeconds = 0.5
     /// Seconds of silence after which the readings are forgotten. A cut or a pause shorter than this
     /// comes back at the level it left; after a longer one the next music is judged afresh, so a quiet
@@ -70,6 +78,9 @@ struct SoundMeter: Sendable {
     /// Only hops with sound in them, so the readings stay where they were through silence.
     private var full: MeanWindow
     private var low: MeanWindow
+    /// The short averages of the same hops.
+    private var fullFast: MeanWindow
+    private var lowFast: MeanWindow
     /// Hops of silence in a row, and how many of them make the readings forget.
     private var silentHops = 0
     private let forgetHops: Int
@@ -80,15 +91,34 @@ struct SoundMeter: Sendable {
         recent = MeanWindow(hops: Int((Self.silenceSeconds * frameRate).rounded()))
         full = MeanWindow(hops: Int((Self.loudnessSeconds * frameRate).rounded()))
         low = MeanWindow(hops: Int((Self.bassSeconds * frameRate).rounded()))
+        fullFast = MeanWindow(hops: Int((Self.attackSeconds * frameRate).rounded()))
+        lowFast = MeanWindow(hops: Int((Self.attackSeconds * frameRate).rounded()))
         forgetHops = max(1, Int((Self.forgetSeconds * frameRate).rounded()))
     }
 
-    /// RMS of the mono mix over the last second of sound, dBFS. `AudioAnalysisStatus.noSound`
-    /// before any sound and after `forgetSeconds` of silence.
-    var loudness: Double { Self.decibels(full.mean) }
+    /// RMS of the mono mix in dBFS: the higher of its average over the last `attackSeconds` and over
+    /// the last `loudnessSeconds` of sound. `AudioAnalysisStatus.noSound` before any sound and after
+    /// `forgetSeconds` of silence.
+    var loudness: Double { Self.decibels(loudnessPower) }
 
-    /// RMS below 150 Hz over the last half second of sound, dBFS.
-    var bass: Double { Self.decibels(low.mean) }
+    /// The higher of the two averages as a mean square; nil before any sound.
+    private var loudnessPower: Double? {
+        guard let long = full.mean, let short = fullFast.mean else { return nil }
+        return max(long, short)
+    }
+
+    /// The level of the bass (below 150 Hz) that goes with `loudness`, dBFS. The share of the bass
+    /// in the sound is read on both spans, short against short and long against long, and the larger
+    /// share counts: a drop's bass is there with its first beat, and a snare between two kicks does
+    /// not take it away. On steady music this is the RMS below 150 Hz of the last `bassSeconds`.
+    var bass: Double {
+        guard let power = loudnessPower else { return AudioAnalysisStatus.noSound }
+        func share(_ low: Double?, of full: Double?) -> Double {
+            guard let low, let full, full > 0 else { return 0 }
+            return low / full
+        }
+        return Self.decibels(power * max(share(low.mean, of: full.mean), share(lowFast.mean, of: fullFast.mean)))
+    }
 
     mutating func add(_ frame: OnsetFrame) {
         // A hop that is not a number is silence, and is never stored.
@@ -107,6 +137,8 @@ struct SoundMeter: Sendable {
                 if silentHops == forgetHops {
                     full.clear()
                     low.clear()
+                    fullFast.clear()
+                    lowFast.clear()
                 }
             }
         } else {
@@ -117,6 +149,8 @@ struct SoundMeter: Sendable {
         guard power >= silencePower else { return }
         full.write(power)
         low.write(max(0, frame.lowPower))
+        fullFast.write(power)
+        lowFast.write(max(0, frame.lowPower))
     }
 
     private static func decibels(_ meanSquare: Double?) -> Double {

@@ -60,7 +60,7 @@ final class AppModel: ObservableObject {
     /// "Listen": hears the music this Mac plays (only while that beat source is chosen) and sends
     /// its beats to the Link timeline.
     let audioTap = AudioTapListener()
-    /// The Energy boost last sent to the engine: the listener reports ten times a second, the
+    /// The Energy boost last sent to the engine: the listener reports thirty times a second, the
     /// engine only hears about a value that changed.
     private var sentEnergyBoost = 0.0
     /// "Hold still when the music stops" as last sent to the engine, which starts with it off.
@@ -443,7 +443,7 @@ final class AppModel: ObservableObject {
         applyStillInSilence()
     }
 
-    /// The listener's report, about ten times a second and once when it stops: the music's
+    /// The listener's report, about thirty times a second and once when it stops: the music's
     /// loudness pushes Energy while it is heard (see `musicEnergyBoost`), Auto reads its level, and
     /// a listener that stopped releases the Link timeline (its beats were the external clock).
     private func listenUpdated() {
