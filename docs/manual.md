@@ -282,15 +282,14 @@ and redo. The editor never turns the output on, but if it is already on, the lig
 
 ## Controllers
 
-Open **Setup → Controller**.
+Open **Setup → Controller**. The Stream Deck and the beat source come first; **MIDI controllers** is the
+last block.
 
-- **Allen & Heath Xone:K2**: detected automatically, with LED feedback. Choose the **Classic** or
-  **Live v2** layout; the guide on screen shows every assignment. Set the K2 to *Latching Layers OFF*.
-  Faders use soft takeover: they act once they reach the value on screen.
 - **Akai APC40 mkII**: layout from Akai's published protocol.
 - **Other MIDI controllers**: any controller described in `Controllers/` gets its layout and on-screen
-  guide automatically. For anything else, turn on *Listen to every MIDI input for “Learn”*, press
-  **Learn** next to an action and move the control. Learned controls always win over a built-in layout.
+  guide automatically. For anything else, press **Assign controls**, turn on *Listen to every MIDI input
+  for “Learn”*, press **Learn** next to an action and move the control. Learned controls always win over a
+  built-in layout. Faders use soft takeover: they act once they reach the value on screen.
 
 A controller layout is one JSON file: see [Add a controller](adding-a-controller.md). Choosing scenes,
 learning and plugging in a controller never turn the output on.

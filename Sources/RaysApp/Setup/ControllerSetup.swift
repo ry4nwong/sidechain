@@ -7,102 +7,16 @@ import RaysEngine
 private let small = Font.system(size: 12)
 private let note = Font.system(size: 11.5)
 
-// MARK: - Controller (Xone K2 + beat source)
+// MARK: - Controller (Stream Deck, beat source, MIDI controllers)
 
 struct ControllerSetup: View {
     @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var midi: MIDIService
+    /// The list that assigns MIDI controls: closed until "Assign controls" is pressed.
+    @State private var showAssignments = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
-            Panel {
-                VStack(alignment: .leading, spacing: 10) {
-                    HStack {
-                        SectionLabel("Xone K2")
-                        Spacer()
-                        if midi.connectedNames.isEmpty {
-                            Label("Xone K2 not connected", systemImage: "cable.connector.slash").font(small).foregroundStyle(Theme.tertiary)
-                        } else {
-                            Label(
-                                "Connected · \(String(describing: midi.connectedNames.joined(separator: ", ")))",
-                                systemImage: "checkmark.circle.fill"
-                            )
-                            .font(small).foregroundStyle(Theme.good)
-                        }
-                    }
-                    SegmentedChoice(
-                        options: XoneK2.Layout.allCases, selection: Binding(get: { midi.map.k2Layout }, set: { midi.setLayout($0) })
-                    ) { $0.label }
-                    .frame(width: 280)
-                    .help("Live v2 follows the console's layout. Controls you assign with Learn take priority.")
-                    K2Guide()
-                    Text(
-                        String(
-                            localized:
-                                "Automatic preset · channel \(String(describing: midi.channel)). To customize: “Learn”, then move the control. Faders take over when they reach the value on screen."
-                        )
-                    )
-                    .font(note).foregroundStyle(Theme.tertiary)
-                    if let error = midi.error { Text(error).font(note).foregroundStyle(Theme.warn) }
-                    if let pickup = midi.pickupMessage { Text(pickup).font(note).foregroundStyle(Theme.amber) }
-                    ForEach(ControlGroup.allCases) { group in
-                        VStack(alignment: .leading, spacing: 6) {
-                            Text(group.label).font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.lavender)
-                            LazyVGrid(
-                                columns: [GridItem(.flexible(), spacing: 18), GridItem(.flexible())], alignment: .leading, spacing: 8
-                            ) {
-                                ForEach(group.actions) { action in LearnRow(action: action) }
-                            }
-                        }
-                        .padding(.top, 4)
-                    }
-                    if let learned = midi.lastLearned {
-                        Label(learned, systemImage: "checkmark").font(small).foregroundStyle(Theme.good)
-                    }
-                }
-            }
-
-            Panel {
-                VStack(alignment: .leading, spacing: 10) {
-                    SectionLabel("Other MIDI controllers")
-                    let routed = midi.connectedControllers.compactMap { c in c.profile.map { (name: c.name, profile: $0) } }
-                    let learnOnly = midi.connectedControllers.filter { $0.profile == nil }.map(\.name)
-                    if routed.isEmpty && learnOnly.isEmpty {
-                        Text(
-                            midi.profiles.isEmpty
-                                ? String(localized: "No controller layouts loaded.")
-                                : String(
-                                    localized:
-                                        "None of the described controllers is connected: \(String(describing: midi.profiles.map(\.name).joined(separator: ", ")))."
-                                )
-                        )
-                        .font(note).foregroundStyle(Theme.tertiary).fixedSize(horizontal: false, vertical: true)
-                    }
-                    ForEach(routed, id: \.name) { c in ProfileGuide(portName: c.name, profile: c.profile) }
-                    if !learnOnly.isEmpty {
-                        Label(
-                            "Learn only · \(String(describing: learnOnly.joined(separator: ", ")))",
-                            systemImage: "dot.radiowaves.left.and.right"
-                        )
-                        .font(small).foregroundStyle(Theme.secondary)
-                    }
-                    Toggle(
-                        String(localized: "Listen to every MIDI input for “Learn”"),
-                        isOn: Binding(
-                            get: { midi.map.learnFromAllInputs }, set: { midi.setLearnFromAllInputs($0) })
-                    )
-                    .font(small)
-                    .help(
-                        String(
-                            localized:
-                                "Off: RAYS listens only to the Xone K2 and the controllers described in Controllers/. On: every other MIDI input too, so you can assign functions with “Learn”."
-                        )
-                    )
-                    Text("Layouts live in Controllers/ inside the app and in Application Support/RAYS/Controllers.")
-                        .font(note).foregroundStyle(Theme.tertiary).fixedSize(horizontal: false, vertical: true)
-                }
-            }
-
             StreamDeckSetup()
 
             Panel {
@@ -154,9 +68,90 @@ struct ControllerSetup: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
+
+            midiControllers
         }
         .onAppear { midi.rescan() }
         .onDisappear { midi.learn(nil) }
+    }
+
+    /// MIDI controllers: what is connected, and the list that assigns a control to each function.
+    private var midiControllers: some View {
+        Panel {
+            VStack(alignment: .leading, spacing: 12) {
+                let routed = midi.connectedControllers.compactMap { c in c.profile.map { (name: c.name, profile: $0) } }
+                let learnOnly = midi.connectedControllers.filter { $0.profile == nil }.map(\.name)
+                let connected = midi.connectedNames + midi.connectedControllers.map(\.name)
+                HStack(spacing: 12) {
+                    SectionLabel("MIDI controllers")
+                    Spacer()
+                    Button {
+                        showAssignments.toggle()
+                        if !showAssignments { midi.learn(nil) }
+                    } label: {
+                        Label(
+                            showAssignments ? String(localized: "Done") : String(localized: "Assign controls"),
+                            systemImage: showAssignments ? "checkmark" : "slider.horizontal.3")
+                    }
+                }
+                if connected.isEmpty {
+                    Label("No MIDI controller connected", systemImage: "cable.connector.slash").font(small).foregroundStyle(Theme.tertiary)
+                } else {
+                    Label(
+                        "Connected · \(String(describing: connected.joined(separator: ", ")))",
+                        systemImage: "checkmark.circle.fill"
+                    )
+                    .font(small).foregroundStyle(Theme.good)
+                }
+                ForEach(routed, id: \.name) { c in ProfileGuide(portName: c.name, profile: c.profile) }
+                if !learnOnly.isEmpty {
+                    Label(
+                        "Learn only · \(String(describing: learnOnly.joined(separator: ", ")))",
+                        systemImage: "dot.radiowaves.left.and.right"
+                    )
+                    .font(small).foregroundStyle(Theme.secondary)
+                }
+                if let error = midi.error { Text(error).font(note).foregroundStyle(Theme.warn) }
+                if let pickup = midi.pickupMessage { Text(pickup).font(note).foregroundStyle(Theme.amber) }
+                if showAssignments { assignments }
+                MoreInfo {
+                    Text(
+                        "To assign a control: press “Learn”, then move it on the controller. Faders take over when they reach the value on screen."
+                    )
+                    Text("Layouts live in Controllers/ inside the app and in Application Support/RAYS/Controllers.")
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    /// One row per function, with the control assigned to it and "Learn".
+    @ViewBuilder private var assignments: some View {
+        Toggle(
+            String(localized: "Listen to every MIDI input for “Learn”"),
+            isOn: Binding(get: { midi.map.learnFromAllInputs }, set: { midi.setLearnFromAllInputs($0) })
+        )
+        .font(small)
+        .help(
+            String(
+                localized:
+                    "Off: RAYS listens only to the controllers described in Controllers/. On: every other MIDI input too, so you can assign functions with “Learn”."
+            )
+        )
+        ForEach(ControlGroup.allCases) { group in
+            VStack(alignment: .leading, spacing: 6) {
+                Text(group.label).font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.lavender)
+                LazyVGrid(
+                    columns: [GridItem(.flexible(), spacing: 18), GridItem(.flexible())], alignment: .leading, spacing: 8
+                ) {
+                    ForEach(group.actions) { action in LearnRow(action: action) }
+                }
+            }
+            .padding(.top, 4)
+        }
+        if let learned = midi.lastLearned {
+            Label(learned, systemImage: "checkmark").font(small).foregroundStyle(Theme.good)
+        }
     }
 }
 

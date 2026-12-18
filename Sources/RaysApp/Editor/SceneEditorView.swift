@@ -232,7 +232,7 @@ private struct EditorFooter: View {
                 session.draft.presetSlot != nil
                     ? String(
                         localized:
-                            "⌘S · Saves to the same key (\(session.bank?.keyRange ?? SceneBankInfo.house.keyRange) and K2, Build → Drop included)."
+                            "⌘S · Saves to the same key (\(session.bank?.keyRange ?? SceneBankInfo.house.keyRange), Build → Drop included)."
                     )
                     : String(localized: "⌘S · Adds or updates the scene in My scenes."))
         }
@@ -443,7 +443,7 @@ struct SceneSettingsView: View {
         }
         return String(
             localized:
-                "Stays in \(String(describing: bank)) on its button and on the K2\(String(describing: gesture)). Rhythm, lights and hit shape remain editable."
+                "Stays in \(String(describing: bank)) on its button\(String(describing: gesture)). Rhythm, lights and hit shape remain editable."
         )
     }
 

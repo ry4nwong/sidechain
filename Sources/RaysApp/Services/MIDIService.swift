@@ -159,13 +159,6 @@ final class MIDIService: ObservableObject {
         publishMap()
     }
 
-    func setLayout(_ layout: XoneK2.Layout) {
-        guard layout != router.map.k2Layout else { return }
-        releaseForMappingChange()
-        router.map.k2Layout = layout
-        publishMap()
-    }
-
     private func releaseForMappingChange() {
         if let channel = lastLEDChannel { clearLEDs(channel: channel) }
         lastLEDs.removeAll()

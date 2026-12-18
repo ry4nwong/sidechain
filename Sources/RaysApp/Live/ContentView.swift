@@ -682,10 +682,10 @@ struct SceneGrid: View {
                 .background(RoundedRectangle(cornerRadius: Theme.Radius.control).fill(Theme.panel))
                 .overlay(RoundedRectangle(cornerRadius: Theme.Radius.control).strokeBorder(Theme.stroke))
                 .help(
-                    "Choose a bank, then a scene. Switching banks keeps the current scene playing and doesn't change the BPM. Keys \(keys) and the Xone pads follow the selected bank."
+                    "Choose a bank, then a scene. Switching banks keeps the current scene playing and doesn't change the BPM. Keys \(keys) and controller pads follow the selected bank."
                 )
                 Spacer()
-                Text(verbatim: "\(keys) · Xone").font(.system(size: 10)).foregroundStyle(Theme.tertiary)
+                Text(verbatim: keys).font(.system(size: 10)).foregroundStyle(Theme.tertiary)
             }
             HStack(spacing: 12) {
                 // The pads the bank shows: six in House, Breakdown, Build and Drop in the EDM bank.
@@ -743,7 +743,7 @@ struct SceneGrid: View {
         } message: {
             Text(
                 bankEditor?.isCreate == true
-                    ? String(localized: "Keys \(newBankKeys) and the Xone pads play its scenes. Edit each pad with the pencil.")
+                    ? String(localized: "Keys \(newBankKeys) play its scenes. Edit each pad with the pencil.")
                     : String(localized: "The scenes of the bank stay as they are."))
         }
         .confirmationDialog(

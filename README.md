@@ -57,8 +57,7 @@ lighting, native on the Mac and built around the DJ's clock.
   your own, edited on a shared rhythm grid with per-track step, cycle, envelopes and timing.
 - **A preview that tells the truth.** The stage view decodes the very same DMX bytes that go out
   on the wire. It also runs with no light connected, so you can design scenes on the train.
-- **Hands on.** Full Allen & Heath Xone:K2 layout with LED feedback, Akai APC40 mkII layout,
-  MIDI Learn for anything else, Build → Drop gesture, Flash, Blackout.
+- **Hands on.** Akai APC40 mkII layout, MIDI Learn for anything else, Build → Drop gesture, Flash, Blackout.
 - **Made for real gigs.** Auto-discovery of Art-Net nodes and consoles, automatic reconnection,
   safe blackout on Esc, no App Nap while lights are on.
 - **Your rig, as data.** Around 320 fixture modes from 112 lights and 12 brands, and controller
@@ -106,7 +105,6 @@ Users of the released app never need it.
 | Fixtures | Generic RGB, RGBW, Dimmer+RGB, Dimmer+RGBW | ✅ built in |
 | Fixtures | ~320 modes of PARs, bars and washes from Chauvet DJ, ADJ, Cameo, Eurolite, Stairville, Showtec, BeamZ, Martin, Elation and more | 🟡 converted from the [Open Fixture Library](https://open-fixture-library.org) |
 | Fixtures | Varytec Event Par, LED Pad 7 and generic RGBA / RGBWA / UV profiles | 🟡 from the manuals |
-| Controllers | Allen & Heath Xone:K2 (Classic and Live v2 layouts) | ✅ |
 | Controllers | Akai APC40 mkII | 🟡 from Akai's published protocol |
 | Controllers | Any MIDI controller | ✅ via MIDI Learn |
 | Tempo | Ableton Link, Pioneer Pro DJ Link (CDJ/XDJ) | ✅ |

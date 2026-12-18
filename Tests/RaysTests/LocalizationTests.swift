@@ -168,15 +168,16 @@ final class LocalizationTests: XCTestCase {
         }
         for key in [
             "EDM bank", "EDM preset · key %@", "the EDM bank",
-            "Keys %@ and the Xone pads play its scenes. Edit each pad with the pencil.",
+            "Keys %@ play its scenes. Edit each pad with the pencil.",
             "Its pads and their edits will be removed. Your personal scenes stay.",
             "New bank: its pads start from the House or EDM scenes and you edit them as you like.",
-            "⌘S · Saves to the same key (%@ and K2, Build → Drop included).",
+            "⌘S · Saves to the same key (%@, Build → Drop included).",
         ] {
             XCTAssertNotNil(it[key], "no Italian line for \(key)")
         }
         let sources = [
-            "Sources/RaysControl/MIDIMapping.swift", "Sources/RaysApp/Setup/K2Guide.swift", "Sources/RaysApp/Live/ContentView.swift",
+            "Sources/RaysControl/MIDIMapping.swift", "Sources/RaysApp/Setup/ControllerSetup.swift",
+            "Sources/RaysApp/Live/ContentView.swift",
             "Sources/RaysApp/Editor/SceneEditorView.swift", "Sources/RaysApp/Editor/SceneEditorSession.swift",
             "Sources/RaysApp/Setup/AdvancedSetup.swift", "Controllers/xone-k2-live-v2.json",
         ]
