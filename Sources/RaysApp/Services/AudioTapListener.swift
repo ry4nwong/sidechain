@@ -396,7 +396,7 @@ private final class AudioSampleSink: @unchecked Sendable {
 ///
 /// `@unchecked Sendable`: `open` and `close` are called on the main thread and own the Core Audio
 /// identifiers. `ring` and `sampleRate` are set in `open` before the timer and the IOProc start
-/// and never change afterwards. `peak`, `lastAudio`, `lastStatus`, `started`, `heard` and `silence`
+/// and never change afterwards. `peak`, `lastAudio`, `statusPacer`, `started`, `heard` and `silence`
 /// belong to `queue`.
 private final class AudioTapSession: @unchecked Sendable {
     struct Status: Sendable {
@@ -433,12 +433,11 @@ private final class AudioTapSession: @unchecked Sendable {
     private var ioStarted = false
 
     private var peak: Float = 0
-    /// Seconds between two reports to the screen and to Auto: thirty a second, the rate the lights
-    /// themselves are drawn at. The analysis runs on every 10 ms of audio whatever this is.
-    private static let statusInterval = 1.0 / 30
     private var started: TimeInterval = 0
     private var lastAudio: TimeInterval?
-    private var lastStatus: TimeInterval = 0
+    /// Which runs of `drain` (one every 10 ms) carry a report: thirty a second, the rate the lights
+    /// themselves are drawn at. The analysis runs on every 10 ms of audio whatever this is.
+    private var statusPacer = ReportPacer(interval: 1.0 / 30)
     /// What the beat analysis said after the latest block of audio.
     private var heard = AudioAnalysisStatus(bpm: nil, locked: false, level: 0, energy: 0)
     /// The silence last told to `onSilence`, so it hears about changes only.
@@ -666,8 +665,7 @@ private final class AudioTapSession: @unchecked Sendable {
         // The fast path, every 10 ms: the same answer the report below carries as `silent`, told
         // only when it changes.
         if let changed = silence.take(!receiving || heard.silent) { onSilence(changed) }
-        guard now - lastStatus >= Self.statusInterval else { return }
-        lastStatus = now
+        guard statusPacer.due(at: now) else { return }
         // Without buffers the analysis stands still at its last answer: nothing is locked then, and
         // nothing plays. The loudness and the bass stay where the music left them, as in a silence.
         onStatus(
