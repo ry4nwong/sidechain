@@ -1,6 +1,7 @@
 import CoreAudio
 import Darwin
 import Foundation
+import RaysEngine
 import RaysTempo
 
 /// Hears the music this Mac plays to one audio output (only when the beat source is "Listen").
@@ -14,11 +15,13 @@ import RaysTempo
 /// - Main actor: this class, every published value, start and stop.
 /// - Audio IO thread (realtime): averages the chosen pair into a ring buffer, nothing else.
 /// - Analysis queue (serial): empties the ring every 10 ms, runs the beat analysis
-///   (`AudioBeatPipeline`), which tells the timeline about beats, and calls `onSamples`.
+///   (`AudioBeatPipeline`), which tells the timeline about beats, and calls `onSamples` and
+///   `onSilence`.
 ///
 /// The beats go straight from the analysis queue to `timeline` (the Link session) with their
-/// own time stamps, so nothing waits for the main thread. The screen gets the level, the tempo
-/// and the lock about ten times a second.
+/// own time stamps, and the start and the end of a silence go straight to `onSilence`, so neither
+/// waits for the main thread. The screen gets the level, the tempo and the lock about ten times a
+/// second.
 @MainActor
 final class AudioTapListener: ObservableObject {
     typealias OutputDevice = (uid: String, name: String, channels: Int)
@@ -55,11 +58,24 @@ final class AudioTapListener: ObservableObject {
     /// 0…1 in steps of 0.01: the bass against the loudest bass heard recently. A drop reads near 1,
     /// a breakdown near 0. Updated about ten times a second.
     @Published private(set) var energy: Double = 0
+    /// The true loudness, the bass and whether anything plays (see `SoundReading`). Published only
+    /// when the meter moves by a hundredth, the silence begins or ends, or the bass comes or goes
+    /// (`HeardSound`), so a steady track redraws nothing. `SoundReading.none` while not listening.
+    @Published private(set) var sound = SoundReading.none
+    /// The bass carries the music in `sound`: a kick or a bass line. Changes only together with `sound`.
+    private(set) var bassPresent = false
+    private var heard = HeardSound()
 
     /// Sound is arriving on the chosen channels (not silence, not a tap without buffers).
     var hearsSound: Bool { isRunning && isReceiving && level > 0 }
 
-    /// Called on the main actor after `bpm`, `locked`, `energy` and `level` were refreshed: about
+    /// Music plays: sound arrives and it is not a silence between or inside tracks. The only time
+    /// Auto judges the music, the music pushes Energy and the meter has something to show. A locked
+    /// beat is not needed: the loudness is there before the tempo is, and through every part without
+    /// a beat.
+    var hearsMusic: Bool { hearsSound && !sound.silent }
+
+    /// Called on the main actor after `bpm`, `locked`, `energy`, `sound` and `level` were refreshed: about
     /// ten times a second while listening, and once when listening stops.
     var onUpdate: (() -> Void)?
 
@@ -84,6 +100,14 @@ final class AudioTapListener: ObservableObject {
     var onSamples: (@Sendable ([Float], TimeInterval, Double) -> Void)? {
         didSet { sink.set(onSamples) }
     }
+
+    /// Called on the analysis queue (never the main thread, never the audio IO thread) the moment the
+    /// music stops (`true`) or comes back (`false`): within 10 ms of the listener knowing, not with
+    /// the next report to the screen. Only changes are told, starting from "not silent", and a
+    /// listener that closes in a silence ends it with `false`, so whoever holds the lights still
+    /// never keeps them so after listening stopped. A listener that gets no audio at all counts as
+    /// silence. Set it before `start`: a session takes the handler when it opens.
+    var onSilence: (@Sendable (Bool) -> Void)?
 
     /// Process taps exist from macOS 14.2.
     static var isSupported: Bool {
@@ -170,7 +194,8 @@ final class AudioTapListener: ObservableObject {
 
         generation += 1
         let current = generation
-        let opened = AudioTapSession(target: target, sink: sink, pipeline: pipeline) { [weak self] status in
+        let opened = AudioTapSession(target: target, sink: sink, pipeline: pipeline, onSilence: onSilence ?? { _ in }) {
+            [weak self] status in
             DispatchQueue.main.async {
                 MainActor.assumeIsolated { self?.receive(status, generation: current) }
             }
@@ -206,6 +231,9 @@ final class AudioTapListener: ObservableObject {
         if bpm != nil { bpm = nil }
         if locked { locked = false }
         if energy != 0 { energy = 0 }
+        heard = HeardSound()
+        bassPresent = false
+        if sound != .none { sound = .none }
         if wasOpen { onUpdate?() }
     }
 
@@ -220,6 +248,11 @@ final class AudioTapListener: ObservableObject {
         if bpm != tempo { bpm = tempo }
         if locked != status.locked { locked = status.locked }
         if energy != bass { energy = bass }
+        if heard.take(SoundReading(loudness: status.loudness, bass: status.bass, silent: status.silent)) {
+            // The flag first: whoever observes `sound` reads the two together.
+            bassPresent = heard.bassPresent
+            sound = heard.sound
+        }
         onUpdate?()
     }
 
@@ -363,8 +396,8 @@ private final class AudioSampleSink: @unchecked Sendable {
 ///
 /// `@unchecked Sendable`: `open` and `close` are called on the main thread and own the Core Audio
 /// identifiers. `ring` and `sampleRate` are set in `open` before the timer and the IOProc start
-/// and never change afterwards. `peak`, `lastAudio`, `lastStatus`, `started` and `heard` belong
-/// to `queue`.
+/// and never change afterwards. `peak`, `lastAudio`, `lastStatus`, `started`, `heard` and `silence`
+/// belong to `queue`.
 private final class AudioTapSession: @unchecked Sendable {
     struct Status: Sendable {
         var level: Double
@@ -375,6 +408,12 @@ private final class AudioTapSession: @unchecked Sendable {
         var locked: Bool
         /// 0…1 bass against its recent peak.
         var energy: Double
+        /// True loudness in dBFS: RMS over the last second of sound.
+        var loudness: Double
+        /// True level below 150 Hz in dBFS: RMS over the last half second of sound.
+        var bass: Double
+        /// Nothing is playing, or no audio buffers arrive at all.
+        var silent: Bool
     }
 
     let target: AudioTapTarget
@@ -383,6 +422,8 @@ private final class AudioTapSession: @unchecked Sendable {
     private let sink: AudioSampleSink
     private let pipeline: AudioBeatPipeline
     private let onStatus: @Sendable (Status) -> Void
+    /// Told on `queue` when a silence begins or ends; see `AudioTapListener.onSilence`.
+    private let onSilence: @Sendable (Bool) -> Void
     private let queue = DispatchQueue(label: "rays.audio-tap.analysis", qos: .userInitiated)
     private var ring: AudioSampleRing?
     private var timer: DispatchSourceTimer?
@@ -397,13 +438,17 @@ private final class AudioTapSession: @unchecked Sendable {
     private var lastStatus: TimeInterval = 0
     /// What the beat analysis said after the latest block of audio.
     private var heard = AudioAnalysisStatus(bpm: nil, locked: false, level: 0, energy: 0)
+    /// The silence last told to `onSilence`, so it hears about changes only.
+    private var silence = SilenceEdges()
 
     init(
-        target: AudioTapTarget, sink: AudioSampleSink, pipeline: AudioBeatPipeline, onStatus: @escaping @Sendable (Status) -> Void
+        target: AudioTapTarget, sink: AudioSampleSink, pipeline: AudioBeatPipeline,
+        onSilence: @escaping @Sendable (Bool) -> Void, onStatus: @escaping @Sendable (Status) -> Void
     ) {
         self.target = target
         self.sink = sink
         self.pipeline = pipeline
+        self.onSilence = onSilence
         self.onStatus = onStatus
     }
 
@@ -495,11 +540,15 @@ private final class AudioTapSession: @unchecked Sendable {
     }
 
     /// Stops and removes everything, in the reverse order of `open()`, then waits for the
-    /// analysis queue: no `onSamples` call is made after this returns. Main thread; must not be
-    /// called from an `onSamples` handler.
+    /// analysis queue: no `onSamples` call is made after this returns, and a silence that was told
+    /// to `onSilence` has been ended there. Main thread; must not be called from an `onSamples` or
+    /// `onSilence` handler.
     func close() {
         releaseHardware()
-        queue.sync {}
+        // After the last drain, on its queue: the end of the silence is the last thing told.
+        queue.sync {
+            if let ended = silence.close() { onSilence(ended) }
+        }
     }
 
     /// IOProc stopped, IOProc destroyed, aggregate device destroyed, tap destroyed.
@@ -591,7 +640,8 @@ private final class AudioTapSession: @unchecked Sendable {
     }
 
     /// Empties the ring, runs the beat analysis on the samples (which sends the beats to the
-    /// timeline), hands the samples on, and reports the level and the tempo ten times a second.
+    /// timeline), hands the samples on, tells `onSilence` when a silence begins or ends, and reports
+    /// the level and the tempo ten times a second.
     private func drain() {
         let now = ProcessInfo.processInfo.systemUptime
         if let chunk = ring?.read() {
@@ -606,17 +656,22 @@ private final class AudioTapSession: @unchecked Sendable {
             heard = pipeline.process(chunk.samples, at: chunk.time, sampleRate: sampleRate)
             sink.deliver(chunk.samples, chunk.time, sampleRate)
         }
-        guard now - lastStatus >= 0.1 else { return }
-        lastStatus = now
         // Silence still arrives as buffers of zeros. No buffers at all for a second (1.5 s after
         // the start) means the tap is not running.
         let quiet = now - (lastAudio ?? started)
         let receiving = lastAudio == nil ? quiet < 1.5 : quiet < 1
-        // Without buffers the analysis stands still at its last answer: nothing is locked then.
+        // The fast path, every 10 ms: the same answer the report below carries as `silent`, told
+        // only when it changes.
+        if let changed = silence.take(!receiving || heard.silent) { onSilence(changed) }
+        guard now - lastStatus >= 0.1 else { return }
+        lastStatus = now
+        // Without buffers the analysis stands still at its last answer: nothing is locked then, and
+        // nothing plays. The loudness and the bass stay where the music left them, as in a silence.
         onStatus(
             Status(
                 level: Self.meter(peak), receiving: receiving, bpm: heard.bpm, locked: receiving && heard.locked,
-                energy: receiving ? heard.energy : 0))
+                energy: receiving ? heard.energy : 0, loudness: heard.loudness, bass: heard.bass,
+                silent: !receiving || heard.silent))
         peak = 0
     }
 

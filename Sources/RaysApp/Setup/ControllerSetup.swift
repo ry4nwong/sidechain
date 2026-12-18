@@ -207,6 +207,7 @@ private struct AudioListenStatusBody: View {
             }
             offsetSetting
             energySetting
+            stillSetting
             AutoScenesSetup(tap: tap)
             Text(
                 String(
@@ -295,7 +296,21 @@ private struct AudioListenStatusBody: View {
                 Text(energyText).font(small).monospacedDigit().foregroundStyle(Theme.secondary)
             }
             Text(
-                "Loud bass pushes Energy up by itself, so a drop gets more intense and a breakdown calms down. Your Energy fader stays where you put it. Off: only the fader counts."
+                "Loud music pushes Energy up by itself: nothing in a breakdown, all of this amount in a drop. Your Energy fader stays where you put it. Off: only the fader counts."
+            )
+            .font(note).foregroundStyle(Theme.tertiary).fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private var stillSetting: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Toggle(
+                String(localized: "Hold still when the music stops"),
+                isOn: Binding(get: { model.prefs.stillInSilence }, set: { model.setStillInSilence($0) })
+            )
+            .font(small)
+            Text(
+                "When you cut the music or a track ends, the lights ease to a dim, still glow and the laser goes dark, instead of flashing on with no sound. Turn it off to try scenes without music."
             )
             .font(note).foregroundStyle(Theme.tertiary).fixedSize(horizontal: false, vertical: true)
         }
@@ -348,15 +363,16 @@ private struct AudioListenStatusBody: View {
         return ms < 0 ? String(localized: "\(size) ms earlier") : String(localized: "\(size) ms later")
     }
 
-    /// "40 %", and how strong the music's bass is right now while the beat is locked.
+    /// "40 %", and while music plays how much of it the music adds right now: nothing below "Build
+    /// starts at", all of it from "Drop starts at" (`AppModel.musicEnergyBoost`).
     private var energyText: String {
         let percent = Int((model.prefs.audioEnergyAmount * 100).rounded())
         if percent == 0 { return String(localized: "Off") }
         // The percent sign stays out of the localized text: there it would be a format character.
         let amount = "\(percent) %"
-        guard tap.locked else { return amount }
-        let now = "\(Int((tap.energy * 100).rounded())) %"
-        return String(localized: "\(amount) · music now \(now)")
+        guard model.autoScenesHearing else { return amount }
+        let now = "\(Int((model.musicEnergyBoost * 100).rounded())) %"
+        return String(localized: "\(amount) · adding \(now) now")
     }
 }
 

@@ -18,6 +18,18 @@ public final class LightEngine: @unchecked Sendable {
     /// The momentary accent auto-releases after this long; it needs a fresh press to fire again.
     public static let accentMaxHold: TimeInterval = 2
     public static let accentRelease: TimeInterval = 0.08
+    /// Stillness: when the music stops the lights ease to the still glow over this long…
+    public static let stillFadeIn: TimeInterval = 0.3
+    /// …and back to the scene over this long when it returns.
+    public static let stillFadeOut: TimeInterval = 0.08
+    /// Level of the still glow, 0…1 before the masters.
+    public static let stillLevel = 0.22
+    /// A group darker than this has no hue to remember for the glow.
+    static let stillColorThreshold = 0.02
+    /// Seconds over which the scene's own brightness is remembered for the ceiling of the still glow.
+    static let stillPeakMemory = 4.0
+    /// From this much stillness on, a laser look is not lit.
+    static let stillLaserCutoff = 0.5
 
     public let queue = DispatchQueue(label: "io.github.gasparoff.rays.engine", qos: .userInteractive)
     /// Receives every snapshot, on `queue`: hop to the main thread yourself (see `LatestMailbox`).
@@ -54,6 +66,18 @@ public final class LightEngine: @unchecked Sendable {
     private var smoothedEnergy = 0.5
     /// 0…1 added to the Energy fader before smoothing (see `setEnergyBoost`). Never saved, never in the snapshot.
     private var energyBoost = 0.0
+    /// The listener hears nothing (see `setSilence`), and silence holds the lights still (see
+    /// `setStillInSilence`). Both off until the app says otherwise.
+    private var silent = false
+    private var stillInSilence = false
+    /// 0 = the scene as it is, 1 = the still glow; eased between the two in `advanceStillness`.
+    private var stillness = 0.0
+    /// Per group of the frame (`cache.rig`): the hue the scene last gave it, brightest channel at 1;
+    /// black = none yet. Sized when the patch changes, written in place on the frame path.
+    private var stillHues: [LightColor] = []
+    /// The brightest any light of the scene was lately (see `stillPeakMemory`): the still glow is never
+    /// brighter than that, so a scene that keeps the lights very low stays that low in silence.
+    private var stillPeak = 0.0
     private var lastTick: TimeInterval?
     private var master = 0.8
     private var levels = ShowSettings() {
@@ -112,6 +136,13 @@ public final class LightEngine: @unchecked Sendable {
     /// Per patched fixture: this frame's control bytes (nil without control channels). Kept between
     /// frames so only the lasers' own bytes are allocated each frame.
     private var laserControls: [[UInt8]?] = []
+    /// The patched fixture mirrored to a light outside the DMX wire, and where its colour goes each
+    /// frame (see `setMirror`). The sink is only ever called on `queue`.
+    private var mirrorFixture: UUID?
+    private var mirrorSink: (@Sendable (RGB8) -> Void)?
+    /// Index of the mirrored fixture in `cache.slots`, and so in the frame's visuals; nil when it is not
+    /// in the shown patch. Looked up when the patch or the mirror changes, never per frame.
+    private var mirrorSlot: Int?
     private let runsTimer: Bool
 
     /// `runsTimer: false` lets tests drive frames manually with `stepForTesting()`.
@@ -157,6 +188,8 @@ public final class LightEngine: @unchecked Sendable {
     /// `effects` comes from the gate's stop transition (black frames while still armed).
     private func stopLocked(_ effects: OutputGate.Effects) {
         perform(effects)
+        // No frame follows: the mirrored light must not stay on its last colour.
+        mirrorSink?(.black)
         timer?.cancel()
         timer = nil
         output.close()
@@ -331,6 +364,17 @@ public final class LightEngine: @unchecked Sendable {
     /// its saved value and `EngineSnapshot.energy` do not change. 0 switches it off.
     public func setEnergyBoost(_ v: Double) { queue.async { self.energyBoost = clamp01(v) } }
 
+    /// The listener hears nothing (`true`) or hears sound again (`false`). Alone it changes nothing:
+    /// the lights hold still only while `setStillInSilence` is on too. Callable from any thread, also
+    /// straight from the audio analysis queue.
+    public func setSilence(_ silent: Bool) { queue.async { self.silent = silent } }
+
+    /// "Hold still when the music stops". While on and `setSilence(true)`, every group eases over
+    /// `stillFadeIn` to a steady glow at `stillLevel` in the hue the scene last gave it, with no white,
+    /// and laser looks are not lit; the scene is back `stillFadeOut` after the sound. Stop stays dark, and
+    /// Blackout, the masters, the group commands, the accent and setup tests work as always. Off by default.
+    public func setStillInSilence(_ on: Bool) { queue.async { self.stillInSilence = on } }
+
     public func setSubdivision(_ s: Subdivision, immediate: Bool = false) {
         queue.async {
             self.params.subdivision = s
@@ -427,6 +471,25 @@ public final class LightEngine: @unchecked Sendable {
     /// patched laser while set, also with the show stopped. Blackout still zeroes everything, and master 0
     /// or the group at 0 still closes the on/off channels. nil returns to the look.
     public func setLaserBench(_ bytes: [UInt8]?) { queue.async { self.laserBench = bytes } }
+
+    // MARK: Mirror
+
+    /// Mirrors one patched fixture to a light outside the DMX wire. Every tick `sink` gets the
+    /// colour the engine composed for that fixture (master, group fader, Energy, overrides, Stop
+    /// and Blackout already applied), or black when lights are not wanted. Called on the engine
+    /// queue: it must return at once. Pass a nil sink to stop.
+    ///
+    /// Lights are wanted while the output is asked for or armed (no DMX interface is needed for
+    /// that), the patch is valid and confirmed and the engine runs. A nil `id`, or one that is not in
+    /// the patch, is black. When the engine stops (sleep, quit) the sink gets black once more.
+    /// This call itself never calls a sink, neither the new one nor the one it replaces.
+    public func setMirror(fixture id: UUID?, sink: (@Sendable (RGB8) -> Void)?) {
+        queue.async {
+            self.mirrorFixture = id
+            self.mirrorSink = sink
+            self.mirrorSlot = self.mirrorSlotLocked()
+        }
+    }
 
     /// Set by the beat-source owner while an external grid (XDJ / Beat Link) drives the Link
     /// timeline. With it, or with Link peers, scene changes are quantised.
@@ -643,12 +706,14 @@ public final class LightEngine: @unchecked Sendable {
         let energyTarget = clamp01(params.energy + energyBoost)
         if dt > 0 { smoothedEnergy += (energyTarget - smoothedEnergy) * (1 - exp(-dt / Self.energySmoothing)) }
         if !smoothedEnergy.isFinite { smoothedEnergy = energyTarget }
+        advanceStillness(dt: dt)
         sequencer.advance(beat: beat, bpm: t.bpm, now: now, gridTrusted: gridTrusted(t))
         if let s = sequencer.targetScene { lastScene = s }
         previewBlendActive = false
         if let test = gate.diagnostic { return diagnosticFrame(test.color, test.target) }
         // Custom looks and program tracks are rendered inside the sequencer layers (fades, Stop).
         var rig = sequencer.render(beat: beat, energy: smoothedEnergy, now: now, rig: cache.rig.spatial)
+        holdStill(&rig, dt: dt)
         let accent = accentEnvelope(now: now) * levels.accentLevel
         if accent > 0 {
             // Deliberately above Stop: a blinder hit out of a stopped, dark room is a classic move.
@@ -662,6 +727,69 @@ public final class LightEngine: @unchecked Sendable {
             if progress >= 1 { restoreFrom = nil }
         }
         return rig
+    }
+
+    /// Moves `stillness` towards 1 while silence holds the lights still, towards 0 otherwise: linear in
+    /// time, `stillFadeIn` up and `stillFadeOut` down. Runs every frame, also during a setup test.
+    private func advanceStillness(dt: TimeInterval) {
+        guard dt > 0, dt.isFinite else { return }
+        if silent && stillInSilence {
+            stillness = min(1, stillness + dt / Self.stillFadeIn)
+        } else {
+            stillness = max(0, stillness - dt / Self.stillFadeOut)
+        }
+    }
+
+    /// Stillness on the scene frame, before the accent and the group commands.
+    ///
+    /// Remembers each group's hue while the scene plays freely (`stillness` 0), from frames brighter
+    /// than `stillColorThreshold`; a group that has none yet takes its first one even while still, so a
+    /// scene started in silence gives the glow its colour. Then mixes the frame towards the still frame
+    /// by `stillness`: every RGB segment at `stillLevel` (or at the scene's own recent peak when that is
+    /// lower, see `stillPeak`) in its group's hue, white and COBs at 0. A
+    /// group without a hue takes the mean of the others, and is dark when there is none. With no scene
+    /// playing (Stop) the still frame is dark. Everything is written in place: nothing is allocated.
+    private func holdStill(_ rig: inout RigFrame, dt: TimeInterval) {
+        let remembered = min(rig.groups.count, stillHues.count)
+        // How bright the scene itself is: falls slowly while it plays freely, only rises while still
+        // (a scene started in silence shows what it reaches within its first beats).
+        var brightest = 0.0
+        for group in rig.groups {
+            for c in group.light.rgb { brightest = max(brightest, c.peak) }
+        }
+        if !brightest.isFinite { brightest = 0 }
+        let kept = stillness <= 0 && dt > 0 ? stillPeak * exp(-dt / Self.stillPeakMemory) : stillPeak
+        stillPeak = max(brightest, kept.isFinite ? kept : 0)
+        for g in 0..<remembered where stillness <= 0 || stillHues[g].peak <= 0 {
+            var r = 0.0, green = 0.0, b = 0.0, brightest = 0.0
+            for c in rig.groups[g].light.rgb {
+                r += c.r
+                green += c.g
+                b += c.b
+                brightest = max(brightest, c.peak)
+            }
+            let top = max(r, green, b)
+            if brightest >= Self.stillColorThreshold, top.isFinite, top > 0 {
+                stillHues[g] = LightColor(r / top, green / top, b / top)
+            }
+        }
+        guard stillness > 0 else { return }
+        let level = sequencer.targetScene == nil ? 0 : min(Self.stillLevel, stillPeak)
+        var r = 0.0, green = 0.0, b = 0.0
+        for g in 0..<remembered {
+            r += stillHues[g].r
+            green += stillHues[g].g
+            b += stillHues[g].b
+        }
+        let top = max(r, green, b)
+        let shared = top > 0 ? LightColor(r / top, green / top, b / top).scaled(level) : .black
+        for g in rig.groups.indices {
+            let glow = g < remembered && stillHues[g].peak > 0 ? stillHues[g].scaled(level) : shared
+            for i in rig.groups[g].light.rgb.indices {
+                rig.groups[g].light.rgb[i] = rig.groups[g].light.rgb[i].mixed(with: glow, stillness)
+            }
+            for i in rig.groups[g].light.cob.indices { rig.groups[g].light.cob[i] *= 1 - stillness }
+        }
     }
 
     /// Masters and overrides resolved against the group order of the frames (`cache.rig`).
@@ -706,9 +834,11 @@ public final class LightEngine: @unchecked Sendable {
     /// still applies blackout and the scale gate); otherwise the look rendered with the tick's beat, the
     /// smoothed Energy and the colour of the fixture's group. The look is lit while a scene plays (never
     /// after Stop, not even during its fade), the fixture's output scale is above 0 and its gate allows
-    /// it: `.always`, or `.followScene` with the group brighter than `laserFollowThreshold`. During a
-    /// setup test the test frame decides instead of the scene: the laser is lit only where the test
-    /// lights its group. Without a look there are no control bytes: the profile defaults go out.
+    /// it: `.always`, or `.followScene` with the group brighter than `laserFollowThreshold`. A look is
+    /// not lit while silence holds the lights still (`stillness` at `stillLaserCutoff` or above). During
+    /// a setup test the test frame decides instead of the scene and of stillness: the laser is lit only
+    /// where the test lights its group. Without a look there are no control bytes: the profile defaults
+    /// go out.
     private func laserControlsLocked(rig: RigFrame, beat: Double, diagnostic: Bool) -> [[UInt8]?] {
         if hasQueuedLaserLook, sequencer.pendingScene == nil {
             laserLook = queuedLaserLook
@@ -717,6 +847,10 @@ public final class LightEngine: @unchecked Sendable {
         }
         guard cache.hasControls, showsRealPatch else { return [] }
         let playing = diagnostic || sequencer.targetScene != nil
+        let heldStill = !diagnostic && stillness >= Self.stillLaserCutoff
+        // What the still glow adds to a group's brightness on its way in: a look that follows the
+        // scene must follow the scene, not the glow that silence fades in over a dark moment.
+        let glow = diagnostic || sequencer.targetScene == nil ? 0 : stillness * min(Self.stillLevel, stillPeak)
         for i in cache.controlProfiles.indices {
             guard let profile = cache.controlProfiles[i] else { continue }
             if let bench = laserBench {
@@ -743,7 +877,9 @@ public final class LightEngine: @unchecked Sendable {
             }
             let scale = outputScale(group: cache.groups[i], diagnostic: diagnostic)
             let follows = diagnostic || look.gate == .followScene
-            let lit = playing && scale > 0 && !gate.blackout && (!follows || brightness > Self.laserFollowThreshold)
+            let lit =
+                playing && !heldStill && scale > 0 && !gate.blackout
+                && (!follows || brightness - glow > Self.laserFollowThreshold)
             laserControls[i] = look.bytes(
                 profile: profile, beat: beat, energy: smoothedEnergy, sceneColor: laserColors[i], lit: lit)
         }
@@ -808,6 +944,7 @@ public final class LightEngine: @unchecked Sendable {
         let shadowFrames = compose(
             cache.shadow, groups: cache.shadowGroups, ids: cache.shadowIDs, rig: rig, diagnostic: diagnostic)
         let visuals = visualsLocked(real: real, shadow: shadowFrames, live: gate.armed && sending)
+        if let sink = mirrorSink { sink(mirrorColorLocked(visuals)) }
         publish(
             snapshotLocked(
                 visuals: visuals, now: now, beat: beat, tempo: t, readiness: readiness, target: target, sending: sending))
@@ -828,6 +965,9 @@ public final class LightEngine: @unchecked Sendable {
             var group: Int
             var groupID: RigGroupID
             var position: StagePoint
+            /// The group's drawing hints, for the stage.
+            var rotation: Double
+            var scale: Double
             var universe: Int
             var address: Int
             /// A patched fixture whose profile has control channels: the preview gets its composed bytes.
@@ -875,7 +1015,8 @@ public final class LightEngine: @unchecked Sendable {
                     previewOnly: previewOnly, id: previewOnly ? "preview-\(group.id.rawValue)" : f.id.uuidString,
                     label: f.label, profileID: f.profileID, profile: profile,
                     port: PortAddress(f.universe), role: Self.role(of: group), group: groups[i], groupID: group.id,
-                    position: positions?[i] ?? group.position, universe: f.universe, address: f.address,
+                    position: positions?[i] ?? group.position, rotation: group.rotation, scale: group.scale,
+                    universe: f.universe, address: f.address,
                     hasControls: !previewOnly && profile?.hasControls == true)
             }
         }
@@ -886,12 +1027,15 @@ public final class LightEngine: @unchecked Sendable {
         c.hasControls = c.controlProfiles.contains { $0 != nil }
         laserColors = Array(repeating: .black, count: patch.fixtures.count)
         laserControls = Array(repeating: nil, count: patch.fixtures.count)
+        stillHues = Array(repeating: .black, count: rig.black.groups.count)
+        stillPeak = 0
         let all =
             (shown ? slots(patch, groups: c.groups, positions: rig.fixturePositions, previewOnly: false) : [])
             + slots(shadow.patch, groups: shadow.groups, positions: nil, previewOnly: true)
         c.slots = all.enumerated().sorted { ($0.element.group, $0.offset) < ($1.element.group, $1.offset) }.map(\.element)
         let moved = rig.spatial != cache.rig.spatial
         cache = c
+        mirrorSlot = mirrorSlotLocked()
         if moved {
             // Looks are compiled for one rig: compile the playing ones again, off the 30 Hz path.
             sequencer.retarget(rig.spatial)
@@ -930,9 +1074,36 @@ public final class LightEngine: @unchecked Sendable {
                     id: slot.id, label: slot.label, profileID: slot.profileID, role: slot.role, universe: slot.universe,
                     address: slot.address, rgb: levels.rgb, cob: levels.cob,
                     status: slot.previewOnly ? .previewOnly : (live ? .live : .off), group: slot.groupID,
-                    position: slot.position, appearance: slot.profile?.appearance, channels: channels))
+                    position: slot.position, appearance: slot.profile?.appearance, channels: channels,
+                    rotation: slot.rotation, scale: slot.scale))
         }
         return visuals
+    }
+
+    /// Where the mirrored fixture stands in `cache.slots`; nil without one or when it is not in the shown patch.
+    private func mirrorSlotLocked() -> Int? {
+        guard let id = mirrorFixture?.uuidString else { return nil }
+        return cache.slots.firstIndex { !$0.previewOnly && $0.id == id }
+    }
+
+    /// The mirrored fixture's colour in this frame's `visuals` (index-aligned with `cache.slots`): the
+    /// mean of its RGB segments as decoded from the bytes composed for DMX, so every fader, override,
+    /// Stop and Blackout is already in it. White and COB levels are left out. Black when the fixture is
+    /// not in the shown patch, has no RGB channel, or lights are not wanted: output neither asked for
+    /// nor armed, patch not confirmed, or the engine stopped (sleep, quit).
+    private func mirrorColorLocked(_ visuals: [FixtureVisual]) -> RGB8 {
+        guard let i = mirrorSlot, i < visuals.count, gate.running, gate.wantsOutput, showsRealPatch, patchConfirmed
+        else { return .black }
+        let rgb = visuals[i].rgb
+        guard !rgb.isEmpty else { return .black }
+        var r = 0.0, g = 0.0, b = 0.0
+        for c in rgb {
+            r += c.r
+            g += c.g
+            b += c.b
+        }
+        let n = Double(rgb.count)
+        return RGB8(red: r / n, green: g / n, blue: b / n)
     }
 
     /// Zero frames, three times. Only called when the gate disarms an armed output.
@@ -963,6 +1134,7 @@ public final class LightEngine: @unchecked Sendable {
         s.sceneLook = sequencer.currentSceneLook
         s.sceneBeatAnchor = sequencer.currentSceneBeatAnchor
         s.laserLookID = laserLook?.id
+        s.still = silent && stillInSilence
         s.levels = levels
         s.accentLevel = levels.accentLevel
         s.accentActive = (accentOn || accentReleaseFrom != nil) && !gate.blackout

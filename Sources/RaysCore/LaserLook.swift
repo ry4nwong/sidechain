@@ -173,7 +173,7 @@ public struct LaserLook: Codable, Equatable, Identifiable, Sendable {
 
     // MARK: Starter looks
 
-    /// Three looks to start from, written for the Ehaho L2600 in 34-channel mode (`ehaho.l2600-34ch`):
+    /// Three looks to start from and one that keeps the laser dark, written for the Ehaho L2600 in 34-channel mode (`ehaho.l2600-34ch`):
     /// CH4 pattern, CH5 zoom, CH6 rotation, CH12 colour of layer A. Layer B stays off. They are guesses
     /// from the manual, meant to be tuned on the real unit. Their ids never change.
     public static let starters: [LaserLook] = [
@@ -199,6 +199,8 @@ public struct LaserLook: Codable, Equatable, Identifiable, Sendable {
                 6: .energy(low: 224, high: 255),
                 12: .fixed(176),
             ]),
+        // No laser at all: for the pads that should leave the room to the other lights.
+        LaserLook(id: starterID(4), name: "Off", gate: .off, controls: [:]),
     ]
 
     private static func starterID(_ n: Int) -> UUID {

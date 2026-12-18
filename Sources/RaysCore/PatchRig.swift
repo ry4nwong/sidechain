@@ -134,7 +134,7 @@ public struct PatchRig: Equatable, Sendable {
 
     /// The light that stands in for an empty group: the TRI 180 for a triangle, otherwise a preview-only
     /// profile of the shape (a bar with four zones, a strip with eight, a two-cell blinder, an RGBW lamp,
-    /// an RGB lamp drawn as a laser housing).
+    /// an RGB lamp drawn as a laser housing, a one-colour rope drawn as an arch).
     /// Its channels carry colour and white only: no strobe, macro or program channel exists to light.
     public static func placeholder(for shape: FixtureShape?) -> FixtureProfile {
         let kind = shape ?? .par
@@ -155,6 +155,10 @@ public struct PatchRig: Equatable, Sendable {
             zones = .horizontal
         case .laser:
             // A stand-in only: one RGB zone, no control channels, so nothing here can start a laser.
+            channels = rgb(1)
+            zones = nil
+        case .arch:
+            // A rope shows one colour along its whole length.
             channels = rgb(1)
             zones = nil
         case .par, .wash, .spot, .movingHead, .generic:

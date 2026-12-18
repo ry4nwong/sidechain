@@ -138,6 +138,8 @@ cat > "$APP/Contents/Info.plist" <<EOF
   <string>RAYS uses the local network to find your DMX interface and send it light data (Art-Net or sACN), to detect Pro DJ Link consoles and to stay in time with other apps through Ableton Link.</string>
   <key>NSAudioCaptureUsageDescription</key>
   <string>RAYS listens to the music this Mac is playing to keep the lights in time. Nothing is recorded or sent anywhere.</string>
+  <key>NSBluetoothAlwaysUsageDescription</key>
+  <string>RAYS uses Bluetooth to send colours to an LED strip controller you choose. It does not look for or talk to any other device.</string>
   <key>NSHumanReadableCopyright</key><string>© Manuel Gasparini. MIT source; includes Ableton Link © Ableton AG (GPLv2+).</string>
 </dict>
 </plist>

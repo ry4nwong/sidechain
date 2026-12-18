@@ -112,8 +112,7 @@ struct TopBar: View {
                     value: TempoWording.status(s.tempo, source: model.prefs.beatSource, xdj: xdj, listen: model.audioTap),
                     color: tempoColor(s.tempo))
             }
-            StatusPill(title: String(localized: "Lights"), value: dmxText(s), color: dmxColor(s))
-                .help(s.readiness.message)
+            LightsStatusPill(light: model.bluetoothLight, snapshot: s, text: dmxText(s), color: dmxColor(s))
             Button {
                 layout.editing.toggle()
             } label: {
@@ -201,6 +200,23 @@ struct TopBar: View {
 }
 
 /// Always in the top bar, whatever the layout: Esc engages it from anywhere, B or a click resumes.
+/// The Lights pill of the top bar. With lights on and no DMX interface, a connected Bluetooth light is
+/// what is lit: the pill says so instead of "Reconnecting…".
+private struct LightsStatusPill: View {
+    @EnvironmentObject private var model: AppModel
+    @ObservedObject var light: BluetoothLightService
+    let snapshot: EngineSnapshot
+    let text: String
+    let color: Color
+
+    var body: some View {
+        let bluetooth = !snapshot.armed && snapshot.outputRequested && model.bluetoothLightReady
+        let shown = snapshot.blackout ? "Blackout" : String(localized: "Bluetooth only")
+        StatusPill(title: String(localized: "Lights"), value: bluetooth ? shown : text, color: bluetooth ? Theme.good : color)
+            .help(snapshot.readiness.message)
+    }
+}
+
 struct TopBlackoutButton: View {
     let blackout: Bool
     let action: () -> Void
@@ -466,6 +482,8 @@ struct StagePanel: View {
                     )
                     .foregroundStyle(isLive ? Theme.good : Theme.lavender)
                 Text(stageCaption(s)).font(.system(size: 12)).foregroundStyle(Theme.secondary)
+                // Only while a scene would be moving: after Stop and in a blackout the stage is dark anyway.
+                StillNote(still: s.still && !s.stopped && !s.blackout)
                 if selected.isEmpty && !s.isDemo {
                     Spacer(minLength: 8)
                     Text("Click a light to control it · ⇧ for more")
@@ -506,6 +524,37 @@ struct StagePanel: View {
     private func stageCaption(_ s: EngineSnapshot) -> String {
         if s.isDemo { return String(localized: "No lights set up") }
         return s.armed ? String(localized: "Same colors on the lights") : String(localized: "Lights off")
+    }
+}
+
+/// Says on the stage why the lights do not move: Listen hears no music and the engine holds them
+/// still (`EngineSnapshot.still`, "Hold still when the music stops").
+///
+/// The lights react to a silence at once; the note waits a moment, so the short gaps inside a sparse
+/// track do not make it blink.
+private struct StillNote: View {
+    let still: Bool
+    @State private var shown = false
+
+    var body: some View {
+        // Always there, so the task below has a view to belong to while the note is hidden.
+        HStack(spacing: 0) {
+            if shown {
+                Text("No sound · lights hold still")
+                    .font(.system(size: 12)).foregroundStyle(Theme.warn).lineLimit(1)
+                    .help(
+                        "Listen hears no music, so the lights hold a dim, still glow. Play a track, or turn off “Hold still when the music stops” in Setup › Controller to try scenes without music."
+                    )
+            }
+        }
+        .task(id: still) {
+            guard still else {
+                shown = false
+                return
+            }
+            try? await Task.sleep(for: .milliseconds(700))
+            if !Task.isCancelled { shown = true }
+        }
     }
 }
 
@@ -574,8 +623,17 @@ struct SceneGrid: View {
     @State private var bankName = ""
     @State private var bankToDelete: SceneBankInfo?
 
+    /// The keys of the bank a new bank would start from, as `SceneBankInfo.keyRange` writes them
+    /// (House when no bank is being created).
+    private var newBankKeys: String {
+        guard case .create(let origin) = bankEditor else { return SceneBankInfo.house.keyRange }
+        return (SceneBankInfo.builtIn.first { $0.id == origin } ?? .house).keyRange
+    }
+
     var body: some View {
         let s = live.snapshot
+        let bank = model.sceneBankInfo
+        let keys = bank.keyRange
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 10) {
                 SectionLabel("Scenes")
@@ -617,27 +675,28 @@ struct SceneGrid: View {
                     }
                     .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
                     .disabled(!store.canAddSceneBank)
-                    .help("New bank: its six pads start from the House or Club scenes and you edit them as you like.")
+                    .help("New bank: its pads start from the House or EDM scenes and you edit them as you like.")
                     .accessibilityLabel("New bank")
                 }
                 .padding(3)
                 .background(RoundedRectangle(cornerRadius: Theme.Radius.control).fill(Theme.panel))
                 .overlay(RoundedRectangle(cornerRadius: Theme.Radius.control).strokeBorder(Theme.stroke))
                 .help(
-                    "Choose a bank, then a scene. Switching banks keeps the current scene playing and doesn't change the BPM. Keys 1–6 and the Xone pads follow the selected bank."
+                    "Choose a bank, then a scene. Switching banks keeps the current scene playing and doesn't change the BPM. Keys \(keys) and the Xone pads follow the selected bank."
                 )
                 Spacer()
-                Text("1–6 · Xone").font(.system(size: 10)).foregroundStyle(Theme.tertiary)
+                Text(verbatim: "\(keys) · Xone").font(.system(size: 10)).foregroundStyle(Theme.tertiary)
             }
             HStack(spacing: 12) {
-                ForEach(Array(SceneID.allCases.enumerated()), id: \.element) { index, scene in
+                // The pads the bank shows: six in House, Breakdown, Build and Drop in the EDM bank.
+                ForEach(Array(bank.pads.enumerated()), id: \.element) { index, scene in
                     let saved = store.preset(scene, bank: model.sceneBank)
                     let active =
                         model.presetLook(scene).map { model.activeCustomSceneID == $0.id }
                         ?? (model.activeCustomSceneID == nil && s.scene == scene)
                     SceneCard(
                         scene: scene, modified: model.presetScene(scene), customized: saved != nil,
-                        subtitle: FactoryScenes.subtitle(for: scene, in: model.sceneBankInfo),
+                        subtitle: FactoryScenes.subtitle(for: scene, in: bank),
                         shortcut: index + 1,
                         selected: active && !s.stopped && s.pendingScene == nil,
                         pending: active && s.pendingScene == scene,
@@ -684,7 +743,7 @@ struct SceneGrid: View {
         } message: {
             Text(
                 bankEditor?.isCreate == true
-                    ? String(localized: "Keys 1–6 and the Xone pads play its six scenes. Edit each pad with the pencil.")
+                    ? String(localized: "Keys \(newBankKeys) and the Xone pads play its scenes. Edit each pad with the pencil.")
                     : String(localized: "The scenes of the bank stay as they are."))
         }
         .confirmationDialog(
@@ -697,7 +756,7 @@ struct SceneGrid: View {
             }
             Button("Cancel", role: .cancel) { bankToDelete = nil }
         } message: {
-            Text("Its six pads and their edits will be removed. Your personal scenes stay.")
+            Text("Its pads and their edits will be removed. Your personal scenes stay.")
         }
     }
 }
@@ -814,8 +873,16 @@ struct PendingCountdownRing: View {
 
 struct ControlBar: View {
     @EnvironmentObject private var model: AppModel
+
+    var body: some View { ControlBarContent(light: model.bluetoothLight) }
+}
+
+/// Observes the Bluetooth light as well, so the bar shows lights on when it is the only light that is lit.
+private struct ControlBarContent: View {
+    @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var live: LiveState
     @EnvironmentObject private var faders: LiveFaderStore
+    @ObservedObject var light: BluetoothLightService
 
     var body: some View {
         let s = live.snapshot
@@ -824,7 +891,8 @@ struct ControlBar: View {
                 master: model.prefs.master, energy: model.prefs.energy,
                 show: model.showSettings, faderSetup: model.faderSetup,
                 faders: faders.layout.visible(in: model.faderSetup), blackout: s.blackout, armed: s.armed,
-                outputRequested: s.outputRequested, live: s.isLive, readiness: s.readiness),
+                outputRequested: s.outputRequested, live: s.isLive, readiness: s.readiness,
+                bluetooth: s.outputRequested && model.bluetoothLightReady),
             onMaster: model.setMaster, onWhite: model.setWhiteLevel, onEnergy: model.setEnergy,
             onLevel: { model.setLevel(group: $0, $1) }, onOutput: model.toggleOutput,
             onBuild: model.setBuildDropHeld, onFlash: model.engine.setAccent)

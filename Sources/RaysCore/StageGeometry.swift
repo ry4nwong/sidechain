@@ -13,14 +13,30 @@ public struct StageFixtureSpec: Equatable, Sendable {
     public var large: Bool
     /// Position on the stage canvas (`FixtureVisual.position`); nil keeps the classic row.
     public var position: StagePoint?
+    /// Drawing hint of the light's group (`RigGroup.rotation`): degrees the beams of a laser are turned
+    /// clockwise about its aperture. 0 keeps them opening towards the viewer.
+    public var rotation: Double
+    /// Drawing hint of the light's group (`RigGroup.scale`): factor on the light's drawn size.
+    public var scale: Double
 
-    public init(appearance: FixtureAppearance, zones: Int, cobs: Int, large: Bool = false, position: StagePoint? = nil) {
+    public init(
+        appearance: FixtureAppearance, zones: Int, cobs: Int, large: Bool = false, position: StagePoint? = nil,
+        rotation: Double = 0, scale: Double = 1
+    ) {
         self.appearance = appearance
         self.zones = max(0, zones)
         self.cobs = max(0, cobs)
         self.large = large
         self.position = position
+        self.rotation = rotation
+        self.scale = scale
     }
+
+    /// `scale` as it is drawn: kept within 0.25…4; 1 for anything that is not a positive number.
+    var sizeFactor: CGFloat { scale.isFinite && scale > 0 ? CGFloat(min(4, max(0.25, scale))) : 1 }
+
+    /// `rotation` in radians, whole turns dropped; 0 for a value that is not a number.
+    var aim: Double { rotation.isFinite ? rotation.truncatingRemainder(dividingBy: 360) * .pi / 180 : 0 }
 
     public init(profile: FixtureProfile) {
         self.init(
@@ -42,8 +58,8 @@ public struct StageFixtureSpec: Equatable, Sendable {
 /// Geometry of the stage preview, computed once per view size and fixture models instead of on every
 /// 30 Hz frame. Every fixture is drawn the way it looks: faceted triangular mirrors with COB spokes, PARs
 /// with their LED array, bars and strips with their pixels, LED panels, moving heads on their yoke,
-/// blinder cells, a laser as a small housing with its aperture. Each RGB zone is coloured from the DMX
-/// snapshot in the order the profile declares.
+/// blinder cells, a laser as a small housing with its aperture, a rope laid as an arch as a thin tube.
+/// Each RGB zone is coloured from the DMX snapshot in the order the profile declares.
 /// Coordinates are top-left origin, y down. Pure numbers so the renderer and the tests share one source of truth.
 public struct StageLayout: Equatable, Sendable {
     /// One coloured element: a mirror facet, an LED, a pixel or a blinder cell.
@@ -84,6 +100,11 @@ public struct StageLayout: Equatable, Sendable {
         /// Warm COB strips in DMX order (triangles: TRI 380 three, TRI 180 one).
         public var strips: [Strip]
         public var labelCenter: CGPoint
+        /// Arches only: the middle of the rope, from the foot of its left leg over the top to the foot of
+        /// its right leg. The renderer strokes it; `outline` is the same line `tubeWidth` thick.
+        public var tube: [CGPoint] = []
+        /// Thickness of an arch's rope.
+        public var tubeWidth: CGFloat { StageLayout.tubeWidth(archWidth: width) }
         /// Gaussian radius of the coloured halo behind the body.
         public var faceGlowRadius: CGFloat { max(width, height) * 0.09 }
         public var stripWidth: CGFloat { max(3, width * 0.035) }
@@ -145,21 +166,34 @@ public struct StageLayout: Equatable, Sendable {
     /// When every spec has a `position`, fixtures stand at their stage positions instead: x spans the
     /// row's extent (first to last slot centre) from the leftmost to the rightmost position, and y moves
     /// the floor line up for the back of the stage (y 0) and down for the front (y 1), around the row's floor.
+    ///
+    /// A position behind the back of the stage (y below 0) hangs the light on the back wall, out of the
+    /// row: the row is laid out as if the light were not there, and the light is drawn −y slots above the
+    /// floor line of the back of the stage and x − 0.5 slots to the right of the middle of the picture.
+    /// A slot is the room one light of the row has: 82 % of its share of the width, at most the height of
+    /// the floor line. Every light is sized from it, so what hangs keeps its place next to what stands
+    /// below at any size of the stage.
     public init(size: CGSize, specs: [StageFixtureSpec]) {
         self.size = size
         self.specs = specs
-        let count = max(specs.count, 1)
         floor = size.height * 0.79
         let floor = self.floor
-        let slot = min(size.width / CGFloat(count) * 0.82, size.height * 0.79)
         let points = specs.compactMap(\.position)
         let placed = !specs.isEmpty && points.count == specs.count
-        let minX = points.map(\.x).min() ?? 0, maxX = points.map(\.x).max() ?? 0
+        let row = placed ? points.filter { !StageLayout.hangs($0) } : []
+        let count = max(placed ? row.count : specs.count, 1)
+        let slot = min(size.width / CGFloat(count) * 0.82, size.height * 0.79)
+        let minX = row.map(\.x).min() ?? 0, maxX = row.map(\.x).max() ?? 0
         let margin = 1 / CGFloat(count * 2)
         fixtures = specs.enumerated().map { index, spec in
             guard placed, let p = spec.position else {
                 let x = size.width * CGFloat(index * 2 + 1) / CGFloat(count * 2)
                 return StageLayout.fixture(spec, x: x, floor: floor, slot: slot, maxHeight: size.height * 0.72)
+            }
+            if StageLayout.hangs(p) {
+                let x = size.width / 2 + CGFloat((p.x.isFinite ? p.x : 0.5) - 0.5) * slot
+                let line = floor - size.height * 0.08 + CGFloat(p.y) * slot
+                return StageLayout.fixture(spec, x: x, floor: line, slot: slot, maxHeight: size.height * 0.72)
             }
             let t = maxX - minX > 1e-9 && p.x.isFinite ? CGFloat((p.x - minX) / (maxX - minX)) : 0.5
             let depth = p.y.isFinite ? CGFloat(min(1, max(0, p.y))) : 0.5
@@ -168,6 +202,10 @@ public struct StageLayout: Equatable, Sendable {
             return StageLayout.fixture(spec, x: x, floor: line, slot: slot, maxHeight: size.height * 0.72)
         }
     }
+
+    /// Whether a light at `position` hangs on the back wall instead of standing in the row: it is behind
+    /// the back of the stage by more than a rounding error.
+    static func hangs(_ position: StagePoint) -> Bool { position.y.isFinite && position.y < -1e-6 }
 
     /// The classic row of Varytec mirrors (`true`: TRI 380).
     public init(size: CGSize, large: [Bool]) {
@@ -181,7 +219,7 @@ public struct StageLayout: Equatable, Sendable {
     /// Default zone order of a kind when the profile declares none.
     static func defaultZones(_ kind: FixtureShape, zones: Int) -> ZoneLayout {
         switch kind {
-        case .bar, .strip, .blinder: return .horizontal
+        case .bar, .strip, .blinder, .arch: return .horizontal
         case .wash: return .grid(columns: max(1, Int(Double(zones).squareRoot().rounded(.up))))
         case .triangle, .par, .spot, .movingHead, .generic, .laser: return .radial
         }
@@ -233,8 +271,9 @@ public struct StageLayout: Equatable, Sendable {
         let kind = spec.appearance.kind
         let order = spec.appearance.zones ?? defaultZones(kind, zones: spec.zones)
         let labelCenter = CGPoint(x: x, y: floor + 23)
+        let factor = spec.sizeFactor
         if kind == .triangle {
-            let width = slot * (spec.large ? 1 : 0.65)
+            let width = slot * (spec.large ? 1 : 0.65) * factor
             let height = width * 0.866
             return triangle(
                 spec, order: order, center: CGPoint(x: x, y: floor - height * 0.4), width: width, height: height,
@@ -253,13 +292,17 @@ public struct StageLayout: Equatable, Sendable {
             let cell = slot * 0.95 / CGFloat(max(columns, 2))
             (width, height) = (cell * CGFloat(columns), cell * CGFloat(rows))
         case .laser: (width, height) = (slot * 0.4, slot * 0.4 * 0.55)
+        case .arch: (width, height) = (slot * archWidth, slot * archWidth / archAspect)
         case .triangle, .generic: (width, height) = (slot * 0.42, slot * 0.42)
         }
+        width *= factor
+        height *= factor
         if height > maxHeight {
             width *= maxHeight / height
             height = maxHeight
         }
         let box = CGRect(x: x - width / 2, y: floor - height, width: width, height: height)
+        if kind == .arch { return arch(spec, box: box, labelCenter: labelCenter) }
         let parts = body(kind, spec: spec, order: order, box: box)
         return Fixture(
             kind: kind, large: false, center: CGPoint(x: box.midX, y: box.midY), width: width, height: height,
@@ -382,7 +425,8 @@ public struct StageLayout: Equatable, Sendable {
             let c = CGPoint(x: box.midX, y: box.midY)
             let aperture = Facet(points: circle(c, min(w, h) * 0.3, sides: 28), segment: 0, cob: nil, reflection: 0.7)
             return (rect(box), [], [aperture])
-        case .triangle, .generic:
+        case .triangle, .generic, .arch:
+            // (Triangles and arches have their own builders; this is the lamp of an unknown light.)
             let r = w * 0.32
             let c = CGPoint(x: box.midX, y: box.midY)
             return (
@@ -394,6 +438,56 @@ public struct StageLayout: Equatable, Sendable {
                 ]
             )
         }
+    }
+
+    // MARK: Arch
+
+    /// Width of an arch as a share of its slot, and its width over its height: as wide as it is high, like
+    /// a rope run around the wall behind a booth.
+    ///
+    /// An arch is the wall itself, so it is as large as a light may be. Alone on a stage wider than it is
+    /// high its slot is 79 % of the height, which makes the arch 0.91 × 0.79 = 71.9 % of the height: right
+    /// under the 72 % any light is limited to, its top 7 % of the height below the top of the picture. On
+    /// a stage too narrow for that it takes 0.91 × 0.82 = 75 % of the width.
+    static let archWidth: CGFloat = 0.91
+    static let archAspect: CGFloat = 1
+
+    /// Thickness of the rope of an arch `width` wide: thin, but never too thin to see.
+    static func tubeWidth(archWidth width: CGFloat) -> CGFloat { max(2.5, width * 0.022) }
+
+    /// An upside-down U that fills `box` except for `inset` at its sides and top: up the left side from the
+    /// bottom edge, round a corner of `radius`, across the top, round the other corner and down to the
+    /// bottom edge again.
+    static func arch(in box: CGRect, inset: CGFloat, radius: CGFloat) -> [CGPoint] {
+        let left = box.minX + inset, right = box.maxX - inset, top = box.minY + inset
+        let r = max(0, min(radius, (right - left) / 2, box.maxY - top))
+        var points = [CGPoint(x: left, y: box.maxY)]
+        let steps = 10
+        for (centre, start) in [(left + r, CGFloat.pi), (right - r, CGFloat.pi * 1.5)] {
+            for i in 0...steps {
+                let a = start + CGFloat(i) / CGFloat(steps) * .pi / 2
+                points.append(CGPoint(x: centre + r * cos(a), y: top + r + r * sin(a)))
+            }
+        }
+        points.append(CGPoint(x: right, y: box.maxY))
+        return points
+    }
+
+    /// A rope laid as an arch: one tube in one colour, standing on the floor line with both feet.
+    private static func arch(_ spec: StageFixtureSpec, box: CGRect, labelCenter: CGPoint) -> Fixture {
+        let tube = tubeWidth(archWidth: box.width)
+        // The corner of the middle of the rope; its outer and inner edges turn around the same centre.
+        let corner = box.width * 0.12
+        let outer = arch(in: box, inset: 0, radius: corner + tube / 2)
+        let inner = arch(in: box, inset: tube, radius: corner - tube / 2)
+        let outline = outer + inner.reversed()
+        let rope = Facet(
+            points: outline, segment: 0, cob: cob(forZone: 0, element: 0, zones: spec.zones, cobs: spec.cobs), reflection: 1)
+        return Fixture(
+            kind: .arch, large: false, center: CGPoint(x: box.midX, y: box.midY), width: box.width, height: box.height,
+            top: CGPoint(x: box.midX, y: box.minY), left: CGPoint(x: box.minX, y: box.maxY), right: CGPoint(x: box.maxX, y: box.maxY),
+            outline: outline, hardware: [], facets: [rope], strips: [], labelCenter: labelCenter,
+            tube: arch(in: box, inset: tube / 2, radius: corner))
     }
 
     static func centroid(_ points: [CGPoint]) -> CGPoint {

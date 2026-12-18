@@ -19,6 +19,7 @@ struct NetworkSetup: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
             OutputDriverSetup()
+            BluetoothLightSetup()
             if model.prefs.output.driverID == OutputDriverRegistry.defaultDriverID { artNetSetup }
         }
     }

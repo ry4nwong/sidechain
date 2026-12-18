@@ -3,7 +3,7 @@ import XCTest
 @testable import RaysControl
 @testable import RaysEngine
 
-/// Auto in the saved files: the two preference keys, and the MIDI action for Learn.
+/// Auto in the saved files: its preference keys, and the MIDI action for Learn.
 final class AutoScenesPreferencesTests: XCTestCase {
     private func keys(_ prefs: Preferences) throws -> [String: Any] {
         try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(prefs)) as? [String: Any])
@@ -17,8 +17,9 @@ final class AutoScenesPreferencesTests: XCTestCase {
         XCTAssertEqual(p.autoScenePads.medium, SceneID.allCases[2])
         XCTAssertEqual(p.autoScenePads.loud, SceneID.allCases[5])
         XCTAssertEqual(AutoLevel.allCases.map { p.autoScenePads[$0] }, [.ambra, .pulse, .respiro])
-        XCTAssertEqual(p.autoThresholds.medium, 0.35)
-        XCTAssertEqual(p.autoThresholds.drop, 0.70)
+        XCTAssertEqual(p.autoThresholds.medium, 0.63)
+        XCTAssertEqual(p.autoThresholds.drop, 0.80)
+        XCTAssertTrue(p.stillInSilence)
     }
 
     func testPreferencesFromBeforeAutoDecodeToDefaultsAndGainNoKeys() throws {
@@ -36,6 +37,7 @@ final class AutoScenesPreferencesTests: XCTestCase {
         XCTAssertFalse(p.autoScenes)
         XCTAssertEqual(p.autoScenePads, AutoScenePads())
         XCTAssertEqual(p.autoThresholds, AutoThresholds())
+        XCTAssertTrue(p.stillInSilence)
 
         let data = try JSONEncoder().encode(p)
         let written = Set(try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any]).keys)
@@ -47,6 +49,41 @@ final class AutoScenesPreferencesTests: XCTestCase {
         XCTAssertEqual(try JSONDecoder().decode(Preferences.self, from: data), p)
     }
 
+    /// The thresholds used to be on the scale of the bass against its recent peak, saved as
+    /// `autoThresholds`. They mean nothing on the meter of the true loudness: a file that has them
+    /// still loads, with the new defaults, and the old key is not written back.
+    func testThresholdsSavedOnTheOldScaleAreLeftBehind() throws {
+        // preferences.json as written by the build with Auto, its pads and its thresholds, all changed.
+        let old = #"""
+            {"scene":"chase","master":0.6,"energy":0.5,"subdivision":"one","startStopSync":true,"beatSource":"audio",
+             "xdjDeck":2,"outputEnabled":false,"blackout":true,"audioOffsetMs":20,"audioEnergyAmount":0.75,
+             "autoScenes":true,"autoScenePads":{"quiet":"sunset","medium":"chase","loud":"aurora"},
+             "autoThresholds":{"medium":0.45,"drop":0.85},"streamDeckEnabled":false,"streamDeckBrightness":40,
+             "output":{"driverID":"artnet","sacn":{},"dmxUSBPro":{}}}
+            """#
+        let p = try JSONDecoder().decode(Preferences.self, from: Data(old.utf8))
+        XCTAssertEqual(p.scene, .chase)
+        XCTAssertTrue(p.autoScenes, "Auto stays on")
+        XCTAssertEqual(p.autoScenePads, AutoScenePads(quiet: .sunset, medium: .chase, loud: .aurora), "and keeps its pads")
+        XCTAssertEqual(p.audioEnergyAmount, 0.75)
+        XCTAssertEqual(p.autoThresholds, AutoThresholds(), "the old values are not read")
+        XCTAssertEqual(p.autoThresholds.medium, 0.63)
+        XCTAssertEqual(p.autoThresholds.drop, 0.80)
+        XCTAssertTrue(p.stillInSilence)
+        XCTAssertFalse(p.streamDeckEnabled)
+
+        let json = try keys(p)
+        let source = Set(try XCTUnwrap(JSONSerialization.jsonObject(with: Data(old.utf8)) as? [String: Any]).keys)
+        XCTAssertEqual(Set(json.keys), source.subtracting(["autoThresholds"]), "every other key the file had, and no new one")
+        XCTAssertEqual(try JSONDecoder().decode(Preferences.self, from: JSONEncoder().encode(p)), p)
+
+        // Both keys in one file (a newer build wrote it, an older one added its own): the new one counts.
+        let both = #"{"autoThresholds":{"medium":0.2,"drop":0.4},"soundThresholds":{"medium":0.5,"drop":0.9}}"#
+        let mixed = try JSONDecoder().decode(Preferences.self, from: Data(both.utf8))
+        XCTAssertEqual(mixed.autoThresholds, AutoThresholds(medium: 0.5, drop: 0.9))
+        XCTAssertNil(try keys(mixed)["autoThresholds"])
+    }
+
     func testAutoRoundTripsAndDefaultsAreNotWritten() throws {
         var p = Preferences()
         p.autoScenes = true
@@ -55,7 +92,8 @@ final class AutoScenesPreferencesTests: XCTestCase {
         let json = try keys(p)
         XCTAssertEqual(json["autoScenes"] as? Bool, true)
         XCTAssertEqual(json["autoScenePads"] as? [String: String], ["quiet": "sunset", "medium": "chase", "loud": "aurora"])
-        XCTAssertEqual(json["autoThresholds"] as? [String: Double], ["medium": 0.45, "drop": 0.8])
+        XCTAssertEqual(json["soundThresholds"] as? [String: Double], ["medium": 0.45, "drop": 0.8])
+        XCTAssertNil(json["autoThresholds"], "the key of the old scale is never written")
         let back = try JSONDecoder().decode(Preferences.self, from: JSONEncoder().encode(p))
         XCTAssertEqual(back, p)
         XCTAssertTrue(back.autoScenes)
@@ -68,7 +106,8 @@ final class AutoScenesPreferencesTests: XCTestCase {
         let reset = try keys(p)
         XCTAssertNil(reset["autoScenes"], "off is the default: not written")
         XCTAssertNil(reset["autoScenePads"], "the default pads are not written")
-        XCTAssertNil(reset["autoThresholds"], "the default thresholds are not written")
+        XCTAssertNil(reset["soundThresholds"], "the default thresholds are not written")
+        XCTAssertNil(reset["autoThresholds"])
         XCTAssertEqual(p, Preferences())
     }
 
@@ -80,21 +119,50 @@ final class AutoScenesPreferencesTests: XCTestCase {
         pads.autoScenePads.medium = .sunset
         let json = try keys(pads)
         XCTAssertNil(json["autoScenes"])
-        XCTAssertNil(json["autoThresholds"])
+        XCTAssertNil(json["soundThresholds"])
         XCTAssertEqual(json["autoScenePads"] as? [String: String], ["quiet": "ambra", "medium": "sunset", "loud": "respiro"])
         var thresholds = Preferences()
-        thresholds.autoThresholds.setDrop(0.6)
+        thresholds.autoThresholds.setDrop(0.9)
         let moved = try keys(thresholds)
         XCTAssertNil(moved["autoScenePads"])
-        XCTAssertEqual(moved["autoThresholds"] as? [String: Double], ["medium": 0.35, "drop": 0.6])
-        // Sliders move in steps of 0.05, which are not exact: back at 0.35 and 0.70 is still the default.
-        thresholds.autoThresholds.setDrop(14 * 0.05)
-        thresholds.autoThresholds.setMedium(7 * 0.05)
-        XCTAssertNil(try keys(thresholds)["autoThresholds"])
+        XCTAssertEqual(moved["soundThresholds"] as? [String: Double], ["medium": 0.63, "drop": 0.9])
+        // Sliders give values that are not exact: back at 0.63 and 0.80 is still the default.
+        thresholds.autoThresholds.setDrop(16 * 0.05)
+        thresholds.autoThresholds.setMedium(63 * 0.01)
+        XCTAssertNil(try keys(thresholds)["soundThresholds"])
+    }
+
+    // MARK: Hold still in silence
+
+    func testHoldingStillInSilenceIsOnAndOnlyWrittenWhenOff() throws {
+        var p = Preferences()
+        XCTAssertTrue(p.stillInSilence)
+        XCTAssertNil(try keys(p)["stillInSilence"], "on is the default: not written")
+        p.stillInSilence = false
+        XCTAssertEqual(try keys(p)["stillInSilence"] as? Bool, false)
+        let back = try JSONDecoder().decode(Preferences.self, from: JSONEncoder().encode(p))
+        XCTAssertFalse(back.stillInSilence)
+        XCTAssertEqual(back, p)
+        p.stillInSilence = true
+        XCTAssertNil(try keys(p)["stillInSilence"])
+        XCTAssertEqual(p, Preferences())
+    }
+
+    func testASavedSwitchForSilenceIsReadTolerantly() throws {
+        func still(_ json: String) throws -> Bool {
+            try JSONDecoder().decode(Preferences.self, from: Data(json.utf8)).stillInSilence
+        }
+        XCTAssertFalse(try still(#"{"stillInSilence":false}"#))
+        XCTAssertTrue(try still(#"{"stillInSilence":true}"#))
+        XCTAssertTrue(try still(#"{"scene":"chase"}"#), "a file from before the switch: on")
+        XCTAssertTrue(try still(#"{"stillInSilence":"never"}"#), "not a switch: the default")
+        XCTAssertTrue(try still(#"{"stillInSilence":null}"#))
+        let garbled = try JSONDecoder().decode(Preferences.self, from: Data(#"{"scene":"chase","stillInSilence":[0]}"#.utf8))
+        XCTAssertEqual(garbled.scene, .chase, "the rest of the file is still read")
     }
 
     func testGarbledAutoPreferencesFallBackToDefaults() throws {
-        let bad = #"{"scene":"chase","autoScenes":"yes","autoScenePads":[1,2,3],"autoThresholds":"high"}"#
+        let bad = #"{"scene":"chase","autoScenes":"yes","autoScenePads":[1,2,3],"soundThresholds":"high"}"#
         let p = try JSONDecoder().decode(Preferences.self, from: Data(bad.utf8))
         XCTAssertEqual(p.scene, .chase, "the rest of the file is still read")
         XCTAssertFalse(p.autoScenes)
@@ -104,14 +172,14 @@ final class AutoScenesPreferencesTests: XCTestCase {
 
     func testSavedThresholdsAreLimitedLikeMovedOnes() throws {
         func thresholds(_ json: String) throws -> AutoThresholds {
-            try JSONDecoder().decode(Preferences.self, from: Data(#"{"autoThresholds":\#(json)}"#.utf8)).autoThresholds
+            try JSONDecoder().decode(Preferences.self, from: Data(#"{"soundThresholds":\#(json)}"#.utf8)).autoThresholds
         }
         XCTAssertEqual(try thresholds(#"{"medium":0.5,"drop":0.9}"#), AutoThresholds(medium: 0.5, drop: 0.9))
-        XCTAssertEqual(try thresholds(#"{"medium":0.5}"#), AutoThresholds(medium: 0.5, drop: 0.7), "a missing one keeps its default")
-        XCTAssertEqual(try thresholds(#"{"medium":"low","drop":0.5}"#), AutoThresholds(medium: 0.35, drop: 0.5))
-        let tooClose = try thresholds(#"{"medium":0.6,"drop":0.62}"#)
+        XCTAssertEqual(try thresholds(#"{"medium":0.5}"#), AutoThresholds(medium: 0.5, drop: 0.8), "a missing one keeps its default")
+        XCTAssertEqual(try thresholds(#"{"medium":"low","drop":0.9}"#), AutoThresholds(medium: 0.63, drop: 0.9))
+        let tooClose = try thresholds(#"{"medium":0.6,"drop":0.61}"#)
         XCTAssertEqual(tooClose.medium, 0.6)
-        XCTAssertEqual(tooClose.drop, 0.7, "Drop is kept 0.10 above Medium")
+        XCTAssertEqual(tooClose.drop, 0.63, "Drop is kept 0.03 above Build")
         let far = try thresholds(#"{"medium":-3,"drop":40}"#)
         XCTAssertEqual(far.medium, 0.05)
         XCTAssertEqual(far.drop, 0.95)
@@ -186,6 +254,22 @@ final class AutoScenesPreferencesTests: XCTestCase {
         XCTAssertEqual(AutoScenesStatus.off.label, "Off")
         XCTAssertEqual(AutoScenesStatus.needsListen.label, "Needs Listen")
         XCTAssertEqual(AutoScenesStatus.waiting.label, "Waiting for music")
-        XCTAssertEqual(AutoLevel.allCases.map { AutoScenesStatus.following($0).label }, ["Quiet", "Medium", "Loud"])
+        XCTAssertEqual(AutoLevel.allCases.map { AutoScenesStatus.following($0).label }, ["Breakdown", "Build", "Drop"])
+    }
+
+    func testTheLevelsAreNamedAfterThePartsOfATrackAndKeepTheirNumbers() {
+        XCTAssertEqual(AutoLevel.allCases.map(\.label), ["Breakdown", "Build", "Drop"])
+        XCTAssertEqual(AutoLevel.allCases.map(\.rawValue), [0, 1, 2])
+        XCTAssertEqual(AutoLevel(rawValue: 0), .quiet)
+        XCTAssertEqual(AutoLevel(rawValue: 2), .loud)
+    }
+
+    func testTheLevelNamesHaveAnItalianLine() throws {
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        let data = try Data(contentsOf: root.appendingPathComponent("Localization/it.lproj/Localizable.strings"))
+        let table = try XCTUnwrap(try PropertyListSerialization.propertyList(from: data, format: nil) as? [String: String])
+        for level in AutoLevel.allCases {
+            XCTAssertFalse((table[level.label] ?? "").isEmpty, "no Italian line for \(level.label)")
+        }
     }
 }

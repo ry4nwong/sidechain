@@ -24,8 +24,8 @@ public struct LaserPad: Equatable, Hashable, Sendable {
 /// - An assignment to a look that does not exist is kept in the file but ignored when a pad starts.
 ///
 /// Decoding is tolerant: a missing key takes its default (a missing file or `{}` gives the starter looks
-/// with Calm as default, Build → Groove and Drop → Drop in every built-in bank), a look or assignment
-/// that does not decode is skipped, and unknown keys are ignored. Only a file that is not an object, or
+/// with Calm as default and the pads of the built-in banks as `starterAssignments` says), a look or
+/// assignment that does not decode is skipped, and unknown keys are ignored. Only a file that is not an object, or
 /// whose `looks`/`assignments` have the wrong JSON type, fails to decode; `ConfigStore` then keeps it aside.
 public struct LaserSettings: Codable, Equatable, Sendable {
     public static let maxNameLength = 40
@@ -36,7 +36,7 @@ public struct LaserSettings: Codable, Equatable, Sendable {
     /// The look of every pad without an assignment, and of personal scenes.
     public var defaultLook: UUID?
 
-    /// The starter looks, Calm as default, and the Build and Drop pads of every built-in bank on Groove and Drop.
+    /// The starter looks, Calm as default, and the pads of the built-in banks as `starterAssignments` says.
     public init() {
         self.init(looks: LaserLook.starters, assignments: Self.starterAssignments, defaultLook: LaserLook.starters.first?.id)
     }
@@ -48,15 +48,19 @@ public struct LaserSettings: Codable, Equatable, Sendable {
         self = sanitized
     }
 
-    /// Build (`aurora`) → Groove and Drop (`respiro`) → Drop for every built-in bank.
+    /// House: Build (`aurora`) → Groove and Drop (`respiro`) → Drop. The EDM bank (`club`) keeps the
+    /// laser for its drops: Breakdown and Build → Off, Drop → Drop, and Drop 2 (`chase`) → Drop too:
+    /// that scene keeps the lights low for the laser, so its look is the one that is always on.
     static let starterAssignments: [String: UUID] = {
         let starters = LaserLook.starters
         var map: [String: UUID] = [:]
-        guard starters.count >= 3 else { return map }
-        for bank in SceneBank.builtIn {
-            map[key(bank: bank, slot: .aurora)] = starters[1].id
-            map[key(bank: bank, slot: .respiro)] = starters[2].id
-        }
+        guard starters.count >= 4 else { return map }
+        map[key(bank: .house, slot: .aurora)] = starters[1].id
+        map[key(bank: .house, slot: .respiro)] = starters[2].id
+        map[key(bank: .club, slot: .ambra)] = starters[3].id
+        map[key(bank: .club, slot: .aurora)] = starters[3].id
+        map[key(bank: .club, slot: .respiro)] = starters[2].id
+        map[key(bank: .club, slot: .chase)] = starters[2].id
         return map
     }()
 
@@ -175,7 +179,26 @@ public struct LaserSettings: Codable, Equatable, Sendable {
             }
         }
         let defaultLook = try? c.decodeIfPresent(UUID.self, forKey: .defaultLook)
+        Self.addEDMStarters(looks: &looks, assignments: &assignments)
         self.init(looks: looks, assignments: assignments, defaultLook: defaultLook)
+    }
+
+    /// A file saved while the Club bank still had six pads holds that bank's two starter assignments
+    /// (Build on Groove, Drop on Drop) and no Off look. When those two are still exactly as they were
+    /// and nothing else of the bank was assigned, it gets what a new installation gets for the EDM
+    /// bank: the Off look, Breakdown and Build on it, and Drop 2 on Drop. Assignments the user made
+    /// for that bank, and a file that already knows the Off look, are left alone.
+    static func addEDMStarters(looks: inout [LaserLook], assignments: inout [String: UUID]) {
+        let starters = LaserLook.starters
+        guard starters.count >= 4 else { return }
+        let groove = starters[1].id, drop = starters[2].id, off = starters[3]
+        let club = assignments.filter { $0.key.hasPrefix(SceneBank.club.rawValue + "/") }
+        let earlier = [key(bank: .club, slot: .aurora): groove, key(bank: .club, slot: .respiro): drop]
+        guard club == earlier, !looks.contains(where: { $0.id == off.id }), looks.contains(where: { $0.id == drop }) else { return }
+        looks.append(off)
+        assignments[key(bank: .club, slot: .ambra)] = off.id
+        assignments[key(bank: .club, slot: .aurora)] = off.id
+        assignments[key(bank: .club, slot: .chase)] = drop
     }
 
     public func encode(to encoder: Encoder) throws {

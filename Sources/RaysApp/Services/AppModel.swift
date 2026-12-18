@@ -53,6 +53,8 @@ final class AppModel: ObservableObject {
     let midi: MIDIService
     /// Elgato Stream Deck MK.2, driven directly (see `AppModel+StreamDeck.swift`).
     let streamDeck = StreamDeckService()
+    /// The LED controller that mirrors one patched light over Bluetooth (see `AppModel+BluetoothLight.swift`).
+    let bluetoothLight = BluetoothLightService()
     let xdj = XDJBeatListener()
     let midiClock = MIDIClockListener()
     /// "Listen": hears the music this Mac plays (only while that beat source is chosen) and sends
@@ -61,6 +63,8 @@ final class AppModel: ObservableObject {
     /// The Energy boost last sent to the engine: the listener reports ten times a second, the
     /// engine only hears about a value that changed.
     private var sentEnergyBoost = 0.0
+    /// "Hold still when the music stops" as last sent to the engine, which starts with it off.
+    private var sentStillInSilence = false
 
     let store = ConfigStore(directory: ConfigStore.defaultDirectory)
     private let link: LinkTempoSource
@@ -148,6 +152,10 @@ final class AppModel: ObservableObject {
         audioTap.timeline = link
         audioTap.offsetMs = p.audioOffsetMs
         audioTap.onUpdate = { [weak self] in self?.listenUpdated() }
+        // A silence goes from the audio analysis queue straight to the engine, so the lights stop
+        // with the music and not a tenth of a second later with the listener's next report.
+        let engine = self.engine
+        audioTap.onSilence = { silent in engine.setSilence(silent) }
         xdj.deck = p.xdjDeck
         session.onChange = { [weak self] in self?.publishSession() }
         session.onResetTakeover = { [weak self] action in self?.midi.resetTakeover(action) }
@@ -173,6 +181,7 @@ final class AppModel: ObservableObject {
         if laserSettings != session.laserSettings { laserSettings = session.laserSettings }
         if laserPad != session.laserPad { laserPad = session.laserPad }
         if autoLevel != session.autoLevel { autoLevel = session.autoLevel }
+        applyStillInSilence()
         updateStreamDeck()
     }
 
@@ -184,6 +193,8 @@ final class AppModel: ObservableObject {
 
     private func receiveSnapshot(_ snapshot: EngineSnapshot) {
         session.snapshot = snapshot
+        // Blackout always wins: a test colour from Setup ends with it.
+        if snapshot.blackout { bluetoothLight.setTestColor(nil) }
         sendFeedback()
         updateStreamDeck()
         guard previewVisible else { return }
@@ -231,6 +242,8 @@ final class AppModel: ObservableObject {
         installKeyMonitor()
         midi.start()
         streamDeck.start()
+        // Bluetooth is touched here only when the light was left on.
+        applyBluetoothLight()
         if prefs.beatSource.usesProDJLink { xdj.start() }
         if prefs.beatSource == .midiClock { midiClock.start() }
         if prefs.beatSource == .audio { startAudioTap() }
@@ -276,6 +289,7 @@ final class AppModel: ObservableObject {
         audioTap.stop()  // removes the tap and its private audio device; no beat is sent afterwards
         applyEnergyBoost(0)
         engine.shutdown()  // synchronous zero frames + close
+        bluetoothLight.shutdown()  // black once more, a short wait, then the link is dropped
         let tempo = link.capture()
         if tempo.peers == 0 && !tempo.externalClock {
             UserDefaults.standard.set(TempoRange.clamp(tempo.bpm), forKey: DefaultsKey.internalBPM)
@@ -400,19 +414,43 @@ final class AppModel: ObservableObject {
         listenUpdated()
     }
 
+    /// "Hold still when the music stops" for Listen.
+    func setStillInSilence(_ on: Bool) {
+        session.updatePreferences { $0.stillInSilence = on }
+        applyStillInSilence()
+    }
+
+    /// The lights hold still in a silence: the user's switch is on, Listen is the beat source and
+    /// running, and the scene editor is closed (`StillInSilence.allowed`).
+    var stillInSilenceAllowed: Bool {
+        StillInSilence.allowed(
+            switchOn: session.prefs.stillInSilence, beatSource: session.prefs.beatSource, listening: audioTap.isRunning,
+            editing: session.isEditing)
+    }
+
+    /// Tells the engine whether a silence holds the lights still, when that changed. Called whenever
+    /// one of its reasons may have: the preferences, the listener starting or stopping, the editor.
+    private func applyStillInSilence() {
+        let allowed = stillInSilenceAllowed
+        guard allowed != sentStillInSilence else { return }
+        sentStillInSilence = allowed
+        engine.setStillInSilence(allowed)
+    }
+
     private func startAudioTap() {
         let saved = session.prefs
         audioTap.start(deviceUID: saved.audioDeviceUID, channel: saved.audioChannel)
+        applyStillInSilence()
     }
 
-    /// The listener's report, about ten times a second and once when it stops: the music's bass
-    /// pushes Energy while the beat is locked, Auto reads its level, and a listener that stopped
-    /// releases the Link timeline (its beats were the external clock).
+    /// The listener's report, about ten times a second and once when it stops: the music's
+    /// loudness pushes Energy while it is heard (see `musicEnergyBoost`), Auto reads its level, and
+    /// a listener that stopped releases the Link timeline (its beats were the external clock).
     private func listenUpdated() {
         let saved = session.prefs
-        let listening = saved.beatSource == .audio && audioTap.isRunning
         if saved.beatSource == .audio, !audioTap.isRunning { link.clearExternalClock() }
-        applyEnergyBoost(listening && audioTap.locked ? audioTap.energy * saved.audioEnergyAmount : 0)
+        applyStillInSilence()
+        applyEnergyBoost(musicEnergyBoost)
         feedAutoScenes()
         updateStreamDeck()
     }
@@ -443,6 +481,7 @@ final class AppModel: ObservableObject {
         usingDefaultPatch = false
         engine.setPatch(draft, library: library)
         session.patchDidChange()
+        applyBluetoothLight()  // the mirrored light may be another one now, or gone
     }
 
     private func updateFaderSetup() {
@@ -498,6 +537,8 @@ final class AppModel: ObservableObject {
             onCancel: { [weak self] in self?.cancelSceneEditing() },
             onDirtyChange: { window.setEdited($0) })
         showSceneEditor = true
+        // A scene is drawn and tried without music: nothing holds the lights still meanwhile.
+        applyStillInSilence()
     }
 
     func previewCustomScene(_ draft: CustomScene) { session.previewCustomScene(draft) }
@@ -505,12 +546,14 @@ final class AppModel: ObservableObject {
     func finishSceneEditing(_ draft: CustomScene) {
         guard session.finishEditing(draft) else { return }
         closeEditor(animated: true)
+        applyStillInSilence()
     }
 
     func cancelSceneEditing(animated: Bool = true) {
         guard session.isEditing else { return }
         closeEditor(animated: animated)
         session.cancelEditing()
+        applyStillInSilence()
     }
 
     private func closeEditor(animated: Bool) {
@@ -531,7 +574,8 @@ final class AppModel: ObservableObject {
         }
     }
 
-    /// Esc = blackout. Space = output. 1–6 = scenes. B = blackout. R = lighting downbeat.
+    /// Esc = blackout. Space = output. 1…n = the n pads the selected bank shows. B = blackout.
+    /// R = lighting downbeat.
     private func handleKey(_ event: NSEvent) -> Bool {
         if event.keyCode == 53 {  // Escape: engage blackout, let sheets still close
             blackoutOn()
@@ -545,7 +589,9 @@ final class AppModel: ObservableObject {
         if ch == "r" { if !event.isARepeat { setFirstBeat() }; return true }
         if ch == "b" { toggleBlackout(); return true }
         if let n = Int(ch), (1...SceneID.allCases.count).contains(n) {
-            selectScene(SceneID.allCases[n - 1])
+            // A number without a pad in this bank (4–6 in the EDM bank) does nothing, quietly:
+            // passed on, macOS would answer it with its alert sound.
+            if let pad = sceneBankInfo.pad(key: n) { selectScene(pad) }
             return true
         }
         return false

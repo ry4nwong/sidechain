@@ -148,7 +148,7 @@ private struct LaserLookControls: View {
         if let look { GatePicker(look: look) }
     }
 
-    /// "for the pad Drop · Club" or "default look".
+    /// "pad Drop · EDM" or "default look · pad Drop · EDM".
     private func origin(_ settings: LaserSettings) -> String {
         guard let pad = model.laserPad else { return String(localized: "default look · personal scene") }
         let title = model.laserPadTitle(pad)

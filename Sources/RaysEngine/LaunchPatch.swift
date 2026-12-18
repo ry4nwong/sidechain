@@ -24,6 +24,9 @@ extension ConfigStore {
     /// - A file that cannot be read: the empty patch and a message. The file is left alone.
     /// - The original single-lamp bench patch: upgraded to the Varytec reference rig, after a
     ///   one-time copy to `patch.before-full-rig.json`.
+    /// - The "Laser + rope" rig as it was saved when its laser was drawn beside the arch: the laser is
+    ///   drawn inside the arch, as the preset draws it now (`RopeRig.redrawn`), and the file is updated.
+    ///   Nothing that reaches a light changes, and the patch stays confirmed.
     /// - Any other saved patch, also an empty one: returned as it is.
     public func launchPatch(library: ProfileLibrary) -> LaunchPatch {
         guard hasSavedPatch else { return startingPatch(library: library) }
@@ -34,6 +37,12 @@ extension ConfigStore {
             let reason = error.localizedDescription
             let message = String(localized: "Could not read patch.json: \(String(describing: reason)). The real patch stays empty.")
             return LaunchPatch(patch: .empty, errors: [message])
+        }
+        if let redrawn = RopeRig.redrawn(patch) {
+            // Only where the stage draws the laser changes; if the file cannot be written the launch
+            // still shows the new drawing and the next launch tries again.
+            patch = redrawn
+            try? savePatch(redrawn)
         }
         guard let ready = RigAutoSetup.preparedRig(replacing: patch, library: library) else { return LaunchPatch(patch: patch) }
         do {

@@ -140,7 +140,7 @@ public enum ControlAction: String, Codable, CaseIterable, Identifiable, Sendable
         case .stop: return "Stop"
         case .output: return String(localized: "Lights on/off")
         case .bankHouse: return String(localized: "House bank")
-        case .bankClub: return String(localized: "Club bank")
+        case .bankClub: return String(localized: "EDM bank")
         case .sceneFirstBeat: return String(localized: "Scene's first beat")
         case .cancelPending: return String(localized: "Cancel queued")
         case .autoScenes: return String(localized: "Auto scenes")
@@ -233,7 +233,7 @@ public enum XoneK2 {
             .init(.buildDrop, .note, 12), .init(.blackout, .note, 15),
         ],
         notes:
-            "Factory layout, Latching Layers OFF. The two bottom encoders = energy and Flash level (relative, 127 detents per sweep); pads D/H = House/Club bank, N = first beat, O = cancel queue, P = Stop; bottom Layer = Build → Drop, Exit = Blackout."
+            "Factory layout, Latching Layers OFF. The two bottom encoders = energy and Flash level (relative, 127 detents per sweep); pads D/H = House/EDM bank, N = first beat, O = cancel queue, P = Stop; bottom Layer = Build → Drop, Exit = Blackout."
     )
 
     private static func k2Profile(

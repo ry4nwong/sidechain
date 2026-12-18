@@ -2,7 +2,7 @@ import Foundation
 
 // Scene banks ("categories" in the UI): named sets of scenes for the six performance slots.
 //
-// Every pad of every bank is described by the same `CustomScene` model. House and Club are built in;
+// Every pad of every bank is described by the same `CustomScene` model. House and EDM are built in;
 // the user can add banks of their own. A user bank starts from the factory scenes of a built-in bank
 // (its `origin`) and keeps its own edits of each pad, so "Restore original" always has somewhere to go.
 
@@ -33,6 +33,25 @@ public struct SceneBank: RawRepresentable, Codable, Hashable, Identifiable, Send
 
     public var id: String { rawValue }
     public var isBuiltIn: Bool { Self.builtIn.contains(self) }
+
+    /// The pads a bank with this built-in origin shows, in on-screen order. House shows all six
+    /// slots; the EDM bank (`club`) shows four: Breakdown, Build, Drop and Drop 2 (slot `chase`).
+    public static func pads(origin: SceneBank) -> [SceneID] {
+        origin == .club ? [.ambra, .aurora, .respiro, .chase] : SceneID.allCases
+    }
+
+    /// The pad that plays when `slot` is asked for in a bank with this origin: the slot itself when
+    /// the bank shows it, otherwise the shown pad that stands in for it. Keys, MIDI pads and saved
+    /// settings that name a slot the bank does not show therefore still play something sensible.
+    public static func pad(for slot: SceneID, origin: SceneBank) -> SceneID {
+        guard origin == .club else { return slot }
+        switch slot {
+        case .ambra, .sunset: return .ambra
+        case .pulse, .aurora: return .aurora
+        case .chase: return .chase
+        case .respiro: return .respiro
+        }
+    }
 
     public init(from decoder: Decoder) throws {
         let raw = try decoder.singleValueContainer().decode(String.self)
@@ -66,8 +85,15 @@ public struct SceneBankInfo: Codable, Equatable, Identifiable, Sendable {
     }
 
     public static let house = SceneBankInfo(id: .house, name: "House", origin: .house)
-    public static let club = SceneBankInfo(id: .club, name: "Club 130–138", origin: .club)
+    /// The EDM bank. Its id stays `club`, the name it was saved under when it was "Club 130–138".
+    public static let club = SceneBankInfo(id: .club, name: "EDM", origin: .club)
     public static let builtIn: [SceneBankInfo] = [.house, .club]
+
+    /// The pads this bank shows, in on-screen order (see `SceneBank.pads(origin:)`).
+    public var pads: [SceneID] { SceneBank.pads(origin: origin) }
+
+    /// The pad that plays when `slot` is asked for in this bank (see `SceneBank.pad(for:origin:)`).
+    public func pad(for slot: SceneID) -> SceneID { SceneBank.pad(for: slot, origin: origin) }
 
     /// Trimmed single-line name, at most `maxNameLength` characters; `fallback` when nothing is left.
     public static func cleanName(_ raw: String, fallback: String = String(localized: "My bank")) -> String {
@@ -120,30 +146,42 @@ public enum HouseSceneBank {
 
 /// Factory content of every bank, built-in or user.
 public enum FactoryScenes {
-    /// The pad's original scene in `bank`. A user bank plays its origin's scenes under ids of its own,
-    /// so its pads never share an identity with the bank they came from.
+    /// The original scene of the pad that plays for `slot` in `bank` (`SceneBankInfo.pad(for:)`): a slot
+    /// the bank does not show answers with the pad that stands in for it. A user bank plays its origin's
+    /// scenes under ids of its own, so its pads never share an identity with the bank they came from.
     public static func scene(for slot: SceneID, in bank: SceneBankInfo) -> CustomScene {
-        var scene = bank.origin == .club ? ClubSceneBank.scene(for: slot) : HouseSceneBank.scene(for: slot)
+        let pad = bank.pad(for: slot)
+        var scene = bank.origin == .club ? ClubSceneBank.scene(for: pad) : HouseSceneBank.scene(for: pad)
         guard bank.id != bank.origin else { return scene }
-        scene.id = derivedID(bank.id, slot)
+        scene.id = derivedID(bank.id, pad)
         scene.presetBank = bank.id
         return scene
     }
 
-    /// Short card line of a factory pad.
+    /// Short card line of the factory pad that plays for `slot`.
     public static func subtitle(for slot: SceneID, in bank: SceneBankInfo) -> String {
-        bank.origin == .club ? ClubSceneBank.subtitle(for: slot) : slot.subtitle
+        let pad = bank.pad(for: slot)
+        return bank.origin == .club ? ClubSceneBank.subtitle(for: pad) : pad.subtitle
     }
 
-    /// A factory scene of any of `banks` by id.
+    /// A factory scene of any of `banks` by id. The id a slot had before its bank stopped showing it
+    /// finds the pad that stands in for the slot, so "the scene that played at quit" still has an answer.
     public static func scene(id: UUID, banks: [SceneBankInfo]) -> CustomScene? {
         for bank in banks {
             for slot in SceneID.allCases {
                 let candidate = scene(for: slot, in: bank)
-                if candidate.id == id { return candidate }
+                if candidate.id == id || formerID(of: slot, in: bank) == id { return candidate }
             }
         }
         return nil
+    }
+
+    /// The id the factory scene of `slot` had while `bank` showed all six slots; nil for a pad the bank
+    /// still shows, whose id never changed.
+    static func formerID(of slot: SceneID, in bank: SceneBankInfo) -> UUID? {
+        guard bank.pad(for: slot) != slot else { return nil }
+        guard bank.id == bank.origin else { return derivedID(bank.id, slot) }
+        return bank.origin == .club ? ClubSceneBank.sceneID((SceneID.allCases.firstIndex(of: slot) ?? 0) + 1) : nil
     }
 
     /// Stable UUID (version 8, RFC 9562) from the bank id and the slot: the same on every launch.

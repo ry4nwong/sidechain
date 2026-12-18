@@ -21,7 +21,7 @@ struct K2Guide: View {
         case .levelCenter: return String(localized: "Center")
         case .levelRight: return String(localized: "Right")
         case .bankHouse: return "House"
-        case .bankClub: return "Club"
+        case .bankClub: return "EDM"
         case .sceneFirstBeat: return String(localized: "Scene's 1")
         case .cancelPending: return String(localized: "Cancel queued")
         case .accent: return "Flash"

@@ -140,8 +140,15 @@ them, also while you move the tempo fader. To set it up:
 3. RAYS hears the beats but not where a bar starts: press **R** on the "one".
 4. **Lights earlier / later** moves the lights against the beat, up to 150 ms each way. If they hit
    after the beat you hear, move it left; if they hit before it, move it right.
-5. **Music drives Energy** lets loud bass push Energy up on top of your fader, so a drop gets more
-   intense by itself and a breakdown calms down. The fader stays where you put it. **Off** switches it off.
+5. **Music drives Energy** lets loud music push Energy up on top of your fader: nothing in a breakdown,
+   the amount you set in a drop (it follows the same two thresholds as Auto, below). The fader stays
+   where you put it. **Off** switches it off.
+6. **Hold still when the music stops** is on from the start. When you cut the music, pull the fader down
+   or a track ends, the lights ease within a third of a second to a dim, still glow in the color of the
+   scene, and the laser goes dark, instead of flashing on with no sound. They are back the moment the
+   music is. The stage then reads **No sound · lights hold still**. Turn the switch off to try scenes
+   without music; it is always off while the scene editor is open. Very short gaps inside a sparse
+   track can dim the lights for an instant.
 
 What to expect: in a breakdown without drums the lights keep running at the last tempo
 and lock again when the beat returns; the status reads **Listen · searching** while there is sound without
@@ -150,40 +157,72 @@ another speed, RAYS needs about 4–5 seconds. While you ride the tempo fader th
 little and settle a few seconds after you stop. The tempo is looked for between 100 and 190 BPM, so slower
 or faster music reads as a multiple (85 BPM as 170). Half-time dubstep at 140 reads as 140.
 
-**Auto** lets the music pick the scene as well. It needs Listen. RAYS reads three levels from the bass:
-quiet, medium and drop. Each level starts one pad of the bank selected in the Live window: pad 1 for the
-quiet parts, pad 3 for the medium ones and pad 6 (Drop) for the drops, unless you choose others in
-*Setup › Controller*, below the Listen settings.
+**Auto** lets the music pick the scene as well. It needs Listen. RAYS reads three parts of a track from
+how loud the music really is: **Breakdown**, **Build** and **Drop**. Each one starts a pad of the bank
+selected in the Live window. In the EDM bank those are its three scenes of the same names; in the House
+bank they are Amber, Pulse and Drop. Choose other pads in *Setup › Controller*, below the Listen settings
+(**Breakdown plays**, **Build plays**, **Drop plays**).
 
 - Turn it on with **AUTO** in the top bar of the Live window (or the switch in Setup, or a controller
-  button assigned to *Auto scenes* with Learn). The button shows the level it reads.
-- A drop starts with its first loud beat. Every other change waits until the new level has lasted two
-  beats, and at least eight beats after the previous change, so the lights do not flicker between scenes.
+  button assigned to *Auto scenes* with Learn). The button shows the part it reads.
+- The meter in Setup shows the true loudness of what plays, on a fixed scale: **100 %** is the loudest a
+  track can be (0 dB), **0 %** is 30 dB below that. It is not compared with the rest of the track, so a
+  threshold means the same in every track.
+- Two thresholds are drawn on the meter. **Build starts at** begins at 63 % (−11 dB) and **Drop starts
+  at** at 80 % (−6 dB). Move them so the breakdowns of your music sit left of the first marker and the
+  drops right of the second. How loud the music arrives depends on the trim and master of your DJ
+  software: if it never reaches a marker, move the marker left. It works with Auto off, so you can watch
+  a track first.
+- A drop also needs bass. The **Bass** light next to the meter is lit while a kick or a bass line carries
+  the music. Music as loud as a drop without bass counts as a build, so killing the bass in a drop goes
+  to Build in a little under a second, and bringing it back returns to Drop at once. A build that is as
+  loud as a drop and has bass counts as a drop.
+- A drop starts at once. Leaving a drop takes one beat. Every other change waits until the new part has
+  lasted two beats, and at least eight beats after the previous change, so the lights do not flicker
+  between scenes.
+- A locked beat is not needed: Auto follows whenever Listen hears music. In silence it leaves the scene
+  as it is, and the line next to the meter reads **Still · no sound** (see *Hold still when the music
+  stops* above).
 - Pressing a scene pad, a personal scene, Stop or Build → Drop turns Auto off and you are in charge.
   Press **AUTO** to hand the choice back. Blackout, Pause and the faders leave it on.
-- Without a locked beat or without sound, Auto leaves the scene as it is.
-- The meter in Setup shows how hard the bass is hitting compared with the loudest part heard recently,
-  with the two thresholds drawn on it. Move **Medium starts at** and **Drop starts at** so the quiet parts
-  of your music sit left of the first marker and the drops right of the second. It works with Auto off,
-  so you can watch a track first.
 
 ## Play a show
 
 The Live window holds everything you touch during a set.
 
-**Scenes.** Six scenes per bank, on keys **1–6**:
+**Scenes.** The House bank has six scenes, on keys **1–6**. The EDM bank has four, on keys **1–4**:
 
-| Key | House bank | Club 130–138 bank |
+| Key | House bank | EDM bank |
 |---|---|---|
-| 1 | Amber · warm breath | Club · 3+3+2 bass |
-| 2 | Sunset · offbeat groove | Club · clave and swing |
-| 3 | Pulse · tech house 3+3+2 hits | Garage · call and response |
-| 4 | Chase | Rave · chase 136–138 |
-| 5 | Build | Build · 8 beats |
-| 6 | Drop | Impact · long tail |
+| 1 | Amber · warm breath | Breakdown · a slow glow, no hits |
+| 2 | Sunset · offbeat groove | Build · a 16-beat loop that keeps rising |
+| 3 | Pulse · tech house 3+3+2 hits | Drop · half-time, full hits on beats 1 and 3 |
+| 4 | Chase | Drop 2 · the laser carries it, the lights stay very low |
+| 5 | Build | |
+| 6 | Drop | |
+
+The EDM bank is written for bass music around 140–150 BPM whose drums play half-time. Its first three
+scenes are the three parts of such a track, and each scene loops for as long as it plays:
+
+- **Breakdown** is dim and calm: it breathes slowly between about 20 % and 45 % and drifts through
+  three cool colors. No hits, no white.
+- **Build** pulses on every beat, each pulse a little higher and warmer than the last, reaches full on
+  the last beat of the fourth bar, then starts again from low. The pulse stays one per beat throughout. Between the pulses it comes back to 30 %,
+  never lower.
+- **Drop** hits at full on beats 1 and 3, with softer hits on 2 and 4 that follow Energy, one color per
+  bar and a gold impact every 16 beats. Between the hits it comes back to 35 %, never lower, and it
+  glows at that level while it waits for its downbeat.
+- **Drop 2** is a second drop for the laser: the lights rest on a deep glow of about 4 % and are nudged
+  on beats 1 and 3, never above 12 %, in one deep color that changes every 8 beats. No white.
+
+Breakdown, Build and Drop move between brighter and less bright and are never dark, also while one
+changes to another; only Drop 2 keeps the lights very low. All four read well on a single light that
+shows one color at a time, such as an LED rope. On a controller with six pads, the pads the EDM bank
+has no scene for play its nearest one: pads 1–2 Breakdown, pads 3 and 5 Build, pad 4 Drop 2, pad 6
+Drop.
 
 Pick the bank above the scene buttons. The **+** next to them adds a bank of your own that starts from
-the House or Club scenes; edit its pads like any other, and right-click it to rename or delete it.
+the House or EDM scenes; edit its pads like any other, and right-click it to rename or delete it.
 Changing bank doesn't start a scene or change the tempo. A new
 scene starts on the beat, so changes always land in time: a ring on the queued button fills until it
 starts.
@@ -266,14 +305,14 @@ unplug the deck while RAYS runs. The keys go blank when you quit RAYS.
 | **Middle** | Pad 6 | Bank | Auto | Flash (hold) | Build → Drop (hold) |
 | **Bottom** | First beat | Play / Pause | Lights on/off | Stop | Blackout |
 
-- **Pads** play the six scenes of the bank on screen. Each key shows the scene's name on the scene's
+- **Pads** play the scenes of the bank on screen (in the EDM bank, pads 1–2 play Breakdown, 3 and 5
+  Build, 4 Drop 2 and 6 Drop). Each key shows the scene's name on the scene's
   own colors: bright with a white border while it plays, with a blinking amber border while it waits
   for its beat, dim otherwise.
 - **Bank** shows the bank's name and steps to the next bank. The scene that plays keeps playing.
 - **Auto** hands the choice of scene to the music, or takes it back. While Auto follows the music the
-  key is green and shows the level it reads (QUIET, MEDIUM or LOUD). Amber lettering means Auto is on
-  with nothing to follow: WAITING for music with a steady beat, or NO LISTEN when the beat source is
-  not *Listen*. Grey and OFF otherwise. A pad or Build → Drop on the deck turns Auto off, as on screen.
+  key is green and shows the part it reads (BREAKDOWN, BUILD or DROP). Amber lettering means Auto is on
+  with nothing to follow: WAITING for music, or NO LISTEN when the beat source is not *Listen*. Grey and OFF otherwise. A pad or Build → Drop on the deck turns Auto off, as on screen.
 - **Flash** and **Build → Drop** act while you hold them. Releasing Build → Drop starts the Drop.
 - **First beat** shows the tempo and restarts the scene from its first beat, like the R key. With
   *Listen* as the beat source, a green dot means the beat is locked and an amber ring means RAYS is
@@ -294,7 +333,7 @@ Blackout always work.
 | Esc | Instant blackout |
 | B | Blackout on/off |
 | Space | Lights on/off |
-| 1–6 | Scenes of the visible bank |
+| 1–6 | Scenes of the visible bank (1–4 in the EDM bank) |
 | R | Restart the scene from its first beat (align the downbeat) |
 | ⌘K | Command search |
 | ⌘S | Save in the editor |

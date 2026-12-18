@@ -97,9 +97,11 @@ final class SceneLibraryTests: XCTestCase {
             XCTAssertNotEqual(pad.id, house.id)
             XCTAssertEqual(FactoryScenes.scene(id: pad.id, banks: SceneBankInfo.builtIn + [user]), pad)
         }
-        let ids = SceneID.allCases.flatMap { slot in
-            [SceneBankInfo.house, .club, user].map { FactoryScenes.scene(for: slot, in: $0).id }
+        // One identity per pad a bank shows; a slot it does not show answers with its stand-in's.
+        let ids = [SceneBankInfo.house, .club, user].flatMap { bank in
+            bank.pads.map { FactoryScenes.scene(for: $0, in: bank).id }
         }
+        XCTAssertEqual(ids.count, 16)
         XCTAssertEqual(Set(ids).count, ids.count)
     }
 

@@ -58,4 +58,133 @@ final class LocalizationTests: XCTestCase {
         let italian = try XCTUnwrap(try table("it", "InfoPlist")[key])
         XCTAssertFalse(italian.trimmingCharacters(in: .whitespaces).isEmpty)
     }
+
+    /// The Bluetooth light talks to an LED controller. Without the usage text in Info.plist macOS
+    /// ends the app the moment it reaches for Bluetooth, so the build script must write it and every
+    /// language must translate it.
+    func testBluetoothUsageTextIsInTheBundleAndTranslated() throws {
+        let key = "NSBluetoothAlwaysUsageDescription"
+        let script = try String(contentsOf: Self.root.appendingPathComponent("Scripts/build-app.sh"), encoding: .utf8)
+        XCTAssertTrue(script.contains("<key>\(key)</key>"), "build-app.sh must write \(key) into Info.plist")
+        let italian = try XCTUnwrap(try table("it", "InfoPlist")[key])
+        XCTAssertFalse(italian.trimmingCharacters(in: .whitespaces).isEmpty)
+    }
+
+    /// The Bluetooth light's panel in Setup › DMX output: its texts are translated, and it carries
+    /// the title the rope's ready-made rigs send the user to.
+    func testTheBluetoothLightPanelIsTranslated() throws {
+        let it = try table("it")
+        let panel = try String(
+            contentsOf: Self.root.appendingPathComponent("Sources/RaysApp/Setup/BluetoothLightSetup.swift"), encoding: .utf8)
+        XCTAssertTrue(panel.contains(#"SectionLabel("Bluetooth light")"#))
+        let keys = [
+            "Bluetooth light", "Mirror a light over Bluetooth", "Off", "Bluetooth is switched off on this Mac",
+            "For an LED strip or rope with an ELK-BLEDOM Bluetooth controller (the kind the duoCo Strip and Lotus Lantern phone apps use). It shows the colour of one light of the rig, with or without a DMX interface.",
+            "RAYS is not allowed to use Bluetooth: allow it in System Settings › Privacy & Security › Bluetooth",
+            "Bluetooth is not available on this Mac", "Choose your controller below",
+            "Looking for %@… (close the phone app if it is connected)",
+            "Looking for the controller… (close the phone app if it is connected)", "Connected", "Connected to %@", "Find", "Use",
+            "In use", "The strongest one is usually the one in the room.",
+            "No controller heard. Plug the light in, close its phone app and press Find again.", "Light to mirror",
+            "Automatic (the rope)", "No light to mirror yet: load “Rope only” in Setup › Lights, or choose a light above.",
+            "Test for 2 seconds", "Red", "Green", "Blue", "Blackout on",
+            "Close the phone app while RAYS uses the light: the controller accepts one connection at a time.",
+            "If Bluetooth drops, the light keeps its last colour until RAYS reconnects. Blackout cannot reach it during that time.",
+            "The light follows Lights on, Blackout, Stop and the faders like every other light.",
+            "The show is on the light.",
+            "Dark: no light of the rig is mirrored. Load “Laser + rope” or “Rope only” in Setup › Lights.",
+            "Dark until the lights are confirmed: tick the confirmation in Setup › Lights and save.",
+            "Dark because Lights are off: close Setup and press Space.", "Dark because Blackout is on.",
+            "Dark because the master fader is at zero.", "Dark because no scene is playing: press a pad or Play.",
+        ]
+        for key in keys {
+            XCTAssertNotNil(it[key], "no Italian line for \(key)")
+            // An interpolated name is written `\(name)` in the source and `%@` in the table.
+            let source = key.replacingOccurrences(of: "%@", with: #"\(name)"#)
+            XCTAssertTrue(panel.contains("\"\(source)\""), "the panel no longer shows: \(key)")
+        }
+    }
+
+    private func source(_ path: String) throws -> String {
+        try String(contentsOf: Self.root.appendingPathComponent(path), encoding: .utf8)
+    }
+
+    /// Auto, its loudness meter and "Hold still when the music stops" in Setup › Controller, the Auto
+    /// button and the note on the stage: every text is translated and still shown, in the words the
+    /// design uses (Breakdown, Build, Drop), with none of the words of the old ratio meter left.
+    func testAutoTheLoudnessMeterAndHoldStillAreTranslated() throws {
+        let it = try table("it")
+        let shown =
+            try source("Sources/RaysApp/Setup/AutoScenesSetup.swift") + source("Sources/RaysApp/Setup/ControllerSetup.swift")
+            + source("Sources/RaysApp/Live/AutoScenesButton.swift") + source("Sources/RaysApp/Live/ContentView.swift")
+            + source("Sources/RaysEngine/SoundLevelWording.swift") + source("Sources/RaysEngine/AutoScenes.swift")
+        let keys = [
+            "Auto scenes", "Needs Listen", "Waiting for music", "Auto: the music picks the scene",
+            "Auto: the music picks the scene. Breakdowns, builds and drops each play a pad of the selected bank. Choose the pads in Setup › Controller. Needs the Listen beat source.",
+            "Auto is on, but it needs the Listen beat source to hear the music. Choose Listen in Setup › Controller. Until then the scene stays as it is.",
+            "Auto is on and waiting for music. Until it hears some, the scene stays as it is.",
+            "Auto is on: the music picks the scene. Press a scene pad, Stop or Build → Drop to take over. Press Auto again to hand the choice back to the music.",
+            "Breakdown", "Build", "Drop", "Breakdown plays", "Build plays", "Drop plays",
+            "With Auto on, breakdowns, builds and drops each start the pad you choose here, from the bank selected in the main window. Press a scene pad, Stop or Build → Drop to take over; the Auto button in the top bar hands the choice back to the music.",
+            "Build starts at", "Drop starts at", "Reset thresholds", "Puts both markers back where RAYS starts with them.",
+            "The meter shows how loud the music really is: 100 % is the loudest a track can be (0 dB), 0 % is 30 dB below that. Move the two markers so breakdowns sit left of the first one and drops sit right of the second. A drop also needs bass: loud music without it counts as a build. If your music never reaches a marker, move the marker left. It works with Auto off too, so you can watch a track first.",
+            "Bass", "Lit while the music has bass: a kick or a bass line. A drop needs it. Loud music without bass counts as a build.",
+            "Loudness for Auto", "Still · no sound", "No sound", "Music drives Energy",
+            "Loud music pushes Energy up by itself: nothing in a breakdown, all of this amount in a drop. Your Energy fader stays where you put it. Off: only the fader counts.",
+            "Hold still when the music stops",
+            "When you cut the music or a track ends, the lights ease to a dim, still glow and the laser goes dark, instead of flashing on with no sound. Turn it off to try scenes without music.",
+            "No sound · lights hold still",
+            "Listen hears no music, so the lights hold a dim, still glow. Play a track, or turn off “Hold still when the music stops” in Setup › Controller to try scenes without music.",
+        ]
+        for key in keys {
+            XCTAssertNotNil(it[key], "no Italian line for \(key)")
+            XCTAssertTrue(shown.contains("\"\(key)\""), "no longer shown: \(key)")
+        }
+        // An interpolated value is written `\(name)` in the source and `%@` in the table.
+        let interpolated = [
+            ("%@ percent, %@", #"\(percent) percent, \(reading.label)"#),
+            ("%@ · adding %@ now", #"\(amount) · adding \(now) now"#),
+        ]
+        for (key, pattern) in interpolated {
+            XCTAssertNotNil(it[key], "no Italian line for \(key)")
+            XCTAssertTrue(shown.contains(pattern), "no longer shown: \(key)")
+        }
+        let panel = try source("Sources/RaysApp/Setup/AutoScenesSetup.swift") + source("Sources/RaysApp/Live/AutoScenesButton.swift")
+        for old in ["Quiet", "\"Medium", "Medium starts", "Medium plays", "medium parts", "quiet parts", "steady beat", "Bass level"] {
+            XCTAssertFalse(panel.contains(old), "the old meter's word is still there: \(old)")
+        }
+    }
+
+    /// The bank that was "Club 130–138" is "EDM" wherever the app names it, and texts that count
+    /// keys or pads take the number from the bank, which shows three pads or six.
+    func testNoTextNamesTheClubBankOrCountsSixPads() throws {
+        let it = try table("it")
+        for (key, value) in it {
+            XCTAssertFalse(key.contains("Club"), "the bank is called EDM: \(key)")
+            XCTAssertFalse(value.contains("Club"), "the bank is called EDM: \(value)")
+            XCTAssertFalse(key.contains("1–6"), "the keys follow the bank: \(key)")
+            XCTAssertFalse(key.contains("six pads") || key.contains("six scenes"), "the pads follow the bank: \(key)")
+        }
+        for key in [
+            "EDM bank", "EDM preset · key %@", "the EDM bank",
+            "Keys %@ and the Xone pads play its scenes. Edit each pad with the pencil.",
+            "Its pads and their edits will be removed. Your personal scenes stay.",
+            "New bank: its pads start from the House or EDM scenes and you edit them as you like.",
+            "⌘S · Saves to the same key (%@ and K2, Build → Drop included).",
+        ] {
+            XCTAssertNotNil(it[key], "no Italian line for \(key)")
+        }
+        let sources = [
+            "Sources/RaysControl/MIDIMapping.swift", "Sources/RaysApp/Setup/K2Guide.swift", "Sources/RaysApp/Live/ContentView.swift",
+            "Sources/RaysApp/Editor/SceneEditorView.swift", "Sources/RaysApp/Editor/SceneEditorSession.swift",
+            "Sources/RaysApp/Setup/AdvancedSetup.swift", "Controllers/xone-k2-live-v2.json",
+        ]
+        for path in sources {
+            let text = try source(path)
+            // `bankClub` and `.club` are identifiers and saved ids: they stay.
+            let words = text.replacingOccurrences(of: "bankClub", with: "").replacingOccurrences(of: "ClubSceneBank", with: "")
+            XCTAssertFalse(words.contains("Club"), "\(path) still says Club")
+            XCTAssertFalse(text.contains("1–6"), "\(path) still counts keys 1–6")
+        }
+    }
 }

@@ -1,0 +1,26 @@
+{
+  "id": "community.generic.strip-rgb-3ch",
+  "name": "LED strip or rope, RGB",
+  "manufacturer": "Generico",
+  "mode": "3 CH",
+  "isGeneric": true,
+  "isVerified": false,
+  "notes": "Generic: R, G, B. For an RGB LED strip or neon rope that shows one colour along its whole length, behind a 3-channel DMX decoder. The same light can be mirrored over Bluetooth. Copy and adapt this file for your light.",
+  "visual": {
+    "kind": "strip"
+  },
+  "channels": [
+    {
+      "kind": "red",
+      "value": 0
+    },
+    {
+      "kind": "green",
+      "value": 0
+    },
+    {
+      "kind": "blue",
+      "value": 0
+    }
+  ]
+}

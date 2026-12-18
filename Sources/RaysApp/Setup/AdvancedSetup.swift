@@ -57,7 +57,7 @@ struct AdvancedSetup: View {
                     Text(
                         String(
                             localized:
-                                "Esc  instant blackout   ·   B  blackout on/off   ·   Space  lights on/off   ·   1–6  scenes   ·   R  align downbeat   ·   ⌘.  close"
+                                "Esc  instant blackout   ·   B  blackout on/off   ·   Space  lights on/off   ·   \(model.sceneBankInfo.keyRange)  scenes   ·   R  align downbeat   ·   ⌘.  close"
                         )
                     )
                     .font(.system(size: 12.5, design: .monospaced)).foregroundStyle(Theme.secondary)

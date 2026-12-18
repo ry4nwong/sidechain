@@ -294,6 +294,10 @@ public struct SceneSequencer: Sendable {
 
     // MARK: Internals
 
+    /// How many beats after a downbeat a Drop that is started still joins that bar instead of waiting
+    /// for the next one: half a bar.
+    public static let lateDropBeats = 2.0
+
     func isAnchored(_ scene: SceneID) -> Bool {
         scene == .aurora || scene == .respiro
     }
@@ -306,9 +310,10 @@ public struct SceneSequencer: Sendable {
             case .immediate: break
             case .nextBeat: fadeStart = floor(beat) + 1
             case .downbeat(let lead):
-                // A DJ releasing Build on the downbeat must not wait another bar.
+                // A Drop started late must not wait another bar: in the first half of a bar it joins the
+                // bar that just began, at once; in the second half it is early for the downbeat coming up.
                 let phase = pmod(beat, 4)
-                anchor = scene == .respiro && phase < 0.30 ? 4 * floor(beat / 4) : 4 * ceil((beat + lead) / 4)
+                anchor = scene == .respiro && phase < Self.lateDropBeats ? 4 * floor(beat / 4) : 4 * ceil((beat + lead) / 4)
                 fadeStart = anchor - tr.fadeBeats
             }
         }

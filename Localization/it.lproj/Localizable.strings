@@ -62,6 +62,9 @@
 "Drag ≡ or use the arrows to reorder, − and + to resize. The lights keep running." = "Trascina ≡ o usa le frecce per riordinare, − e + per ridimensionare. Le luci continuano a funzionare.";
 "Edit layout" = "Modifica disposizione";
 "Edit the running scene" = "Modifica la scena in corso";
+"EDM bank" = "Banco EDM";
+"EDM preset · key %@" = "Preset EDM · tasto %@";
+"Half-time · 1 and 3" = "Half-time · colpi su 1 e 3";
 "Hide %@" = "Nascondi %@";
 "Layout preset: %@" = "Disposizione: %@";
 "Make %@ narrower" = "Restringi %@";
@@ -159,11 +162,12 @@
 "bottom left ray" = "raggio in basso a sinistra";
 "bottom right ray" = "raggio in basso a destra";
 "Bounce" = "Rimbalzo";
+"Breakdown" = "Breakdown";
 "Brightness comes from the choreography and the tracks. Black = off. Tracks pick 1, 2, 3 or all in turn." = "La luminosità la decidono la coreografia e le tracce. Nero = spento. Le tracce scelgono 1, 2, 3 o tutti a turno.";
 "Brightness of all the lights, warm light included. At 0% no light comes out." = "Luminosità di tutte le luci, compresa la luce calda. A 0% non esce luce.";
 "Brightness of the %@ light, combined with master brightness." = "Luminosità della luce %@, combinata con la luminosità generale.";
+"Build" = "Build";
 "Build · 16 beats" = "Salita · 16 battiti";
-"Build · 8 beats" = "Salita · 8 battiti";
 "Build → Drop (hold)" = "Build → Drop (tieni)";
 "Build → Drop follows the real tempo" = "Build → Drop segue il tempo reale";
 "Cancel" = "Annulla";
@@ -181,7 +185,7 @@
 "Character" = "Carattere";
 "Chase" = "Corsa";
 "Check the lights in Setup" = "Controlla le luci in Configurazione";
-"Choose a bank, then a scene. Switching banks keeps the current scene playing and doesn't change the BPM. Keys 1–6 and the Xone pads follow the selected bank." = "Scegli il banco, poi una scena. Cambiare banco lascia suonare la scena attuale e non cambia il BPM. I tasti 1–6 e i pad Xone seguono il banco scelto.";
+"Choose a bank, then a scene. Switching banks keeps the current scene playing and doesn't change the BPM. Keys %@ and the Xone pads follow the selected bank." = "Scegli il banco, poi una scena. Cambiare banco lascia suonare la scena attuale e non cambia il BPM. I tasti %@ e i pad Xone seguono il banco scelto.";
 "Choose the adapter connected to the ENTTEC." = "Scegli l’adattatore collegato all’ENTTEC.";
 "Choose…" = "Scegli…";
 "Choreography, colors, movement and structure on the beat. The preview updates as you work." = "Coreografia, colori, movimento e struttura sul battito. L’anteprima si aggiorna mentre lavori.";
@@ -196,10 +200,6 @@
 "Click: strong → weak → off · drag to draw" = "Clic: forte → debole → spento · trascina per disegnare";
 "Close" = "Chiudi";
 "Close · ⌘." = "Chiudi · ⌘.";
-"Club bank" = "Banco Club";
-"Club preset · key %@" = "Preset Club · tasto %@";
-"Club · 3+3+2 bass" = "Club · basso 3+3+2";
-"Club · clave and swing" = "Club · clave e swing";
 "COB warm white" = "Bianco caldo COB";
 "Color" = "Colore";
 "Color %@" = "Colore %@";
@@ -252,6 +252,7 @@
 "DMX output" = "Uscita DMX";
 "DMX USB Pro: one universe only. The interface doesn't acknowledge what it receives, so RAYS can't verify it." = "DMX USB Pro: un solo universo. L'interfaccia non conferma la ricezione, quindi RAYS non può verificarla.";
 "Drag the points: attack start (attack and floor), hit (peak), hold end (hold and peak), release end (release and floor)." = "Trascina i punti: inizio attacco (attacco e fondo), colpo (picco), fine tenuta (tenuta e picco), fine rilascio (rilascio e fondo).";
+"Drop" = "Drop";
 "Dry" = "Secco";
 "Duplicate" = "Duplica";
 "Duplicate the track" = "Duplica la traccia";
@@ -270,7 +271,7 @@
 "Enter or leave full screen (also ⌃⌘F). Save and Cancel put the window back as it was." = "Entra o esci dallo schermo intero (anche ⌃⌘F). Salva e Annulla riportano la finestra com’era.";
 "ENTTEC DMX USB Pro and compatible interfaces (DMXking ultraDMX Pro/Micro) through macOS's FTDI serial driver: one universe. Experimental, not yet tested on hardware. For a cable without a processor (ENTTEC Open DMX USB), choose Open DMX cable." = "ENTTEC DMX USB Pro e interfacce compatibili (DMXking ultraDMX Pro/Micro) tramite il driver seriale FTDI di macOS: un universo. Sperimentale, non ancora provato su hardware. Per un cavo senza processore (ENTTEC Open DMX USB), scegli Open DMX cable.";
 "ENTTEC nodes found" = "ENTTEC trovati";
-"Esc  instant blackout   ·   B  blackout on/off   ·   Space  lights on/off   ·   1–6  scenes   ·   R  align downbeat   ·   ⌘.  close" = "Esc  blackout immediato   ·   B  blackout on/off   ·   Spazio  luci on/off   ·   1–6  scene   ·   R  allinea battere   ·   ⌘.  chiudi";
+"Esc  instant blackout   ·   B  blackout on/off   ·   Space  lights on/off   ·   %@  scenes   ·   R  align downbeat   ·   ⌘.  close" = "Esc  blackout immediato   ·   B  blackout on/off   ·   Spazio  luci on/off   ·   %@  scene   ·   R  allinea battere   ·   ⌘.  chiudi";
 "Esc always triggers blackout. B or click to resume." = "Esc attiva sempre il blackout. B o clic per riprendere.";
 "Esc always triggers blackout; it never discards the draft." = "Esc attiva sempre il blackout; non scarta mai la bozza.";
 "Ethernet ready · %@ · the Internet stays on the current connection." = "Ethernet pronta · %@ · Internet rimane sulla connessione attuale.";
@@ -304,7 +305,7 @@
 "from the scene's three colors" = "dai tre colori della scena";
 "Full screen" = "Schermo intero";
 "Function" = "Funzione";
-"Garage · call and response" = "Garage · botta e risposta";
+"Glow · slow breath" = "Bagliore · respiro lento";
 "Green" = "Verde";
 "Grid" = "Griglia";
 "H: hold to build, release on the drop · M: Flash · P: blackout. Bottom-right knob: Energy; the one above: Flash level." = "H: tieni per caricare, rilascia sul drop · M: Flash · P: blackout. Manopola in basso a destra: Energia; quella sopra: livello Flash.";
@@ -325,7 +326,6 @@
 "How long it takes to fall back to the floor after the hold." = "Quanto impiega a tornare al fondo dopo la tenuta.";
 "How the lights move in time. You can redraw it with tracks." = "Come si muovono le luci a tempo. Puoi ridisegnarla con le tracce.";
 "Impact on the downbeat" = "Impatto sul battere";
-"Impact · long tail" = "Impatto · coda lunga";
 "In turn" = "A turno";
 "In use" = "In uso";
 "Include or exclude %@" = "Includi o escludi %@";
@@ -350,6 +350,7 @@
 "Kick, Clap, Hi-hat, Bass, Accent or Free: then edit it." = "Cassa, Clap, Hi-hat, Basso, Accento o Libero: poi la modifichi.";
 "L → R" = "Sx → Dx";
 "Label" = "Etichetta";
+"Laser · lights low" = "Laser · luci basse";
 "Latching Layers OFF · amber LED = preview or selection, green = live output, red = blackout. The bank on output and the selected bank can differ." = "Latching Layers OFF · LED ambra = anteprima o selezione, verde = uscita reale, rosso = blackout. Il banco in uscita e il banco selezionato possono essere diversi.";
 "late" = "ritarda";
 "Late %@" = "Ritardo %@";
@@ -503,7 +504,6 @@
 "Quick presets" = "Preset rapidi";
 "Quick test · 5 seconds" = "Prova rapida · 5 secondi";
 "R → L" = "Dx → Sx";
-"Rave · chase 136–138" = "Rave · corsa 136–138";
 "RAYS adds a temporary address to the lights' Ethernet cable only. Wi-Fi, DHCP and the Internet are not changed." = "RAYS aggiunge un indirizzo temporaneo al solo cavo Ethernet delle luci. Wi-Fi, DHCP e Internet non vengono modificati.";
 "RAYS listens to MIDI Clock (24 pulses per beat, Start/Stop) on every MIDI input and passes it to Ableton Link, as it does with the console. The first beat after Start is the one of the bar. Experimental." = "RAYS ascolta il MIDI Clock (24 impulsi per battito, Start/Stop) da tutti gli ingressi MIDI e lo passa ad Ableton Link, come fa con la console. Il primo battito dopo Start è l'uno della battuta. Sperimentale.";
 "RAYS removes only the temporary address it added to the lights' cable." = "RAYS rimuove solo l’indirizzo temporaneo che ha aggiunto al cavo delle luci.";
@@ -544,6 +544,7 @@
 "right top" = "destra alto";
 "Right TRI 180: Mode → DMX, CH Mode → 08CH, Address → 016" = "TRI 180 destra: Mode → DMX, CH Mode → 08CH, Address → 016";
 "Right · TRI 180" = "Destra · TRI 180";
+"Rise · 16-beat loop" = "Salita · ciclo di 16 battiti";
 "Rise %@" = "Salita %@";
 "Rise (Build style)" = "Salita (stile Build)";
 "Rise in beats" = "Salita in battiti";
@@ -628,7 +629,7 @@
 "The address reserved for the lights is already used by another interface." = "L’indirizzo dedicato alle luci è già usato da un’altra interfaccia.";
 "The attack ends exactly on the hit (it can start earlier), then hold and release. Times are in beats and follow the BPM; the color is chosen in Lights." = "L’attacco finisce esattamente sul colpo (può iniziare prima), poi tenuta e rilascio. I tempi sono in battiti e seguono il BPM; il colore si sceglie in Luci.";
 "The built-in Beat Link detects the console and follows the playing master deck. BPM and beats go to Ableton Link without opening Beat Link Trigger or Carabiner. Connect the console, the Mac and the DMX node to the switch; Wi-Fi stays free for the Internet." = "Beat Link integrato rileva la console e segue il deck master in riproduzione. BPM e battiti passano ad Ableton Link senza aprire Beat Link Trigger o Carabiner. Collega console, Mac e ODE allo switch; il Wi-Fi resta disponibile per Internet.";
-"the Club bank" = "banco Club";
+"the EDM bank" = "banco EDM";
 "The custom scenes file can't be read and was left unchanged (%@)." = "Il file delle scene personalizzate non è leggibile e non è stato modificato (%@).";
 "The custom scenes file can't be read and was left unchanged: %@" = "Il file delle scene personalizzate non è leggibile e non è stato modificato: %@";
 "The custom scenes file can't be read: changes stay in this session only until you choose to replace it (a copy will be kept)." = "Il file delle scene personalizzate non è leggibile: le modifiche restano solo in questa sessione finché non scegli di sostituirlo (verrà conservata una copia).";
@@ -726,7 +727,7 @@
 "−0.5…+0.5 beats" = "−0,5…+0,5 battiti";
 "⌘. · Discards the draft and restores everything as it was before you opened the editor: scene, tracks, energy, speed and zones." = "⌘. · Scarta la bozza e ripristina tutto come prima di aprire l’editor: scena, tracce, energia, velocità e zone.";
 "⌘S · Adds or updates the scene in My scenes." = "⌘S · Aggiunge o aggiorna la scena in Le mie scene.";
-"⌘S · Saves to the same key (1–6 and K2, Build → Drop included)." = "⌘S · Salva sullo stesso tasto (1–6 e K2, compreso Build → Drop).";
+"⌘S · Saves to the same key (%@ and K2, Build → Drop included)." = "⌘S · Salva sullo stesso tasto (%@ e K2, compreso Build → Drop).";
 "%@ could not be read. RAYS kept a copy as %@ and started with defaults." = "Impossibile leggere %@. RAYS ne ha tenuto una copia come %@ e si è avviato con i valori predefiniti.";
 "%@ could not be read and RAYS started with defaults." = "Impossibile leggere %@: RAYS si è avviato con i valori predefiniti.";
 "RAYS is open source under the MIT license: github.com/gasparoff/rays. The app includes the Ableton Link SDK (© Ableton AG, GNU GPL v2 or later) and standalone ASIO (Boost Software License 1.0), so the app as a whole is distributed under the GPL v2 or later, with its complete source at the address above. Pro DJ Link runs Beat Link (Deep Symmetry, Eclipse Public License 2.0) as a separate process. The license texts are in the app's Resources/Licenses folder." = "RAYS è open source con licenza MIT: github.com/gasparoff/rays. L’app include l’SDK Ableton Link (© Ableton AG, GNU GPL v2 o successiva) e ASIO standalone (Boost Software License 1.0), quindi l’app nel suo insieme è distribuita con licenza GPL v2 o successiva, con il codice sorgente completo all’indirizzo sopra. Pro DJ Link usa Beat Link (Deep Symmetry, Eclipse Public License 2.0) come processo separato. I testi delle licenze sono nella cartella Resources/Licenses dell’app.";
@@ -742,11 +743,11 @@
 "Start from %@" = "Parti da %@";
 "Preset of “%@” · key %@" = "Preset di “%@” · tasto %@";
 "the “%@” bank" = "banco “%@”";
-"New bank: its six pads start from the House or Club scenes and you edit them as you like." = "Nuovo banco: i suoi sei pad partono dalle scene House o Club e li modifichi come vuoi.";
-"Keys 1–6 and the Xone pads play its six scenes. Edit each pad with the pencil." = "I tasti 1–6 e i pad della Xone suonano le sue sei scene. Modifica ogni pad con la matita.";
+"New bank: its pads start from the House or EDM scenes and you edit them as you like." = "Nuovo banco: i suoi pad partono dalle scene House o EDM e li modifichi come vuoi.";
+"Keys %@ and the Xone pads play its scenes. Edit each pad with the pencil." = "I tasti %@ e i pad della Xone suonano le sue scene. Modifica ogni pad con la matita.";
 "The scenes of the bank stay as they are." = "Le scene del banco restano come sono.";
 "Delete the bank “%@”?" = "Eliminare il banco “%@”?";
-"Its six pads and their edits will be removed. Your personal scenes stay." = "I suoi sei pad e le loro modifiche verranno rimossi. Le tue scene personali restano.";
+"Its pads and their edits will be removed. Your personal scenes stay." = "I suoi pad e le loro modifiche verranno rimossi. Le tue scene personali restano.";
 "Language" = "Lingua";
 "Same as macOS" = "Come macOS";
 "RAYS will switch language after a restart." = "RAYS cambierà lingua dopo il riavvio.";
@@ -760,3 +761,75 @@
 "Restore default" = "Ripristina predefiniti";
 "Show or hide this fader" = "Mostra o nascondi questo fader";
 "Master brightness is always shown" = "La luminosità generale è sempre visibile";
+
+/* Rope ready-made rigs */
+"Rope" = "Corda luminosa";
+"Rope only · RGB · A035" = "Solo corda luminosa · RGB · A035";
+"Laser + rope · A001 + A035" = "Laser + corda luminosa · A001 + A035";
+"On the rope: set its DMX decoder to address 35 (the display shows A035)." = "Sulla corda luminosa: imposta il decoder DMX sull’indirizzo 35 (il display mostra A035).";
+"No decoder? Turn on the Bluetooth light in Setup › DMX output instead: the rope follows this light over Bluetooth." = "Niente decoder? Attiva invece la luce Bluetooth in Configurazione › Uscita DMX: la corda luminosa segue questa luce via Bluetooth.";
+"The stage then shows only the rope." = "Il palco mostra allora solo la corda luminosa.";
+
+/* Bluetooth light */
+"Bluetooth light" = "Luce Bluetooth";
+"Mirror a light over Bluetooth" = "Replica una luce via Bluetooth";
+"For an LED strip or rope with an ELK-BLEDOM Bluetooth controller (the kind the duoCo Strip and Lotus Lantern phone apps use). It shows the colour of one light of the rig, with or without a DMX interface." = "Per una striscia LED o una corda luminosa con controller Bluetooth ELK-BLEDOM (quello usato dalle app duoCo Strip e Lotus Lantern). Mostra il colore di una luce del rig, con o senza interfaccia DMX.";
+"Bluetooth is switched off on this Mac" = "Il Bluetooth è spento su questo Mac";
+"RAYS is not allowed to use Bluetooth: allow it in System Settings › Privacy & Security › Bluetooth" = "RAYS non ha il permesso di usare il Bluetooth: consentilo in Impostazioni di Sistema › Privacy e sicurezza › Bluetooth";
+"Bluetooth is not available on this Mac" = "Il Bluetooth non è disponibile su questo Mac";
+"Choose your controller below" = "Scegli il tuo controller qui sotto";
+"Looking for %@… (close the phone app if it is connected)" = "Ricerca di %@… (chiudi l’app sul telefono se è collegata)";
+"Looking for the controller… (close the phone app if it is connected)" = "Ricerca del controller… (chiudi l’app sul telefono se è collegata)";
+"Connected to %@" = "Collegato a %@";
+"Find" = "Cerca";
+"The strongest one is usually the one in the room." = "Il più forte è di solito quello nella stanza.";
+"No controller heard. Plug the light in, close its phone app and press Find again." = "Nessun controller rilevato. Collega la luce alla corrente, chiudi la sua app sul telefono e premi di nuovo Cerca.";
+"Light to mirror" = "Luce da replicare";
+"Automatic (the rope)" = "Automatico (la corda luminosa)";
+"No light to mirror yet: load “Rope only” in Setup › Lights, or choose a light above." = "Nessuna luce da replicare: carica «Solo corda luminosa» in Configurazione › Luci, oppure scegli una luce qui sopra.";
+"Test for 2 seconds" = "Prova per 2 secondi";
+"Close the phone app while RAYS uses the light: the controller accepts one connection at a time." = "Chiudi l’app sul telefono mentre RAYS usa la luce: il controller accetta una sola connessione alla volta.";
+"If Bluetooth drops, the light keeps its last colour until RAYS reconnects. Blackout cannot reach it during that time." = "Se il Bluetooth cade, la luce mantiene l’ultimo colore finché RAYS non si ricollega. In quel tempo il Blackout non può raggiungerla.";
+"The light follows Lights on, Blackout, Stop and the faders like every other light." = "La luce segue l’accensione delle luci, Blackout, Stop e i fader come ogni altra luce.";
+
+/* Bluetooth light: connected is not the same as lit */
+"The show is on the light." = "Lo show è sulla luce.";
+"Dark: no light of the rig is mirrored. Load “Laser + rope” or “Rope only” in Setup › Lights." = "Spenta: nessuna luce dell’impianto viene replicata. Carica «Laser + corda luminosa» o «Solo corda luminosa» in Configurazione › Luci.";
+"Dark until the lights are confirmed: tick the confirmation in Setup › Lights and save." = "Spenta finché le luci non sono confermate: spunta la conferma in Configurazione › Luci e salva.";
+"Dark because Lights are off: close Setup and press Space." = "Spenta perché le luci sono spente: chiudi la Configurazione e premi Spazio.";
+"Dark because Blackout is on." = "Spenta perché il Blackout è attivo.";
+"Dark because the master fader is at zero." = "Spenta perché il fader master è a zero.";
+"Dark because no scene is playing: press a pad or Play." = "Spenta perché nessuna scena è in riproduzione: premi un pad o Play.";
+"Bluetooth only" = "Solo Bluetooth";
+"Lights on · Bluetooth" = "Luci accese · Bluetooth";
+
+/* Auto, the loudness meter and "Hold still when the music stops" (Listen). */
+"Auto scenes" = "Scene in Auto";
+"Needs Listen" = "Serve Listen";
+"Waiting for music" = "In attesa della musica";
+"Auto: the music picks the scene" = "Auto: la musica sceglie la scena";
+"Auto: the music picks the scene. Breakdowns, builds and drops each play a pad of the selected bank. Choose the pads in Setup › Controller. Needs the Listen beat source." = "Auto: la musica sceglie la scena. Breakdown, build e drop suonano ciascuno un pad del banco scelto. Scegli i pad in Configurazione › Controller. Serve la sorgente del tempo Listen.";
+"Auto is on, but it needs the Listen beat source to hear the music. Choose Listen in Setup › Controller. Until then the scene stays as it is." = "Auto è attivo, ma per sentire la musica gli serve la sorgente del tempo Listen. Scegli Listen in Configurazione › Controller. Fino ad allora la scena resta com’è.";
+"Auto is on and waiting for music. Until it hears some, the scene stays as it is." = "Auto è attivo e aspetta la musica. Finché non la sente, la scena resta com’è.";
+"Auto is on: the music picks the scene. Press a scene pad, Stop or Build → Drop to take over. Press Auto again to hand the choice back to the music." = "Auto è attivo: la musica sceglie la scena. Premi un pad, Stop o Build → Drop per riprendere il controllo. Premi di nuovo Auto per ridare la scelta alla musica.";
+"Breakdown plays" = "Il breakdown suona";
+"Build plays" = "Il build suona";
+"Drop plays" = "Il drop suona";
+"With Auto on, breakdowns, builds and drops each start the pad you choose here, from the bank selected in the main window. Press a scene pad, Stop or Build → Drop to take over; the Auto button in the top bar hands the choice back to the music." = "Con Auto attivo, breakdown, build e drop avviano ciascuno il pad che scegli qui, dal banco selezionato nella finestra principale. Premi un pad, Stop o Build → Drop per riprendere il controllo; il pulsante Auto nella barra in alto ridà la scelta alla musica.";
+"Build starts at" = "Il build inizia a";
+"Drop starts at" = "Il drop inizia a";
+"Reset thresholds" = "Ripristina le soglie";
+"Puts both markers back where RAYS starts with them." = "Riporta i due indicatori dove RAYS li mette all’inizio.";
+"The meter shows how loud the music really is: 100 % is the loudest a track can be (0 dB), 0 % is 30 dB below that. Move the two markers so breakdowns sit left of the first one and drops sit right of the second. A drop also needs bass: loud music without it counts as a build. If your music never reaches a marker, move the marker left. It works with Auto off too, so you can watch a track first." = "L’indicatore mostra quanto è forte davvero la musica: 100 % è il massimo che un brano può raggiungere (0 dB), 0 % è 30 dB più in basso. Sposta i due indicatori in modo che i breakdown restino a sinistra del primo e i drop a destra del secondo. A un drop serve anche il basso: la musica forte senza basso vale come build. Se la tua musica non arriva mai a un indicatore, spostalo a sinistra. Funziona anche con Auto spento, così puoi prima osservare un brano.";
+"Lit while the music has bass: a kick or a bass line. A drop needs it. Loud music without bass counts as a build." = "Acceso quando la musica ha il basso: una cassa o una linea di basso. A un drop serve. La musica forte senza basso vale come build.";
+"Loudness for Auto" = "Volume per Auto";
+"%@ percent, %@" = "%@ per cento, %@";
+"Still · no sound" = "Fermo · nessun suono";
+"No sound" = "Nessun suono";
+"Music drives Energy" = "La musica guida l’Energia";
+"Loud music pushes Energy up by itself: nothing in a breakdown, all of this amount in a drop. Your Energy fader stays where you put it. Off: only the fader counts." = "La musica forte alza l’Energia da sola: niente in un breakdown, tutta questa quantità in un drop. Il fader Energia resta dove lo metti. Spento: conta solo il fader.";
+"%@ · adding %@ now" = "%@ · ora aggiunge %@";
+"Hold still when the music stops" = "Resta fermo quando la musica si ferma";
+"When you cut the music or a track ends, the lights ease to a dim, still glow and the laser goes dark, instead of flashing on with no sound. Turn it off to try scenes without music." = "Quando togli la musica o un brano finisce, le luci passano dolcemente a un bagliore tenue e fermo e il laser si spegne, invece di continuare a lampeggiare senza suono. Disattivalo per provare le scene senza musica.";
+"No sound · lights hold still" = "Nessun suono · luci ferme";
+"Listen hears no music, so the lights hold a dim, still glow. Play a track, or turn off “Hold still when the music stops” in Setup › Controller to try scenes without music." = "Listen non sente musica, quindi le luci restano su un bagliore tenue e fermo. Fai partire un brano, oppure disattiva «Resta fermo quando la musica si ferma» in Configurazione › Controller per provare le scene senza musica.";

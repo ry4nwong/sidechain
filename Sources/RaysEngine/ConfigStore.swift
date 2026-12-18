@@ -106,7 +106,8 @@ public struct Preferences: Codable, Equatable, Sendable {
     /// Nil at 0, so preferences that never moved the offset are written without the key.
     private var storedAudioOffsetMs: Double?
     public static let audioOffsetRange = AudioBeatFollower.offsetRange
-    /// "Listen": how far the music's bass energy pushes Energy above the fader, 0…1. 0 = off.
+    /// "Listen": how far the music's loudness pushes Energy above the fader, 0…1. 0 = off.
+    /// Nothing is added below "Build starts at", this much at "Drop starts at" (`AutoThresholds.drive`).
     public var audioEnergyAmount: Double {
         get { storedAudioEnergyAmount ?? Self.defaultAudioEnergyAmount }
         set {
@@ -131,13 +132,23 @@ public struct Preferences: Codable, Equatable, Sendable {
     }
     /// Nil at the default pads (1, 3 and 6), so the key is only written once another pad was chosen.
     private var storedAutoScenePads: AutoScenePads?
-    /// Auto: where "Medium" and "Drop" begin on the scale of the music's bass energy.
+    /// Auto: where "Build" and "Drop" begin on the meter of the true loudness (`SoundReading.level`).
+    /// Saved as `soundThresholds`. Thresholds saved as `autoThresholds` were on another scale (the
+    /// bass against its recent peak): that key is neither read nor written.
     public var autoThresholds: AutoThresholds {
         get { storedAutoThresholds ?? AutoThresholds() }
         set { storedAutoThresholds = newValue == AutoThresholds() ? nil : newValue }
     }
     /// Nil at the default thresholds, so the key is only written once one was moved.
     private var storedAutoThresholds: AutoThresholds?
+    /// "Listen": while nothing plays, the lights hold a still, dim glow instead of running the
+    /// scene. On unless the user turns it off (to try scenes without music).
+    public var stillInSilence: Bool {
+        get { storedStillInSilence ?? true }
+        set { storedStillInSilence = newValue ? nil : false }
+    }
+    /// Nil while on, so preferences that never turned it off are written without the key.
+    private var storedStillInSilence: Bool?
     /// Stream Deck: use a connected Stream Deck MK.2. On unless the user turns it off.
     public var streamDeckEnabled: Bool {
         get { storedStreamDeckEnabled ?? true }
@@ -159,6 +170,13 @@ public struct Preferences: Codable, Equatable, Sendable {
     public static let defaultStreamDeckBrightness = 70
     /// Never below 10 %: darker keys cannot be read and look like a deck that is off.
     public static let streamDeckBrightnessRange = 10...100
+    /// Bluetooth light: one patched light mirrored to a Bluetooth controller. Off until the user turns it on.
+    public var bluetoothLight: BluetoothLightSettings {
+        get { storedBluetoothLight ?? BluetoothLightSettings() }
+        set { storedBluetoothLight = newValue == BluetoothLightSettings() ? nil : newValue }
+    }
+    /// Nil at the defaults, so preferences that never used the Bluetooth light are written without the key.
+    private var storedBluetoothLight: BluetoothLightSettings?
 
     public init() {}
 
@@ -172,9 +190,11 @@ public struct Preferences: Codable, Equatable, Sendable {
         case storedAudioEnergyAmount = "audioEnergyAmount"
         case storedAutoScenes = "autoScenes"
         case storedAutoScenePads = "autoScenePads"
-        case storedAutoThresholds = "autoThresholds"
+        case storedAutoThresholds = "soundThresholds"
+        case storedStillInSilence = "stillInSilence"
         case storedStreamDeckEnabled = "streamDeckEnabled"
         case storedStreamDeckBrightness = "streamDeckBrightness"
+        case storedBluetoothLight = "bluetoothLight"
     }
 
     public init(from decoder: Decoder) throws {
@@ -201,8 +221,10 @@ public struct Preferences: Codable, Equatable, Sendable {
         autoScenes = (try? c.decodeIfPresent(Bool.self, forKey: .storedAutoScenes)) ?? d.autoScenes
         autoScenePads = (try? c.decodeIfPresent(AutoScenePads.self, forKey: .storedAutoScenePads)) ?? d.autoScenePads
         autoThresholds = (try? c.decodeIfPresent(AutoThresholds.self, forKey: .storedAutoThresholds)) ?? d.autoThresholds
+        stillInSilence = (try? c.decodeIfPresent(Bool.self, forKey: .storedStillInSilence)) ?? d.stillInSilence
         streamDeckEnabled = (try? c.decodeIfPresent(Bool.self, forKey: .storedStreamDeckEnabled)) ?? d.streamDeckEnabled
         streamDeckBrightness = (try? c.decodeIfPresent(Int.self, forKey: .storedStreamDeckBrightness)) ?? d.streamDeckBrightness
+        bluetoothLight = (try? c.decodeIfPresent(BluetoothLightSettings.self, forKey: .storedBluetoothLight)) ?? d.bluetoothLight
     }
 }
 
