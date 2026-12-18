@@ -24,8 +24,8 @@ public struct LaserPad: Equatable, Hashable, Sendable {
 /// - An assignment to a look that does not exist is kept in the file but ignored when a pad starts.
 ///
 /// Decoding is tolerant: a missing key takes its default (a missing file or `{}` gives the starter looks
-/// with Calm as default, Build → Groove and Drop → Drop in every built-in bank), a look or assignment
-/// that does not decode is skipped, and unknown keys are ignored. Only a file that is not an object, or
+/// with Calm as default and the pads of the built-in banks as `starterAssignments` says), a look or
+/// assignment that does not decode is skipped, and unknown keys are ignored. Only a file that is not an object, or
 /// whose `looks`/`assignments` have the wrong JSON type, fails to decode; `ConfigStore` then keeps it aside.
 public struct LaserSettings: Codable, Equatable, Sendable {
     public static let maxNameLength = 40
@@ -49,7 +49,8 @@ public struct LaserSettings: Codable, Equatable, Sendable {
     }
 
     /// House: Build (`aurora`) → Groove and Drop (`respiro`) → Drop. The EDM bank (`club`) keeps the
-    /// laser for the drop: Breakdown and Build → Off, Drop → Drop.
+    /// laser for its drops: Breakdown and Build → Off, Drop → Drop, and Drop 2 (`chase`) → Drop too:
+    /// that scene keeps the lights low for the laser, so its look is the one that is always on.
     static let starterAssignments: [String: UUID] = {
         let starters = LaserLook.starters
         var map: [String: UUID] = [:]
@@ -59,6 +60,7 @@ public struct LaserSettings: Codable, Equatable, Sendable {
         map[key(bank: .club, slot: .ambra)] = starters[3].id
         map[key(bank: .club, slot: .aurora)] = starters[3].id
         map[key(bank: .club, slot: .respiro)] = starters[2].id
+        map[key(bank: .club, slot: .chase)] = starters[2].id
         return map
     }()
 

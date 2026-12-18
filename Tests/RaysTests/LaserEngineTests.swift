@@ -504,6 +504,21 @@ final class LaserSessionTests: XCTestCase {
         XCTAssertEqual(session.laserSettings.assignments["house/ambra"], nil)
     }
 
+    /// Drop 2 of the EDM bank is the laser's scene: with the starter settings its pad lights the laser.
+    func testTheEDMBankLightsTheLaserOnDropTwo() {
+        let session = makeSession(bank: "club")
+        session.applyLaunchState()
+        session.selectScene(.aurora)
+        XCTAssertEqual(sent.last, "Off", "Breakdown and Build keep the laser dark")
+        session.selectScene(.chase)
+        XCTAssertEqual(session.laserPad, LaserPad(bank: .club, slot: .chase))
+        XCTAssertEqual(sent.last, "Drop")
+        XCTAssertEqual(session.laserLook?.gate, .always, "lit whatever the dim lights do")
+        session.selectScene(.pulse)
+        XCTAssertEqual(session.laserPad, LaserPad(bank: .club, slot: .aurora))
+        XCTAssertEqual(sent.last, "Off")
+    }
+
     func testBuildDropGestureSwitchesLooks() {
         let session = makeSession()
         session.applyLaunchState()
@@ -686,7 +701,7 @@ final class LaserSessionTests: XCTestCase {
         let session = makeSession(laser: settings)
         session.applyLaunchState()
         XCTAssertEqual(sent, ["Calm"])
-        XCTAssertEqual(session.laserSettings.assignments.count, 6, "the entry itself is kept")
+        XCTAssertEqual(session.laserSettings.assignments.count, 7, "the entry itself is kept")
     }
 
     func testAFailedLaserSaveIsReported() {
@@ -711,7 +726,7 @@ final class LaserSettingsTests: XCTestCase {
         try JSONDecoder().decode(LaserSettings.self, from: Data(json.utf8))
     }
 
-    func testDefaultsAreTheStartersWithHouseOnGrooveAndDropAndTheEDMBankLitOnlyInTheDrop() {
+    func testDefaultsAreTheStartersWithHouseOnGrooveAndDropAndTheEDMBankLitOnlyInItsTwoDrops() {
         let settings = LaserSettings()
         let off = LaserLook.starters[3]
         XCTAssertEqual(settings.looks, LaserLook.starters)
@@ -720,11 +735,16 @@ final class LaserSettingsTests: XCTestCase {
             settings.assignments,
             [
                 "house/aurora": groove.id, "house/respiro": drop.id,
-                "club/ambra": off.id, "club/aurora": off.id, "club/respiro": drop.id,
+                "club/ambra": off.id, "club/aurora": off.id, "club/respiro": drop.id, "club/chase": drop.id,
             ])
         XCTAssertEqual(settings.look(bank: .club, slot: .ambra)?.gate, .off)
         XCTAssertEqual(settings.look(bank: .club, slot: .aurora)?.gate, .off)
         XCTAssertEqual(settings.look(bank: .club, slot: .respiro)?.gate, .always)
+        // Drop 2 is the laser's scene: the lights stay low, so its look is lit whatever they do.
+        XCTAssertEqual(settings.look(bank: .club, slot: .chase), drop)
+        XCTAssertEqual(settings.look(bank: .club, slot: .chase)?.gate, .always)
+        XCTAssertEqual(settings.assignedLookID(bank: .club, slot: .chase), drop.id)
+        XCTAssertNil(settings.assignedLookID(bank: .house, slot: .chase), "House Chase keeps the default look")
         XCTAssertEqual(LaserSettings.key(bank: .club, slot: .respiro), "club/respiro")
         XCTAssertEqual(settings.look(bank: .house, slot: .aurora), groove)
         XCTAssertEqual(settings.look(bank: .club, slot: .respiro), drop)
@@ -737,6 +757,32 @@ final class LaserSettingsTests: XCTestCase {
 
     func testAnEmptyObjectDecodesToTheDefaults() throws {
         XCTAssertEqual(try decode("{}"), LaserSettings())
+    }
+
+    /// `laser.json` as saved before the EDM bank had Drop 2. Its assignments are kept as they are: the
+    /// new pad has none, so it plays the default look until the user gives it one. A file without
+    /// assignments takes the starter ones, Drop 2 on Drop among them.
+    func testAFileSavedBeforeDropTwoKeepsItsAssignments() throws {
+        let off = LaserLook.starters[3]
+        let old = """
+            {"assignments": {
+               "house/aurora": "\(groove.id.uuidString)", "house/respiro": "\(drop.id.uuidString)",
+               "club/ambra": "\(off.id.uuidString)", "club/aurora": "\(off.id.uuidString)", "club/respiro": "\(drop.id.uuidString)"
+             },
+             "defaultLook": "\(calm.id.uuidString)"}
+            """
+        let settings = try decode(old)
+        XCTAssertEqual(settings.looks, LaserLook.starters)
+        XCTAssertEqual(settings.assignments.count, 5)
+        XCTAssertNil(settings.assignments["club/chase"])
+        XCTAssertNil(settings.assignedLookID(bank: .club, slot: .chase))
+        XCTAssertEqual(settings.look(bank: .club, slot: .chase), calm, "the default look, as for any pad without one")
+        XCTAssertEqual(settings.look(bank: .club, slot: .respiro), drop)
+        XCTAssertEqual(try decode(String(decoding: JSONEncoder().encode(settings), as: UTF8.self)), settings)
+
+        let bare = try decode(#"{"defaultLook":"\#(calm.id.uuidString)"}"#)
+        XCTAssertEqual(bare.assignments, LaserSettings().assignments)
+        XCTAssertEqual(bare.look(bank: .club, slot: .chase), drop)
     }
 
     func testRoundTrip() throws {

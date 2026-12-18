@@ -325,19 +325,22 @@ final class AutoScenesSessionTests: XCTestCase {
     /// The six slots in on-screen order: slot 1 is `ambra`, slot 6 is `respiro`.
     private func slot(_ number: Int) -> SceneID { SceneID.allCases[number - 1] }
 
-    func testInTheEDMBankEverySlotStartsOneOfItsThreePads() {
+    func testInTheEDMBankEverySlotStartsOneOfItsFourPads() {
         let session = makeSession(bank: "club")
-        XCTAssertEqual(session.sceneBankInfo.pads, [slot(1), slot(5), slot(6)])
-        // Slots 2, 3 and 4 are not shown: they start pads 1, 5 and 5.
-        for (asked, pad) in [(1, 1), (2, 1), (3, 5), (4, 5), (5, 5), (6, 6)] {
+        XCTAssertEqual(session.sceneBankInfo.pads, [slot(1), slot(5), slot(6), slot(4)])
+        // Slots 2 and 3 are not shown: they start pads 1 and 5.
+        for (asked, pad) in [(1, 1), (2, 1), (3, 5), (4, 4), (5, 5), (6, 6)] {
             session.selectScene(slot(asked))
             XCTAssertEqual(session.laserPad, LaserPad(bank: .club, slot: slot(pad)), "slot \(asked)")
             XCTAssertEqual(session.activeCustomSceneID, FactoryScenes.scene(for: slot(pad), in: .club).id, "slot \(asked)")
             XCTAssertEqual(session.prefs.scene, FactoryScenes.scene(for: slot(pad), in: .club).base, "slot \(asked)")
             XCTAssertEqual(engine.looks.last??.presetSlot, slot(pad), "slot \(asked)")
         }
-        session.perform(.scene(slot(4)))
+        session.perform(.scene(slot(3)))
         XCTAssertEqual(session.laserPad, LaserPad(bank: .club, slot: slot(5)), "a MIDI pad or a key is a slot too")
+        session.perform(.scene(slot(4)))
+        XCTAssertEqual(session.laserPad, LaserPad(bank: .club, slot: slot(4)), "slot 4 is Drop 2")
+        XCTAssertEqual(session.activeCustomSceneID, ClubSceneBank.scene(for: .chase).id)
     }
 
     func testInTheHouseBankEverySlotStartsItself() {
@@ -369,7 +372,7 @@ final class AutoScenesSessionTests: XCTestCase {
 
     func testAutoDoesNotStartAgainAPadThatStandsInForTwoLevels() {
         var prefs = Preferences()
-        prefs.autoScenePads = AutoScenePads(quiet: slot(3), medium: slot(4), loud: slot(6))
+        prefs.autoScenePads = AutoScenePads(quiet: slot(5), medium: slot(3), loud: slot(6))
         let session = makeSession(bank: "club", prefs: prefs)
         music(session, 0.3)
         session.setAutoScenes(true)
@@ -377,7 +380,7 @@ final class AutoScenesSessionTests: XCTestCase {
         let count = started.count
         music(session, 0.7, beats: 12)
         XCTAssertEqual(session.autoLevel, .medium)
-        XCTAssertEqual(started.count, count, "slots 3 and 4 are both Build: it keeps playing")
+        XCTAssertEqual(started.count, count, "slots 5 and 3 are both Build: it keeps playing")
         var pads = session.prefs.autoScenePads
         pads.medium = slot(5)
         session.setAutoScenePads(pads)
@@ -398,7 +401,7 @@ final class AutoScenesSessionTests: XCTestCase {
 
     func testPlayInTheEDMBankStartsThePadThatStandsInForTheSavedSlot() {
         var prefs = Preferences()
-        prefs.scene = slot(4)
+        prefs.scene = slot(3)
         let session = makeSession(bank: "club", prefs: prefs)
         session.applyLaunchState()
         session.holdUntilPlay()
@@ -410,7 +413,7 @@ final class AutoScenesSessionTests: XCTestCase {
 
     func testEditingAndCopyingASlotOfTheEDMBankWorkOnThePadThatStandsIn() {
         let session = makeSession(bank: "club")
-        for (asked, pad) in [(2, 1), (3, 5), (4, 5)] {
+        for (asked, pad) in [(2, 1), (3, 5), (4, 4)] {
             let original = FactoryScenes.scene(for: slot(pad), in: .club)
             XCTAssertEqual(session.factoryScene(slot(asked)), original, "slot \(asked)")
             XCTAssertEqual(session.presetScene(slot(asked)), original, "slot \(asked)")
@@ -422,7 +425,7 @@ final class AutoScenesSessionTests: XCTestCase {
             XCTAssertNil(copy.presetSlot)
         }
 
-        // An edit of Build is what slots 3, 4 and 5 show and play, and what "Restore original" removes.
+        // An edit of Build is what slots 3 and 5 show and play, and what "Restore original" removes.
         var draft = session.presetDraft(slot(3))
         XCTAssertEqual(draft.presetSlot, slot(5))
         draft.name = "My build"
@@ -430,14 +433,15 @@ final class AutoScenesSessionTests: XCTestCase {
         XCTAssertTrue(session.finishEditing(draft))
         XCTAssertEqual(presets.preset(slot(5), bank: .club)?.name, "My build")
         XCTAssertNil(presets.preset(slot(3), bank: .club), "nothing is saved on a slot the bank does not show")
-        for asked in [3, 4, 5] {
+        for asked in [3, 5] {
             XCTAssertEqual(session.sceneTitle(slot(asked)), "My build")
             XCTAssertEqual(session.presetLook(slot(asked))?.name, "My build")
         }
+        XCTAssertEqual(session.sceneTitle(slot(4)), "Drop 2", "slot 4 is a pad of its own")
         session.selectScene(slot(1))
-        session.selectScene(slot(4))
+        session.selectScene(slot(3))
         XCTAssertEqual(started.last, "scene \(draft.base) look=My build immediate=false")
-        session.resetPreset(slot(4))
+        session.resetPreset(slot(3))
         XCTAssertNil(presets.preset(slot(5), bank: .club), "the edit is gone")
         XCTAssertEqual(session.activeCustomSceneID, FactoryScenes.scene(for: slot(5), in: .club).id, "and the original took over")
     }
@@ -484,8 +488,8 @@ final class AutoScenesSessionTests: XCTestCase {
         let look = try XCTUnwrap(session.laserSettings.looks.last)
         session.assignLaserLook(look.id, toBank: .club, slot: slot(3))
         XCTAssertEqual(session.laserSettings.look(for: LaserPad(bank: .club, slot: slot(5)))?.id, look.id)
-        session.selectScene(slot(4))
-        XCTAssertEqual(session.laserLook?.id, look.id, "slot 4 plays Build with Build's look")
+        session.selectScene(slot(3))
+        XCTAssertEqual(session.laserLook?.id, look.id, "slot 3 plays Build with Build's look")
         XCTAssertEqual(engine.laserLooks.last??.id, look.id)
 
         // The House bank is selected by name, whatever bank is shown: its slots stay themselves.

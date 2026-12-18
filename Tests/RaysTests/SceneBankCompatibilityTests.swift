@@ -91,9 +91,10 @@ final class SceneBankCompatibilityTests: XCTestCase {
         XCTAssertEqual(library.bank(.club)?.name, "EDM")
         let techno = try XCTUnwrap(library.banks.first)
         XCTAssertEqual(techno.name, "Techno"); XCTAssertEqual(techno.origin, .club)
-        XCTAssertEqual(techno.pads, [.ambra, .aurora, .respiro])
+        XCTAssertEqual(techno.pads, [.ambra, .aurora, .respiro, .chase])
         XCTAssertEqual(library.preset(.chase, bank: techno.id)?.name, "Peak drive")
-        XCTAssertEqual(FactoryScenes.scene(for: .chase, in: techno).name, "Build", "its unedited pads are the new scenes")
+        XCTAssertEqual(FactoryScenes.scene(for: .chase, in: techno).name, "Drop 2", "its unedited pads are the new scenes")
+        XCTAssertEqual(FactoryScenes.scene(for: .pulse, in: techno).name, "Build")
 
         // Saved again, everything is still there.
         XCTAssertEqual(try CustomSceneDocument.decodeLibrary(CustomSceneDocument.encode(library)), library)
@@ -105,11 +106,11 @@ final class SceneBankCompatibilityTests: XCTestCase {
         let techno = SceneBankInfo(id: try XCTUnwrap(SceneBank(rawValue: "user-techno")), name: "Techno", origin: .club)
         let houseCopy = SceneBankInfo(id: try XCTUnwrap(SceneBank(rawValue: "user-house")), name: "Mine", origin: .house)
         let banks = SceneBankInfo.builtIn + [techno, houseCopy]
-        let standIn: [(Int, SceneID, SceneID)] = [(2, .sunset, .ambra), (3, .pulse, .aurora), (4, .chase, .aurora)]
+        let standIn: [(Int, SceneID, SceneID)] = [(2, .sunset, .ambra), (3, .pulse, .aurora)]
         for (number, slot, pad) in standIn {
             let former = try XCTUnwrap(UUID(uuidString: "13013800-0000-4000-8000-00000000000\(number)"))
             XCTAssertEqual(FactoryScenes.scene(id: former, banks: banks), ClubSceneBank.scene(for: pad), slot.rawValue)
-            XCTAssertNil(ClubSceneBank.scene(id: former), "the bank itself has three scenes")
+            XCTAssertNil(ClubSceneBank.scene(id: former), "the bank itself has no scene for this slot")
             let formerUser = FactoryScenes.derivedID(techno.id, slot)
             XCTAssertEqual(FactoryScenes.scene(id: formerUser, banks: banks), FactoryScenes.scene(for: pad, in: techno))
             // A bank that shows all six slots is found by the slot's own id, as before.
@@ -119,6 +120,67 @@ final class SceneBankCompatibilityTests: XCTestCase {
         }
         XCTAssertNil(FactoryScenes.scene(id: UUID(), banks: banks))
         XCTAssertNil(FactoryScenes.scene(id: FactoryScenes.derivedID(techno.id, .pulse), banks: SceneBankInfo.builtIn), "a deleted bank")
+    }
+
+    /// Slot 4 has a scene again (Drop 2) under the id it always had: that id is a pad, not a removed one.
+    func testTheIdOfClubPadFourIsTheDropTwoPad() throws {
+        let techno = SceneBankInfo(id: try XCTUnwrap(SceneBank(rawValue: "user-techno")), name: "Techno", origin: .club)
+        let banks = SceneBankInfo.builtIn + [techno]
+        let four = try XCTUnwrap(UUID(uuidString: "13013800-0000-4000-8000-000000000004"))
+        let dropTwo = ClubSceneBank.scene(for: .chase)
+        XCTAssertEqual(dropTwo.name, "Drop 2")
+        XCTAssertEqual(dropTwo.id, four)
+        XCTAssertEqual(dropTwo.presetSlot, .chase)
+        XCTAssertEqual(ClubSceneBank.scene(id: four), dropTwo)
+        XCTAssertEqual(FactoryScenes.scene(id: four, banks: banks), dropTwo)
+        XCTAssertNil(FactoryScenes.formerID(of: .chase, in: .club), "a pad the bank shows has no former id")
+        XCTAssertNil(FactoryScenes.formerID(of: .chase, in: techno))
+        let user = FactoryScenes.scene(for: .chase, in: techno)
+        XCTAssertEqual(user.id, FactoryScenes.derivedID(techno.id, .chase))
+        XCTAssertEqual(user.name, "Drop 2")
+        XCTAssertEqual(FactoryScenes.scene(id: user.id, banks: banks), user)
+    }
+
+    /// `custom-scenes.json` with an edit of Club pad 4 from the six-pad bank (it was "Drive"). The edit
+    /// still decodes and is the user's edit of the pad that slot shows now, Drop 2: it plays as saved
+    /// until "Restore original" brings the factory scene.
+    func testAnEditOfClubPadFourFromTheSixPadBankStillDecodes() throws {
+        let old = #"""
+            {"version":1,
+             "scenes":[
+              {"id":"13013800-0000-4000-8000-000000000004","presetSlot":"chase","presetBank":"club","name":"Drive mio","base":"chase",
+               "colors":[{"r":1,"g":0.1,"b":0.1},{"r":0.1,"g":0.3,"b":1},{"r":1,"g":0.8,"b":0.4}],
+               "energy":0.9,"subdivision":1,"warmth":0.5,"leftLevel":1,"centerLevel":0.8,"rightLevel":1,
+               "program":{"version":1,"baseLevel":0,"tracks":[
+                {"id":"13013800-0000-4000-8004-000000000001","name":"Cassa","sound":"kick","enabled":true,"stepsPerBeat":1,
+                 "lengthBeats":4,"steps":[1,1,1,1],"offset":0,
+                 "target":{"left":true,"center":true,"right":true,"color":true,"warm":false,
+                           "segments":[true,true,true,true,true,true],"cobs":[true,true,true]},
+                 "motion":"together","direction":"forward","spread":0,"attack":0.04,"hold":0.1,"release":0.5,
+                 "floor":0.1,"peak":1,"color":"cycle","blend":"max","softFollowsEnergy":true,"riseBeats":0}]}}
+             ]}
+            """#
+        let library = try CustomSceneDocument.decodeLibrary(Data(old.utf8))
+        XCTAssertEqual(library.scenes.count, 1)
+        let edit = try XCTUnwrap(library.preset(.chase, bank: .club))
+        XCTAssertEqual(edit.id, UUID(uuidString: "13013800-0000-4000-8000-000000000004"))
+        XCTAssertEqual(edit.name, "Drive mio")
+        XCTAssertEqual(edit.energy, 0.9); XCTAssertEqual(edit.warmth, 0.5); XCTAssertEqual(edit.centerLevel, 0.8)
+        XCTAssertEqual(edit.program?.tracks.map(\.name), ["Cassa"])
+        XCTAssertEqual(edit.program?.tracks.first?.color, .cycle)
+        XCTAssertEqual(edit.program?.tracks.first?.id, UUID(uuidString: "13013800-0000-4000-8004-000000000001"))
+        // It still plays.
+        let frame = SceneLook(edit).render(.chase, SceneContext(beat: 4, energy: 0.7))
+        XCTAssertTrue(frame.isFinite)
+        XCTAssertEqual(frame.left.rgb[0].peak, 1, accuracy: 1e-6)
+        // The pad it belongs to is shown again, and its original is Drop 2.
+        let bank = try XCTUnwrap(library.bank(.club))
+        XCTAssertTrue(bank.pads.contains(.chase))
+        XCTAssertEqual(bank.pad(for: .chase), .chase)
+        XCTAssertEqual(FactoryScenes.scene(for: .chase, in: bank).name, "Drop 2")
+        XCTAssertEqual(FactoryScenes.scene(for: .chase, in: bank).id, edit.id, "an edit keeps the identity of its pad")
+        // Saved again, it is still there.
+        XCTAssertEqual(try CustomSceneDocument.decodeLibrary(CustomSceneDocument.encode(library)), library)
     }
 
     /// Preferences and the saved bank from the six-pad Club bank: the bank id and every slot still read,
@@ -139,13 +201,13 @@ final class SceneBankCompatibilityTests: XCTestCase {
         XCTAssertEqual(bank, .club)
         let info = try XCTUnwrap(SceneLibrary().bank(bank))
         XCTAssertEqual(info.name, "EDM")
-        XCTAssertEqual(info.pad(for: prefs.scene), .aurora)
-        XCTAssertEqual(FactoryScenes.scene(for: prefs.scene, in: info).name, "Build")
+        XCTAssertEqual(info.pad(for: prefs.scene), .chase)
+        XCTAssertEqual(FactoryScenes.scene(for: prefs.scene, in: info).name, "Drop 2")
         let autoPads = [prefs.autoScenePads.quiet, prefs.autoScenePads.medium, prefs.autoScenePads.loud]
         XCTAssertEqual(autoPads.map { FactoryScenes.scene(for: $0, in: info).name }, ["Breakdown", "Build", "Drop"])
         XCTAssertEqual(
             SceneID.allCases.map { FactoryScenes.scene(for: $0, in: info).name },
-            ["Breakdown", "Breakdown", "Build", "Build", "Build", "Drop"], "every key and MIDI pad still plays something")
+            ["Breakdown", "Breakdown", "Build", "Drop 2", "Build", "Drop"], "every key and MIDI pad still plays something")
     }
 
     func testAnotherBankInTheSameSlotWaitsForItsBeatAndKeepsOutgoingLook() {

@@ -35,9 +35,9 @@ public struct SceneBank: RawRepresentable, Codable, Hashable, Identifiable, Send
     public var isBuiltIn: Bool { Self.builtIn.contains(self) }
 
     /// The pads a bank with this built-in origin shows, in on-screen order. House shows all six
-    /// slots; the EDM bank (`club`) shows three: Breakdown, Build and Drop.
+    /// slots; the EDM bank (`club`) shows four: Breakdown, Build, Drop and Drop 2 (slot `chase`).
     public static func pads(origin: SceneBank) -> [SceneID] {
-        origin == .club ? [.ambra, .aurora, .respiro] : SceneID.allCases
+        origin == .club ? [.ambra, .aurora, .respiro, .chase] : SceneID.allCases
     }
 
     /// The pad that plays when `slot` is asked for in a bank with this origin: the slot itself when
@@ -47,7 +47,8 @@ public struct SceneBank: RawRepresentable, Codable, Hashable, Identifiable, Send
         guard origin == .club else { return slot }
         switch slot {
         case .ambra, .sunset: return .ambra
-        case .pulse, .chase, .aurora: return .aurora
+        case .pulse, .aurora: return .aurora
+        case .chase: return .chase
         case .respiro: return .respiro
         }
     }

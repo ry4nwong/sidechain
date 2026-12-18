@@ -1,8 +1,9 @@
 import Foundation
 
-// "EDM" bank (id `club`): three factory scenes for bass music around 140–150 BPM, where the drums
+// "EDM" bank (id `club`): four factory scenes for bass music around 140–150 BPM, where the drums
 // play half-time (kick on 1, snare on 3). Breakdown, Build and Drop are the three states a track of
-// that kind moves through; Auto holds each one for anything from a few seconds to a minute.
+// that kind moves through; Auto holds each one for anything from a few seconds to a minute. Drop 2 is
+// a second drop for the laser: the lights stay very low under it.
 // Every scene is a track-only `SceneProgram` (`baseLevel` 0), so it is fully editable in the scene editor.
 //
 // Shared rules:
@@ -12,7 +13,8 @@ import Foundation
 // - different colours do not sit on a light at full together (the "strongest" blend would wash them out);
 // - warm white only on the Drop's impact: no static white, no fast white strobe;
 // - strong steps are 1 (always full); the Drop's ghost steps are 0.5 and follow Energy; the Build's
-//   ramp steps are fixed levels, so the rise is the same at any Energy.
+//   ramp steps are fixed levels, so the rise is the same at any Energy; Drop 2's nudges are soft
+//   steps that follow Energy up to a ceiling of 12 %.
 
 /// The factory scenes of the EDM bank: one per pad the bank shows (`SceneBank.pads(origin:)`).
 public enum ClubSceneBank {
@@ -32,6 +34,7 @@ public enum ClubSceneBank {
         switch SceneBank.pad(for: slot, origin: .club) {
         case .aurora: return String(localized: "Rise · 16-beat loop")
         case .respiro: return String(localized: "Half-time · 1 and 3")
+        case .chase: return String(localized: "Laser · lights low")
         default: return String(localized: "Glow · slow breath")
         }
     }
@@ -39,7 +42,8 @@ public enum ClubSceneBank {
     // MARK: - Factory
 
     private static func make(_ slot: SceneID) -> CustomScene {
-        // Ids follow the slot's place among the six, so Build and Drop keep the ids they always had.
+        // Ids follow the slot's place among the six, so Build and Drop keep the ids they always had,
+        // and Drop 2 has the id slot 4 had.
         let number = (SceneID.allCases.firstIndex(of: slot) ?? 0) + 1
         let (name, colors, tracks) = design(slot)
         let ids = tracks.indices.map { trackID(scene: number, track: $0 + 1) }
@@ -69,6 +73,7 @@ public enum ClubSceneBank {
         switch slot {
         case .aurora: return build
         case .respiro: return drop
+        case .chase: return dropTwo
         default: return breakdown
         }
     }
@@ -155,6 +160,45 @@ public enum ClubSceneBank {
                     target: .all, floor: 0.12, color: .second),
                 hits("Bars 1 and 3", bar + rest, .first),
                 hits("Bars 2 and 4", rest + bar, .second),
+            ]
+        )
+    }
+
+    /// Drop 2: the laser is the show and the lights only keep the room from going black. Every light
+    /// rests on a glow of 4 % that never goes out, and is nudged on beats 1 and 3: up over half a beat,
+    /// down over a beat and a bit, so nothing hits. The nudge follows Energy: about 10 % at the factory
+    /// Energy, just under 12 % at full, gone at zero. One deep colour for 8 beats, fading into the next
+    /// over the phrase's last two; the three come round after 24. No white.
+    /// On a rig of bars the whole picture travels left → right, half a beat from one light to the next:
+    /// the nudge is a slow dim wave across the stage instead of a hit in place.
+    private static var dropTwo: (String, [SceneRGB], [ProgramTrack]) {
+        // All three are brightest in blue, so the glow keeps its level while one fades into the next.
+        let blue = rgb(0, 0.12, 1), violet = rgb(0.4, 0, 1), magenta = rgb(0.9, 0, 1)
+        let travel = 0.5
+        let glow = { (name: String, beat: Int) in
+            // Rises over 2 beats to its step, stays 2, falls over 2: the two glows take turns and their
+            // slopes add up to the same 4 % at every moment. Each has one step in 8 beats, so `.cycle`
+            // gives it the next colour every 8 beats, and the second glow hands over to the first one's
+            // next colour.
+            ProgramTrack(
+                name: name, sound: .free, stepsPerBeat: 1, lengthBeats: 8, steps: grid(8, [beat]),
+                target: .all, direction: .forward, spread: travel,
+                attack: 2, hold: 2, release: 2, peak: 0.04, color: .cycle, blend: .add)
+        }
+        let nudge = { (name: String, beat: Int) in
+            // One step in 8 beats, like the glows, so it takes the colour of its phrase. A soft step:
+            // 0.078 of full at Energy 1, on top of the glow.
+            ProgramTrack(
+                name: name, sound: .kick, stepsPerBeat: 1, lengthBeats: 8,
+                steps: (0..<8).map { $0 == beat ? 0.78 : 0 },
+                target: .all, direction: .forward, spread: travel,
+                attack: 0.5, hold: 0.1, release: 1.3, peak: 0.1, color: .cycle, blend: .add)
+        }
+        return (
+            "Drop 2", [blue, violet, magenta],
+            [
+                glow("Glow", 0), glow("Glow answer", 4),
+                nudge("Nudge beat 1", 0), nudge("Nudge beat 3", 2), nudge("Nudge beat 5", 4), nudge("Nudge beat 7", 6),
             ]
         )
     }

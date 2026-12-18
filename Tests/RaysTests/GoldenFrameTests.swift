@@ -115,7 +115,7 @@ final class GoldenFrameTests: XCTestCase {
 
     static var cases: [Case] {
         var out: [Case] = SceneID.allCases.map { Case(name: "house.\($0.rawValue)", scene: $0) }
-        // The EDM bank: the three pads it shows.
+        // The EDM bank: the four pads it shows.
         out += SceneBankInfo.club.pads.map { Case(name: "club.\($0.rawValue)", scene: $0, look: ClubSceneBank.scene(for: $0)) }
         let recolor = CustomScene(
             id: uuid(1), name: "Recolor", base: .pulse, colors: [rgb(0, 1, 0.4), rgb(1, 0, 0.8), rgb(0.2, 0.3, 1)],
@@ -287,6 +287,10 @@ final class GoldenFrameTests: XCTestCase {
         "club.respiro|reference|trim": 0xa0d2244e7abe703f,
         "club.respiro|compact|full": 0x82c73f04bd78eca0,
         "club.respiro|compact|trim": 0x95ba8c3c263bc134,
+        "club.chase|reference|full": 0x2322d14eb2952d28,
+        "club.chase|reference|trim": 0x20c712766905a517,
+        "club.chase|compact|full": 0x173404d826f4c2cb,
+        "club.chase|compact|trim": 0x18002495a96d3f0e,
         "custom.recolor|reference|full": 0x7893ecf10fb56777,
         "custom.recolor|reference|trim": 0xc7dc0d22cfa07936,
         "custom.recolor|compact|full": 0x4a018b368aafd87a,

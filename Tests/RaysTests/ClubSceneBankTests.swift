@@ -4,14 +4,14 @@ import XCTest
 @testable import RaysCore
 @testable import RaysEngine
 
-/// EDM bank (id `club`): identity of its three factory scenes and their real rendering, on the rope
+/// EDM bank (id `club`): identity of its four factory scenes and their real rendering, on the rope
 /// (one light that shows a single colour) and on the classic rig of bars (SceneLook, sequencer gesture,
 /// 30 Hz engine). No UI, no hardware.
 ///
 /// The rope traces these tests judge are printed by
 /// `RAYS_PRINT_EDM_TRACE=1 swift test --filter ClubSceneBankTests/testPrintTheRopeTraces`.
 final class ClubSceneBankTests: XCTestCase {
-    static let pads: [SceneID] = [.ambra, .aurora, .respiro]
+    static let pads: [SceneID] = [.ambra, .aurora, .respiro, .chase]
     /// The tempos of the music the bank is written for, and the slower end of the old bank.
     let bpms = [130.0, 140.0, 150.0]
     let looks = Dictionary(uniqueKeysWithValues: pads.map { ($0, SceneLook(ClubSceneBank.scene(for: $0))) })
@@ -76,13 +76,13 @@ final class ClubSceneBankTests: XCTestCase {
         XCTAssertEqual(SceneBankInfo.builtIn.map(\.name), ["House", "EDM"])
     }
 
-    func testThreeStableEditableFactoryScenesOnTheirPads() throws {
-        XCTAssertEqual(ClubSceneBank.scenes.map(\.name), ["Breakdown", "Build", "Drop"])
+    func testFourStableEditableFactoryScenesOnTheirPads() throws {
+        XCTAssertEqual(ClubSceneBank.scenes.map(\.name), ["Breakdown", "Build", "Drop", "Drop 2"])
         XCTAssertEqual(ClubSceneBank.scenes.map(\.presetSlot), Self.pads)
-        // Build and Drop keep the ids they always had; Breakdown takes the one slot 1 had.
+        // Build and Drop keep the ids they always had; Breakdown and Drop 2 take the ones slots 1 and 4 had.
         XCTAssertEqual(
             ClubSceneBank.scenes.map(\.id.uuidString),
-            [1, 5, 6].map { "13013800-0000-4000-8000-00000000000\($0)" })
+            [1, 5, 6, 4].map { "13013800-0000-4000-8000-00000000000\($0)" })
         var trackIDs = Set<UUID>()
         for slot in Self.pads {
             let s = ClubSceneBank.scene(for: slot)
@@ -122,7 +122,7 @@ final class ClubSceneBankTests: XCTestCase {
     /// stands in for it.
     func testEverySlotAnswersWithThePadThatStandsInForIt() {
         let standIn: [SceneID: SceneID] = [
-            .ambra: .ambra, .sunset: .ambra, .pulse: .aurora, .chase: .aurora, .aurora: .aurora, .respiro: .respiro,
+            .ambra: .ambra, .sunset: .ambra, .pulse: .aurora, .chase: .chase, .aurora: .aurora, .respiro: .respiro,
         ]
         for slot in SceneID.allCases {
             let pad = standIn[slot]!
@@ -135,11 +135,12 @@ final class ClubSceneBankTests: XCTestCase {
             XCTAssertEqual(FactoryScenes.scene(for: slot, in: .club), ClubSceneBank.scene(for: pad))
             XCTAssertEqual(FactoryScenes.subtitle(for: slot, in: .club), ClubSceneBank.subtitle(for: pad))
         }
-        XCTAssertEqual(Set(Self.pads.map { ClubSceneBank.subtitle(for: $0) }).count, 3, "one line per pad")
+        XCTAssertEqual(Set(Self.pads.map { ClubSceneBank.subtitle(for: $0) }).count, 4, "one line per pad")
+        XCTAssertEqual(ClubSceneBank.subtitle(for: .chase), "Laser · lights low")
     }
 
-    /// A bank of the user's that starts from the EDM scenes has the same three pads under ids of its own.
-    func testAUserBankFromTheEDMScenesHasTheSameThreePads() throws {
+    /// A bank of the user's that starts from the EDM scenes has the same four pads under ids of its own.
+    func testAUserBankFromTheEDMScenesHasTheSameFourPads() throws {
         let user = SceneBankInfo(id: try XCTUnwrap(SceneBank(rawValue: "user-edm")), name: "Mine", origin: .club)
         XCTAssertEqual(user.pads, Self.pads)
         var ids = Set<UUID>()
@@ -156,7 +157,7 @@ final class ClubSceneBankTests: XCTestCase {
             XCTAssertEqual(FactoryScenes.subtitle(for: slot, in: user), ClubSceneBank.subtitle(for: pad))
             ids.insert(scene.id)
         }
-        XCTAssertEqual(ids.count, 3)
+        XCTAssertEqual(ids.count, 4)
     }
 
     // MARK: The rope (one light, one colour at a time)
@@ -290,10 +291,82 @@ final class ClubSceneBankTests: XCTestCase {
         XCTAssertEqual(rope(.respiro, 9.3), rope(.respiro, 25.3), "a phrase of 16 beats")
     }
 
+    /// Drop 2: the laser is the show. The rope sits at a floor of 4 %, is nudged to about 10 % on beats
+    /// 1 and 3 and comes back down, in one deep colour that changes every 8 beats. Never above 12 % at
+    /// any Energy, never white, never dark.
+    func testDropTwoOnTheRopeIsADimGlowNudgedOnOneAndThree() {
+        let floor = 0.04, ceiling = 0.12
+        for energy in [0.7, 1.0] {
+            let steps = ropeSteps(.chase, beats: 32, energy: energy)
+            let levels = steps.map(\.peak)
+            XCTAssertEqual(levels.min()!, floor, accuracy: 1e-6, "energy \(energy): it rests on its floor")
+            XCTAssertLessThanOrEqual(levels.max()!, ceiling, "energy \(energy): very, very dim")
+            let nudge = floor + 0.078 * energy
+            for bar in 0..<8 {
+                let at = { (beat: Int, quarter: Int) in levels[(bar * 4 + beat) * 4 + quarter] }
+                for main in [0, 2] {
+                    let tag = "energy \(energy), bar \(bar + 1), beat \(main + 1)"
+                    XCTAssertEqual(at(main, 0), nudge, accuracy: 1e-6, "\(tag): the nudge follows Energy")
+                    let twoBeats = levels[(bar * 4 + main) * 4..<(bar * 4 + main + 2) * 4]
+                    XCTAssertEqual(twoBeats.max()!, at(main, 0), "\(tag): the peak is on the beat")
+                    XCTAssertGreaterThan(at(main, 0), floor + 0.045, "\(tag): seen above the floor")
+                    // A nudge, not a hit: it is already rising a quarter of a beat before.
+                    let before = levels[((bar * 4 + main) * 4 + 127) % 128]
+                    XCTAssertGreaterThan(before, floor + 0.02, tag)
+                    XCTAssertLessThan(at(main, 0) - before, 0.045, "\(tag): no step up")
+                }
+                for off in [1, 3] {
+                    let tag = "energy \(energy), bar \(bar + 1), beat \(off + 1)"
+                    XCTAssertLessThan(at(off, 0), 0.06, "\(tag): nothing on 2 and 4")
+                    XCTAssertLessThan(at(off, 0), at(off - 1, 3), "\(tag): still coming down")
+                    XCTAssertEqual(at(off, 2), floor, accuracy: 1e-6, "\(tag): back on the floor before the next nudge")
+                }
+            }
+            for (a, b) in zip(steps, steps.dropFirst()) {
+                XCTAssertLessThanOrEqual(abs(a.peak - b.peak), 0.045, "energy \(energy): no step-to-step jump")
+            }
+            // One deep colour: saturated, never white.
+            XCTAssertTrue(steps.allSatisfy { min($0.r, $0.g, $0.b) <= 0.15 * $0.peak }, "energy \(energy): no white")
+            XCTAssertTrue(steps.allSatisfy { $0.w == 0 })
+            // It holds through a phrase of 8 beats and is another one in the next; three come round after 24.
+            let phrases = (0..<4).map { steps[($0 * 8 + 2) * 4] }
+            for (a, b) in zip(phrases, phrases.dropFirst()) { XCTAssertGreaterThan(hueDistance(a, b), 0.06) }
+            XCTAssertEqual(hueDistance(phrases[0], phrases[3]), 0, accuracy: 1e-9)
+            for phrase in 0..<4 {
+                for beat in [0, 4, 5] {
+                    let colour = steps[(phrase * 8 + beat) * 4]
+                    XCTAssertLessThan(hueDistance(colour, phrases[phrase]), 0.005, "phrase \(phrase + 1), beat \(beat + 1)")
+                }
+            }
+        }
+        // The nudges fade out with Energy; the floor stays.
+        let low = ropeSteps(.chase, beats: 24, energy: 0)
+        XCTAssertTrue(low.allSatisfy { abs($0.peak - floor) < 1e-6 }, "Energy 0: only the floor, never dark")
+        for energy in stride(from: 0.0, through: 1.0, by: 0.1) {
+            let levels = stride(from: 0.0, to: 24, by: 1.0 / 32).map { rope(.chase, $0, energy: energy).peak }
+            XCTAssertLessThanOrEqual(levels.max()!, ceiling, "energy \(energy)")
+            XCTAssertGreaterThanOrEqual(levels.min()!, floor - 1e-6, "energy \(energy)")
+        }
+        // Every colour is brightest in blue, so the level does not sag while one fades into the next.
+        XCTAssertTrue(ropeSteps(.chase, beats: 24, energy: 0.7).allSatisfy { $0.b == $0.peak })
+    }
+
+    /// The user's rig is the rope next to the laser: the rope does there exactly what it does alone.
+    func testDropTwoOnTheRopeNextToTheLaserIsTheSame() throws {
+        let patch = RopeRig.laserAndRopePatch()
+        let rig = PatchRig(patch: patch, library: Self.library).spatial
+        let look = SceneLook(ClubSceneBank.scene(for: .chase), rig: rig)
+        let group = try XCTUnwrap(rig.groups.firstIndex { $0.id == RopeRig.group })
+        for beat in stride(from: 0.0, to: 24, by: 0.25) {
+            let f = look.render(.chase, SceneContext(beat: beat, phrase: beat, energy: 0.7, minAttack: 0.06))
+            XCTAssertEqual(f.groups[group].light.rgb[0], rope(.chase, beat), "beat \(beat)")
+        }
+    }
+
     /// Auto holds a scene for anything from a few seconds to a minute: every scene is a loop, the same
     /// after a minute as in its first bars.
     func testEverySceneLoopsForAsLongAsItIsHeld() {
-        for (slot, period) in [(SceneID.ambra, 48.0), (.aurora, 16), (.respiro, 16)] {
+        for (slot, period) in [(SceneID.ambra, 48.0), (.aurora, 16), (.respiro, 16), (.chase, 24)] {
             for beat in stride(from: 0.0, to: period, by: 0.37) {
                 let a = rope(slot, beat), b = rope(slot, beat + 3 * period)
                 for (x, y) in [(a.r, b.r), (a.g, b.g), (a.b, b.b)] { XCTAssertEqual(x, y, accuracy: 1e-9, "\(slot.rawValue) at \(beat)") }
@@ -392,6 +465,39 @@ final class ClubSceneBankTests: XCTestCase {
         XCTAssertLessThan(Double(flat) / Double(samples.count), 0.2, "full only on the hits")
     }
 
+    /// Drop 2 on bars: the same dim glow on every light, and the nudge travels slowly from the left to
+    /// the right instead of hitting in place. No white anywhere.
+    func testDropTwoOnBarsIsADimWaveThatTravelsSlowly() {
+        let times = Array(stride(from: 0.0, to: 24, by: 1.0 / 8))
+        let frames = times.map { frame(.chase, $0, energy: 1) }
+        for f in frames {
+            XCTAssertTrue(cobs(f).allSatisfy { $0 == 0 }, "no white")
+            XCTAssertTrue(rgbPeaks(f).allSatisfy { $0 <= 0.12 }, "very dim everywhere")
+            XCTAssertTrue(rgbPeaks(f).allSatisfy { $0 >= 0.04 - 1e-6 }, "every light glows, always")
+            XCTAssertTrue(([f.left, f.center, f.right].flatMap(\.rgb)).allSatisfy { min($0.r, $0.g, $0.b) <= 0.15 * $0.peak })
+        }
+        // Each light does what the rope does, half a beat later than its neighbour on the left. Across
+        // the stage the centre's segments run from its sixth (left) to its first (right).
+        for beat in [0.0, 1.25, 6.5, 7.75] {
+            let level = rope(.chase, beat).peak
+            XCTAssertEqual(frame(.chase, beat).left.rgb[0], rope(.chase, beat))
+            for k in 0..<6 { XCTAssertEqual(seg(frame(.chase, beat + 0.5 * Double(6 - k)), k), level, accuracy: 1e-9, "segment \(k)") }
+            XCTAssertEqual(frame(.chase, beat + 3.5).right.rgb[0].peak, level, accuracy: 1e-9)
+        }
+        // The crest of the nudge moves one light to the right every half beat.
+        for (step, beat) in [2.0, 2.5, 3.0, 3.5].enumerated() {
+            let f = frame(.chase, beat, energy: 1)
+            let peaks = ([f.left.rgb[0]] + f.center.rgb.reversed() + [f.right.rgb[0]]).map(\.peak)
+            XCTAssertEqual(peaks[step], peaks.max()!, accuracy: 1e-9, "beat \(beat)")
+            XCTAssertGreaterThan(peaks[step], peaks[(step + 2) % 8] + 0.05, "beat \(beat): one part of the stage at a time")
+        }
+        // Slow: no light changes by more than a hair between two frames at 30 fps and 150 BPM.
+        let fine = stride(from: 0.0, to: 24, by: 150.0 / 60 / 30).map { frame(.chase, $0, energy: 1) }
+        for (a, b) in zip(fine, fine.dropFirst()) {
+            XCTAssertLessThanOrEqual(zip(rgbPeaks(a), rgbPeaks(b)).map { abs($0 - $1) }.max()!, 0.025, "nothing punchy")
+        }
+    }
+
     func testBuildToDropGestureThroughTheSequencer() {
         let build = looks[.aurora]!, drop = looks[.respiro]!
         var seq = SceneSequencer(scene: .ambra, rate: 0.25)
@@ -437,6 +543,12 @@ final class ClubSceneBankTests: XCTestCase {
                     for k in stride(from: 15.0, to: 48, by: 16) { XCTAssertGreaterThan(caught(k), 0.9, "\(tag): top of the loop at \(k)") }
                 case .respiro:
                     for k in stride(from: 0.0, to: 48, by: 2) { XCTAssertGreaterThan(caught(k), 0.97, "\(tag): full hit on beat \(k)") }
+                case .chase:
+                    XCTAssertTrue(frames.allSatisfy { rgbPeaks($0).max()! <= 0.12 && cobs($0).allSatisfy { $0 == 0 } }, tag)
+                    for (a, b) in zip(frames, frames.dropFirst()) {
+                        let change = zip(rgbPeaks(a), rgbPeaks(b)).map { abs($0 - $1) }.max()!
+                        XCTAssertLessThanOrEqual(change, 0.02, "\(tag): no visible step between two frames")
+                    }
                 default: break
                 }
 
@@ -492,12 +604,15 @@ final class ClubSceneBankTests: XCTestCase {
                     let tag = "\(slot.rawValue) @ \(Int(bpm)) \(rope ? "rope" : "bars")"
                     XCTAssertTrue(ok, tag)
                     XCTAssertNotNil(snap.patternBeat, tag)
-                    XCTAssertGreaterThan(low, 0.09, "\(tag): never dark")
+                    // Drop 2 rests on 4 %: 10 of 255 on the wire.
+                    XCTAssertGreaterThan(low, slot == .chase ? 0.035 : 0.09, "\(tag): never dark")
                     switch slot {
                     case .ambra:
                         XCTAssertGreaterThan(rgb, 0.55, tag); XCTAssertLessThan(rgb, 0.63, tag); XCTAssertEqual(cob, 0, tag)
                     case .aurora:
                         XCTAssertGreaterThan(rgb, 0.97, tag); XCTAssertEqual(cob, 0, tag)
+                    case .chase:
+                        XCTAssertGreaterThan(rgb, 0.08, tag); XCTAssertLessThanOrEqual(rgb, 0.12, tag); XCTAssertEqual(cob, 0, tag)
                     default:
                         XCTAssertGreaterThan(rgb, 0.97, tag)
                         if !rope { XCTAssertGreaterThan(cob, 0.97, tag) }

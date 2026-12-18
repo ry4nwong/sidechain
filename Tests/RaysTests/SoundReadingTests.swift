@@ -59,16 +59,21 @@ final class SoundReadingTests: XCTestCase {
         XCTAssertTrue(status.silent)
     }
 
-    func testHouseShowsSixPadsAndTheEDMBankThree() {
+    /// Breakdown, Build, Drop, Drop 2: the fourth pad is slot 4 (`chase`), shown after Drop.
+    func testHouseShowsSixPadsAndTheEDMBankFour() {
         XCTAssertEqual(SceneBankInfo.house.pads, SceneID.allCases)
-        XCTAssertEqual(SceneBankInfo.club.pads, [.ambra, .aurora, .respiro])
+        XCTAssertEqual(SceneBankInfo.club.pads, [.ambra, .aurora, .respiro, .chase])
+        XCTAssertEqual(SceneBank.pads(origin: .club), [.ambra, .aurora, .respiro, .chase])
         let user = SceneBankInfo(id: .user(), name: "Mine", origin: .club)
-        XCTAssertEqual(user.pads, [.ambra, .aurora, .respiro])
+        XCTAssertEqual(user.pads, [.ambra, .aurora, .respiro, .chase])
     }
 
     func testSlotsTheEDMBankDoesNotShowPlayTheirStandIn() {
         let bank = SceneBankInfo.club
-        XCTAssertEqual(SceneID.allCases.map { bank.pad(for: $0) }, [.ambra, .ambra, .aurora, .aurora, .aurora, .respiro])
+        XCTAssertEqual(SceneID.allCases.map { bank.pad(for: $0) }, [.ambra, .ambra, .aurora, .chase, .aurora, .respiro])
+        XCTAssertEqual(bank.pad(for: .chase), .chase, "Drop 2 plays itself")
+        XCTAssertEqual(bank.pad(for: .sunset), .ambra)
+        XCTAssertEqual(bank.pad(for: .pulse), .aurora)
         for slot in SceneID.allCases {
             XCTAssertTrue(bank.pads.contains(bank.pad(for: slot)))
             XCTAssertEqual(SceneBankInfo.house.pad(for: slot), slot)

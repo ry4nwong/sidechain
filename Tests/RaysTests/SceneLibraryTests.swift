@@ -101,7 +101,7 @@ final class SceneLibraryTests: XCTestCase {
         let ids = [SceneBankInfo.house, .club, user].flatMap { bank in
             bank.pads.map { FactoryScenes.scene(for: $0, in: bank).id }
         }
-        XCTAssertEqual(ids.count, 15)
+        XCTAssertEqual(ids.count, 16)
         XCTAssertEqual(Set(ids).count, ids.count)
     }
 
