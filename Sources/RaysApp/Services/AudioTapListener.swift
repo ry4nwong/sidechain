@@ -84,7 +84,7 @@ final class AudioTapListener: ObservableObject {
         didSet { pipeline.setTimeline(timeline) }
     }
 
-    /// "Lights earlier / later" in milliseconds; positive puts the lights later.
+    /// "Light timing" in milliseconds; positive puts the lights later.
     var offsetMs: Double = 0 {
         didSet { pipeline.setOffset(offsetMs) }
     }

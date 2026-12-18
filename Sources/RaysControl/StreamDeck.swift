@@ -224,7 +224,7 @@ public enum StreamDeckAction: Equatable, Sendable {
     }
 }
 
-/// The fixed layout:
+/// The layout the app starts with (the user's own is `StreamDeckKeys`):
 ///
 ///     Pad 1       Pad 2       Pad 3    Pad 4    Pad 5
 ///     Pad 6       Bank        Auto     Flash    Build → Drop
@@ -243,12 +243,59 @@ public enum StreamDeckLayout {
 
     public static func key(for role: StreamDeckRole) -> Int? { roles.firstIndex(of: role) }
 
-    /// Keys act when pressed. Only Flash and Build → Drop also act when released.
+    /// What an edge does in this layout (`StreamDeckKeys.action`).
     public static func action(for edge: StreamDeckKeyEdge) -> StreamDeckAction? {
+        StreamDeckKeys.standard.action(for: edge, held: [])
+    }
+
+    /// What ends when the deck goes away with these keys down (`StreamDeckKeys.actionsWhenLost`).
+    public static func actionsWhenLost(held: [Bool]) -> [StreamDeckAction] {
+        StreamDeckKeys.standard.actionsWhenLost(held: held)
+    }
+}
+
+// MARK: - The user's keys
+
+/// What each key of the deck does, as the user arranged it in Setup: any function on any key, a key
+/// left empty, or one function on several keys. Saved in the preferences as fifteen names.
+public struct StreamDeckKeys: Codable, Equatable, Sendable {
+    /// The role of each key by key index; nil is an empty key. Always `StreamDeckMK2.keyCount` long.
+    public private(set) var roles: [StreamDeckRole?]
+
+    /// The layout the app starts with (`StreamDeckLayout`).
+    public static let standard = StreamDeckKeys(StreamDeckLayout.roles)
+
+    public init() { self = .standard }
+
+    /// A list that is too short leaves the missing keys empty; one that is too long loses its end.
+    public init(_ roles: [StreamDeckRole?]) {
+        let count = StreamDeckMK2.keyCount
+        self.roles = Array(roles.prefix(count)) + [StreamDeckRole?](repeating: nil, count: max(0, count - roles.count))
+    }
+
+    public func role(key: Int) -> StreamDeckRole? {
+        roles.indices.contains(key) ? roles[key] : nil
+    }
+
+    /// Puts `role` on a key (nil empties it). A key the deck does not have changes nothing.
+    public mutating func set(_ role: StreamDeckRole?, key: Int) {
+        guard roles.indices.contains(key) else { return }
+        roles[key] = role
+    }
+
+    /// Every key that has `role`, in key order.
+    public func keys(for role: StreamDeckRole) -> [Int] { roles.indices.filter { roles[$0] == role } }
+
+    /// Keys act when pressed. Only Flash and Build → Drop also act when released, and with one of
+    /// them on several keys they act as one: on with the first key down, off with the last one up.
+    /// `held`: the keys that are down after this edge.
+    public func action(for edge: StreamDeckKeyEdge, held: [Bool]) -> StreamDeckAction? {
         guard let role = role(key: edge.key) else { return nil }
         switch role {
-        case .flash: return .flash(edge.pressed)
-        case .buildDrop: return .buildDrop(edge.pressed)
+        case .flash, .buildDrop:
+            let others = keys(for: role).contains { $0 != edge.key && held.indices.contains($0) && held[$0] }
+            if others { return nil }
+            return role == .flash ? .flash(edge.pressed) : .buildDrop(edge.pressed)
         default: break
         }
         guard edge.pressed else { return nil }
@@ -265,13 +312,72 @@ public enum StreamDeckLayout {
         }
     }
 
-    /// The deck went away with these keys down. Flash is released. A held Build is stopped:
-    /// its release never arrives, and it must not become a Drop nobody asked for.
-    public static func actionsWhenLost(held: [Bool]) -> [StreamDeckAction] {
+    /// The deck went away with these keys down. Flash is released. A held Build is stopped: its
+    /// release never arrives, and it must not become a Drop nobody asked for.
+    public func actionsWhenLost(held: [Bool]) -> [StreamDeckAction] {
+        func down(_ role: StreamDeckRole) -> Bool { keys(for: role).contains { held.indices.contains($0) && held[$0] } }
         var actions: [StreamDeckAction] = []
-        if let key = key(for: .flash), held.indices.contains(key), held[key] { actions.append(.flash(false)) }
-        if let key = key(for: .buildDrop), held.indices.contains(key), held[key] { actions.append(.stop) }
+        if down(.flash) { actions.append(.flash(false)) }
+        if down(.buildDrop) { actions.append(.stop) }
         return actions
+    }
+
+    /// The layout changes to `next` with these keys down. A held Flash or Build → Drop whose key
+    /// gets another role would never see its release: it ends here, by the rules of `actionsWhenLost`.
+    public func actionsWhenChanged(to next: StreamDeckKeys, held: [Bool]) -> [StreamDeckAction] {
+        func ends(_ role: StreamDeckRole) -> Bool {
+            let down = { (keys: StreamDeckKeys) in keys.keys(for: role).contains { held.indices.contains($0) && held[$0] } }
+            return down(self) && !down(next)
+        }
+        var actions: [StreamDeckAction] = []
+        if ends(.flash) { actions.append(.flash(false)) }
+        if ends(.buildDrop) { actions.append(.stop) }
+        return actions
+    }
+
+    // MARK: Saved form
+
+    /// Fifteen names in key order; an empty key is an empty name. A name this build does not know
+    /// reads as an empty key, and a value that is not a list reads as the standard layout.
+    public init(from decoder: Decoder) throws {
+        guard let names = try? decoder.singleValueContainer().decode([String].self) else {
+            self = .standard
+            return
+        }
+        self.init(names.map { StreamDeckRole(savedName: $0) })
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.singleValueContainer()
+        try container.encode(roles.map { $0?.savedName ?? "" })
+    }
+}
+
+extension StreamDeckRole {
+    /// Every role a key can have, in the order Setup lists them.
+    public static let all: [StreamDeckRole] =
+        (0..<6).map { .pad($0) } + [.bank, .auto, .flash, .buildDrop, .firstBeat, .playPause, .lights, .stop, .blackout]
+
+    /// The name a role is saved under: "pad1"…"pad6", "bank", "auto", "flash", "buildDrop",
+    /// "firstBeat", "playPause", "lights", "stop", "blackout".
+    public var savedName: String {
+        switch self {
+        case let .pad(index): return "pad\(index + 1)"
+        case .bank: return "bank"
+        case .auto: return "auto"
+        case .flash: return "flash"
+        case .buildDrop: return "buildDrop"
+        case .firstBeat: return "firstBeat"
+        case .playPause: return "playPause"
+        case .lights: return "lights"
+        case .stop: return "stop"
+        case .blackout: return "blackout"
+        }
+    }
+
+    public init?(savedName: String) {
+        guard let role = Self.all.first(where: { $0.savedName == savedName }) else { return nil }
+        self = role
     }
 }
 
@@ -415,10 +521,13 @@ public struct StreamDeckShowState: Equatable, Sendable {
 
 /// The face of every key for a show state, and which keys to redraw.
 public enum StreamDeckFaces {
-    /// Faces by key index.
-    public static func faces(for state: StreamDeckShowState) -> [StreamDeckKeyFace] {
-        StreamDeckLayout.roles.map { face(for: $0, state: state) }
+    /// Faces by key index, for the keys as the user arranged them. An empty key is dark.
+    public static func faces(for state: StreamDeckShowState, keys: StreamDeckKeys = .standard) -> [StreamDeckKeyFace] {
+        keys.roles.map { role in role.map { face(for: $0, state: state) } ?? empty }
     }
+
+    /// A key with no function: nothing on it.
+    public static let empty = StreamDeckKeyFace(title: "", background: [StreamDeckKeyFace.black], dim: true)
 
     /// Keys whose face differs. Everything when there is nothing to compare with.
     public static func changedKeys(from old: [StreamDeckKeyFace]?, to new: [StreamDeckKeyFace]) -> [Int] {

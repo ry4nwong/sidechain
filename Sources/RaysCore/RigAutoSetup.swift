@@ -5,7 +5,7 @@ import Foundation
 public enum RigAutoSetup {
     /// The rig of a fresh install: the laser alone (`LaserRig.laserOnlyPatch()`), so the stage shows it
     /// at once. It is returned unconfirmed and must be saved that way: nothing is sent to a laser
-    /// until its owner has ticked "The lights are set like this" for the real unit.
+    /// until its owner has ticked the confirmation in Setup › Lights for the real unit.
     /// nil when the library lacks the laser's profile (it ships in `Profiles/`).
     public static func startingRig(library: ProfileLibrary) -> Patch? {
         let rig = LaserRig.laserOnlyPatch()

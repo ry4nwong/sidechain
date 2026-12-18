@@ -35,7 +35,7 @@ final class BluetoothLightSettingsTests: XCTestCase {
     }
 
     func testPreferencesFromBeforeTheBluetoothLightDecodeToDefaultsAndGainNoKeys() throws {
-        // preferences.json as written by the build with Listen, its offset and "Music drives Energy".
+        // preferences.json as written by the build with Listen, its offset and "Energy boost".
         let old = #"""
             {"scene":"pulse","master":0.4,"energy":0.7,"subdivision":"one","startStopSync":false,"beatSource":"audio",
              "xdjDeck":0,"outputEnabled":true,"blackout":false,"audioDeviceUID":"BuiltInSpeakerDevice","audioChannel":1,
@@ -216,6 +216,31 @@ final class BluetoothLightSettingsTests: XCTestCase {
         XCTAssertEqual(settings(fixture: laserLight.id).mirroredFixture(in: patch, library: library), ropeLight.id)
         let laserOnly = Patch(fixtures: [laserLight], layout: layout(laserGroup))
         XCTAssertNil(settings(fixture: laserLight.id).mirroredFixture(in: laserOnly, library: library), "a laser is never mirrored")
+    }
+
+    /// Setup offers a choice of light only when there is one to make: with the rope as the only light
+    /// that has a colour, it just names the rope.
+    func testSetupOffersAChoiceOfLightOnlyWhenThereIsOne() {
+        let laserLight = laser(), ropeLight = rope(), parLight = par()
+        let laserAndRope = Patch(fixtures: [laserLight, ropeLight], layout: layout(laserGroup, RopeRig.group))
+        XCTAssertEqual(BluetoothLightSettings.mirrorChoices(in: laserAndRope, library: library).map(\.id), [ropeLight.id])
+        XCTAssertFalse(BluetoothLightSettings().offersMirrorChoice(in: laserAndRope, library: library), "one light: nothing to choose")
+        XCTAssertFalse(settings(fixture: ropeLight.id).offersMirrorChoice(in: laserAndRope, library: library))
+
+        let withPar = Patch(fixtures: [laserLight, ropeLight, parLight], layout: layout(laserGroup, RopeRig.group, .left))
+        XCTAssertEqual(BluetoothLightSettings.mirrorChoices(in: withPar, library: library).map(\.id), [ropeLight.id, parLight.id])
+        XCTAssertTrue(BluetoothLightSettings().offersMirrorChoice(in: withPar, library: library), "two lights: a real choice")
+
+        // One light with a colour, outside the rope's group: it is never picked automatically, so it
+        // has to be offered.
+        let parOnly = Patch(fixtures: [laserLight, parLight], layout: layout(laserGroup, .left))
+        XCTAssertNil(BluetoothLightSettings().mirroredFixture(in: parOnly, library: library))
+        XCTAssertTrue(BluetoothLightSettings().offersMirrorChoice(in: parOnly, library: library))
+        XCTAssertFalse(settings(fixture: parLight.id).offersMirrorChoice(in: parOnly, library: library), "chosen: nothing left to choose")
+
+        let laserOnly = Patch(fixtures: [laserLight], layout: layout(laserGroup))
+        XCTAssertEqual(BluetoothLightSettings.mirrorChoices(in: laserOnly, library: library), [])
+        XCTAssertFalse(BluetoothLightSettings().offersMirrorChoice(in: laserOnly, library: library), "nothing to mirror: nothing to choose")
     }
 
     func testALightWithoutColourInTheRopeGroupIsSkipped() {

@@ -65,6 +65,36 @@ final class AutoScenesTests: XCTestCase {
         XCTAssertEqual(AutoScenes.minimumBeatsBetweenChanges, 8)
     }
 
+    /// The meter is the slider: a press takes the nearer marker, and moving one pushes the other
+    /// along by the same rules as before.
+    func testAPressOnTheMeterTakesTheNearerMarkerAndMovesIt() {
+        var thresholds = AutoThresholds(medium: 0.60, drop: 0.80)
+        XCTAssertEqual(thresholds.value(of: .medium), 0.60)
+        XCTAssertEqual(thresholds.value(of: .drop), 0.80)
+        XCTAssertEqual(thresholds.marker(nearest: 0.10), .medium)
+        XCTAssertEqual(thresholds.marker(nearest: 0.69), .medium)
+        XCTAssertEqual(thresholds.marker(nearest: 0.70), .medium, "exactly between the two: the build marker")
+        XCTAssertEqual(thresholds.marker(nearest: 0.71), .drop)
+        XCTAssertEqual(thresholds.marker(nearest: 1.00), .drop)
+
+        thresholds.set(.medium, to: 0.50)
+        XCTAssertEqual(thresholds, AutoThresholds(medium: 0.50, drop: 0.80))
+        thresholds.set(.drop, to: 0.90)
+        XCTAssertEqual(thresholds, AutoThresholds(medium: 0.50, drop: 0.90))
+        // A marker dragged past the other pushes it along, the gap kept.
+        thresholds.set(.medium, to: 0.92)
+        XCTAssertEqual(thresholds.medium, 0.92, accuracy: 1e-9)
+        XCTAssertEqual(thresholds.drop, 0.95, accuracy: 1e-9)
+        thresholds.set(.drop, to: 0.20)
+        XCTAssertEqual(thresholds.drop, 0.20, accuracy: 1e-9)
+        XCTAssertEqual(thresholds.medium, 0.17, accuracy: 1e-9)
+        // Off the ends of the meter: limited to the range.
+        thresholds.set(.drop, to: 2)
+        XCTAssertEqual(thresholds.drop, AutoThresholds.range.upperBound, accuracy: 1e-9)
+        thresholds.set(.medium, to: -1)
+        XCTAssertEqual(thresholds.medium, AutoThresholds.range.lowerBound, accuracy: 1e-9)
+    }
+
     func testTheThresholdsAreOnTheMeterOfTheTrueLoudness() {
         // 0 % = −30 dBFS, 100 % = full scale, linear in decibels.
         let thresholds = AutoThresholds()
@@ -268,7 +298,7 @@ final class AutoScenesTests: XCTestCase {
         XCTAssertEqual(t.medium, 0.40)
     }
 
-    // MARK: Music drives Energy
+    // MARK: Energy boost
 
     func testTheDriveGoesFromNothingAtBuildToFullAtDrop() {
         let t = AutoThresholds()

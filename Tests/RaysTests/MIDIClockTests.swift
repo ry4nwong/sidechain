@@ -172,7 +172,7 @@ final class BeatSourceCompatibilityTests: XCTestCase {
         XCTAssertNil(empty.audioDeviceUID, "an empty identifier means the system output")
     }
 
-    // MARK: Listen tuning (offset and "Music drives Energy")
+    // MARK: Listen tuning (offset and "Energy boost")
 
     func testListenTuningDefaults() {
         let p = Preferences()

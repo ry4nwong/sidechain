@@ -46,15 +46,19 @@ struct SetupView: View {
                     case .advanced: AdvancedSetup()
                     }
                 }
-                .padding(20)
+                .padding(Theme.Space.page)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             if current == .lights {
                 Divider().opacity(0.3)
-                PatchSaveBar(draft: $draft).padding(.horizontal, 20).padding(.vertical, 12)
+                PatchSaveBar(draft: $draft).padding(.horizontal, Theme.Space.page).padding(.vertical, Theme.Space.row)
             }
         }
         .frame(width: 880, height: 700)
+        // Every button and switch of Setup is the theme's own, unless a panel names another style.
+        .buttonStyle(ControlButtonStyle())
+        .toggleStyle(SwitchStyle())
+        .tint(Theme.lavender)
         .background(Theme.background)
         .foregroundStyle(Theme.text)
         // Freeze the opening tab, so finishing a step doesn't move the user elsewhere.

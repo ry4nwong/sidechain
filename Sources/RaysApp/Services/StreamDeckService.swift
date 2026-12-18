@@ -90,6 +90,8 @@ final class StreamDeckService: ObservableObject {
     /// The faces last sent, by key. Nil = the deck shows something else (just connected, woke up).
     private var shownFaces: [StreamDeckKeyFace]?
     private var held = [Bool](repeating: false, count: StreamDeckMK2.keyCount)
+    /// What each key does, as arranged in Setup.
+    private var keys = StreamDeckKeys.standard
     /// Build was started from this deck and its key is still down.
     private var building = false
     private var lastKey: StreamDeckChangeKey?
@@ -137,8 +139,9 @@ final class StreamDeckService: ObservableObject {
         stopLink()
     }
 
-    /// The two settings from Setup. Cheap when nothing changed.
-    func configure(enabled: Bool, brightness: Int) {
+    /// The settings from Setup. Cheap when nothing changed.
+    func configure(enabled: Bool, brightness: Int, keys: StreamDeckKeys) {
+        if keys != self.keys { rearrange(to: keys) }
         if brightness != self.brightness {
             self.brightness = brightness
             link?.setBrightness(brightness)
@@ -209,8 +212,30 @@ final class StreamDeckService: ObservableObject {
 
     private func keyChanged(_ edge: StreamDeckKeyEdge) {
         if held.indices.contains(edge.key) { held[edge.key] = edge.pressed }
-        guard let action = StreamDeckLayout.action(for: edge) else { return }
+        guard let action = keys.action(for: edge, held: held) else { return }
         perform(action)
+    }
+
+    /// The user moved a function in Setup. A Flash or Build held on a key that lost it ends first
+    /// (`StreamDeckKeys.actionsWhenChanged`); then the keys are drawn again.
+    private func rearrange(to next: StreamDeckKeys) {
+        let actions = keys.actionsWhenChanged(to: next, held: held)
+        keys = next
+        if actions.contains(.stop) { building = false }
+        end(actions)
+        setNeedsRefresh()
+    }
+
+    /// Ends what a key was holding: Flash goes off, a held Build is stopped.
+    private func end(_ actions: [StreamDeckAction]) {
+        guard let host else { return }
+        for action in actions {
+            switch action {
+            case let .flash(on): host.setFlashHeld(on)
+            case .stop: host.stopShow()
+            default: break
+            }
+        }
     }
 
     private func perform(_ action: StreamDeckAction) {
@@ -238,19 +263,12 @@ final class StreamDeckService: ObservableObject {
         setNeedsRefresh()
     }
 
-    /// The deck is gone or switched off: nothing stays held (see `StreamDeckLayout.actionsWhenLost`).
+    /// The deck is gone or switched off: nothing stays held (see `StreamDeckKeys.actionsWhenLost`).
     private func releaseHeldKeys() {
-        let actions = StreamDeckLayout.actionsWhenLost(held: held)
+        let actions = keys.actionsWhenLost(held: held)
         held = [Bool](repeating: false, count: StreamDeckMK2.keyCount)
         building = false
-        guard let host else { return }
-        for action in actions {
-            switch action {
-            case let .flash(on): host.setFlashHeld(on)
-            case .stop: host.stopShow()
-            default: break
-            }
-        }
+        end(actions)
     }
 
     // MARK: Key images
@@ -279,7 +297,7 @@ final class StreamDeckService: ObservableObject {
         guard isConnected, let link, let host else { return }
         var state = host.streamDeckState
         state.building = building
-        let faces = StreamDeckFaces.faces(for: state)
+        let faces = StreamDeckFaces.faces(for: state, keys: keys)
         let changed = StreamDeckFaces.changedKeys(from: shownFaces, to: faces)
         shownFaces = faces
         updatePulse(faces)

@@ -46,8 +46,8 @@ A fresh install of this fork starts with one light on the stage, the laser (Ehah
 mode, address 1), the **Open DMX cable** as the output and **Listen** as the beat source. Because of
 Listen, macOS asks at once for permission to capture audio; if you refuse, RAYS runs on its internal
 tempo and the status reads **Listen · no signal**. The laser's patch is saved but not confirmed: nothing
-is sent to it until you tick **The lights are set like this** in *Setup › Lights* and turn the lights
-on. Everything can be changed in Setup, and RAYS keeps what you choose.
+is sent to it until you tick **I've set the mode and address on each light to match this list** in
+*Setup › Lights* and turn the lights on. Everything can be changed in Setup, and RAYS keeps what you choose.
 
 The status at the top tells you what the output is doing:
 
@@ -88,15 +88,16 @@ address** takes it away again. With a switch or a router you don't need this.
 Open **Setup → Lights**. The patch is the list of your fixtures: for each one a **Profile** (brand,
 model and DMX mode), a DMX **Address** and an Art-Net **Universe**.
 
-1. Under **Add lights**, pick each fixture's **Profile** (around 320 modes from 112 lights are built in),
+1. Press **Add light**: in the form that opens, pick each fixture's **Profile** (around 320 modes from 112 lights are built in),
    its universe and address, and **Add** it. **Quick presets** fill the reference Varytec rig in one click,
    with the line to copy onto each light, such as *Mode → DMX, CH Mode → 08CH, Address → 008*.
 2. Set the address exactly as it is on the fixture's display, and set the fixture to the same DMX mode
    (channel count) as the profile. The editor refuses fixtures whose channels overlap in a universe.
 3. **Quick test · 5 seconds**: **Solid red** or **Warm white** confirms the address and the mode on the
    real light. Tests never clear a blackout.
-4. Tick **The lights are set like this (Mode DMX, CH Mode, Address)** and **Save**. Any later change
-   clears the tick, so a patch that wasn't checked on the lights is never sent.
+4. Tick **I've set the mode and address on each light to match this list** and **Save**. DMX is one-way:
+   the app cannot see the lights, so it sends nothing until you say the real ones match. Any later
+   change clears the tick, so a patch that wasn't checked on the lights is never sent.
 
 Your light is missing? A profile is one JSON file: see [Add a fixture](adding-a-fixture.md). You can
 also build one in the app with **Create profile**, choosing what each channel does. Fixtures' internal
@@ -138,9 +139,9 @@ them, also while you move the tempo fader. To set it up:
 2. Play a track. After a few seconds the status shows the tempo and **Locked**; at the top of the Live
    window it reads **Listen · 140.0 BPM**.
 3. RAYS hears the beats but not where a bar starts: press **R** on the "one".
-4. **Lights earlier / later** moves the lights against the beat, up to 150 ms each way. If they hit
+4. **Light timing** moves the lights against the beat, up to 150 ms each way. If they hit
    after the beat you hear, move it left; if they hit before it, move it right.
-5. **Music drives Energy** lets loud music push Energy up on top of your fader: nothing in a breakdown,
+5. **Energy boost** lets loud music push Energy up on top of your fader: nothing in a breakdown,
    the amount you set in a drop (it follows the same two thresholds as Auto, below). The fader stays
    where you put it. **Off** switches it off.
 6. **Hold still when the music stops** is on from the start. When you cut the music, pull the fader down
@@ -168,8 +169,9 @@ bank they are Amber, Pulse and Drop. Choose other pads in *Setup › Controller*
 - The meter in Setup shows the true loudness of what plays, on a fixed scale: **100 %** is the loudest a
   track can be (0 dB), **0 %** is 30 dB below that. It is not compared with the rest of the track, so a
   threshold means the same in every track.
-- Two thresholds are drawn on the meter. **Build starts at** begins at 63 % (−11 dB) and **Drop starts
-  at** at 80 % (−6 dB). Move them so the breakdowns of your music sit left of the first marker and the
+- Two thresholds are markers on the meter, and the meter is their slider: drag a marker to move it. Their
+  positions are written under it. **Build starts at** begins at 63 % (−11 dB) and **Drop starts at** at
+  80 % (−6 dB). Move them so the breakdowns of your music sit left of the first marker and the
   drops right of the second. How loud the music arrives depends on the trim and master of your DJ
   software: if it never reaches a marker, move the marker left. It works with Auto off, so you can watch
   a track first.
@@ -280,22 +282,22 @@ and redo. The editor never turns the output on, but if it is already on, the lig
 
 ## Controllers
 
-Open **Setup → Controller**.
+Open **Setup → Controller**. The Stream Deck and the beat source come first; **MIDI controllers** is the
+last block.
 
-- **Allen & Heath Xone:K2**: detected automatically, with LED feedback. Choose the **Classic** or
-  **Live v2** layout; the guide on screen shows every assignment. Set the K2 to *Latching Layers OFF*.
-  Faders use soft takeover: they act once they reach the value on screen.
 - **Akai APC40 mkII**: layout from Akai's published protocol.
 - **Other MIDI controllers**: any controller described in `Controllers/` gets its layout and on-screen
-  guide automatically. For anything else, turn on *Listen to every MIDI input for “Learn”*, press
-  **Learn** next to an action and move the control. Learned controls always win over a built-in layout.
+  guide automatically. For anything else, press **Assign controls**, turn on *Listen to every MIDI input
+  for “Learn”*, press **Learn** next to an action and move the control. Learned controls always win over a
+  built-in layout. Faders use soft takeover: they act once they reach the value on screen.
 
 A controller layout is one JSON file: see [Add a controller](adding-a-controller.md). Choosing scenes,
 learning and plugging in a controller never turn the output on.
 
 ### Elgato Stream Deck MK.2
 
-Plug the Stream Deck in and RAYS uses it by itself: there is nothing to install and nothing to assign.
+Plug the Stream Deck in and RAYS uses it by itself: there is nothing to install, and the keys start
+with the layout below.
 **Quit the Elgato Stream Deck app first**: only one app can use the deck at a time. You can plug and
 unplug the deck while RAYS runs. The keys go blank when you quit RAYS.
 
@@ -322,7 +324,10 @@ unplug the deck while RAYS runs. The keys go blank when you quit RAYS.
   on screen.
 
 In **Setup → Controller → Stream Deck** you see whether the deck is connected, switch it off, and set
-the brightness of the keys. While the scene editor is open, the pads, Bank, First beat, Play / Pause
+the brightness of the keys. **Keys** shows the deck as three rows of five: each key is a list, so any
+function can go on any key, on several keys, or a key can stay **Empty** (dark). **Reset keys** brings
+the layout above back. A Flash or Build held on a key while you give that key another function is ended
+first. While the scene editor is open, the pads, Bank, First beat, Play / Pause
 and Build do nothing, so a key cannot replace the scene you are editing; Flash, Lights, Stop and
 Blackout always work.
 

@@ -402,13 +402,13 @@ final class AppModel: ObservableObject {
         if prefs.beatSource == .audio { startAudioTap() }
     }
 
-    /// "Lights earlier / later" for Listen, in milliseconds (−150…150); positive = lights later.
+    /// "Light timing" for Listen, in milliseconds (−150…150); positive = lights later.
     func setAudioOffset(_ milliseconds: Double) {
         session.updatePreferences { $0.audioOffsetMs = milliseconds }
         audioTap.offsetMs = session.prefs.audioOffsetMs
     }
 
-    /// "Music drives Energy" for Listen: 0 (off) … 1.
+    /// "Energy boost" for Listen: 0 (off) … 1.
     func setAudioEnergyAmount(_ amount: Double) {
         session.updatePreferences { $0.audioEnergyAmount = amount }
         listenUpdated()

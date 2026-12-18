@@ -23,7 +23,7 @@ final class AutoScenesPreferencesTests: XCTestCase {
     }
 
     func testPreferencesFromBeforeAutoDecodeToDefaultsAndGainNoKeys() throws {
-        // preferences.json as written by the build with Listen, its offset and "Music drives Energy".
+        // preferences.json as written by the build with Listen, its offset and "Energy boost".
         let old = #"""
             {"scene":"pulse","master":0.4,"energy":0.7,"subdivision":"one","startStopSync":false,"beatSource":"audio",
              "xdjDeck":0,"outputEnabled":true,"blackout":false,"audioDeviceUID":"BuiltInSpeakerDevice","audioChannel":1,

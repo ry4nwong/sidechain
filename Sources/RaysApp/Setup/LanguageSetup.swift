@@ -10,17 +10,15 @@ struct LanguageSetup: View {
     @State private var choice = Self.launchChoice ?? ""
 
     var body: some View {
-        Panel {
-            VStack(alignment: .leading, spacing: 8) {
-                SectionLabel("Language")
-                Picker("Language", selection: $choice) {
-                    Text("Same as macOS").tag("")
-                    Divider()
-                    ForEach(AppLanguage.available, id: \.self) { code in
-                        Text(verbatim: InterfaceLanguage.displayName(of: code)).tag(code)
-                    }
-                }
-                .labelsHidden()
+        SetupSection {
+            SectionLabel("Language")
+        } content: {
+            Group {
+                Dropdown(
+                    options: [""] + AppLanguage.available, selection: $choice,
+                    label: { code in code.isEmpty ? String(localized: "Same as macOS") : InterfaceLanguage.displayName(of: code) },
+                    title: String(localized: "Language")
+                )
                 .frame(width: 220)
                 .onChange(of: choice) { _, code in AppLanguage.current.setOverride(code.isEmpty ? nil : code) }
                 if choice != (Self.launchChoice ?? "") {

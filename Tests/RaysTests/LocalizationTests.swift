@@ -85,9 +85,10 @@ final class LocalizationTests: XCTestCase {
             "Looking for %@… (close the phone app if it is connected)",
             "Looking for the controller… (close the phone app if it is connected)", "Connected", "Connected to %@", "Find", "Use",
             "In use", "The strongest one is usually the one in the room.",
-            "No controller heard. Plug the light in, close its phone app and press Find again.", "Light to mirror",
-            "Automatic (the rope)", "No light to mirror yet: load “Rope only” in Setup › Lights, or choose a light above.",
-            "Test for 2 seconds", "Red", "Green", "Blue", "Blackout on",
+            "No controller heard. Plug the light in, close its phone app and press Find again.", "Shows the colour of",
+            "Shows the colour of %@", "Automatic", "Automatic (%@)",
+            "No light to mirror yet: load “Rope only” in Setup › Lights, or choose a light above.",
+            "Test", "2 seconds each", "Red", "Green", "Blue", "Blackout on",
             "Close the phone app while RAYS uses the light: the controller accepts one connection at a time.",
             "If Bluetooth drops, the light keeps its last colour until RAYS reconnects. Blackout cannot reach it during that time.",
             "The light follows Lights on, Blackout, Stop and the faders like every other light.",
@@ -129,7 +130,7 @@ final class LocalizationTests: XCTestCase {
             "Build starts at", "Drop starts at", "Reset thresholds", "Puts both markers back where RAYS starts with them.",
             "The meter shows how loud the music really is: 100 % is the loudest a track can be (0 dB), 0 % is 30 dB below that. Move the two markers so breakdowns sit left of the first one and drops sit right of the second. A drop also needs bass: loud music without it counts as a build. If your music never reaches a marker, move the marker left. It works with Auto off too, so you can watch a track first.",
             "Bass", "Lit while the music has bass: a kick or a bass line. A drop needs it. Loud music without bass counts as a build.",
-            "Loudness for Auto", "Still · no sound", "No sound", "Music drives Energy",
+            "Loudness for Auto", "Still · no sound", "No sound", "Energy boost",
             "Loud music pushes Energy up by itself: nothing in a breakdown, all of this amount in a drop. Your Energy fader stays where you put it. Off: only the fader counts.",
             "Hold still when the music stops",
             "When you cut the music or a track ends, the lights ease to a dim, still glow and the laser goes dark, instead of flashing on with no sound. Turn it off to try scenes without music.",
@@ -143,7 +144,7 @@ final class LocalizationTests: XCTestCase {
         // An interpolated value is written `\(name)` in the source and `%@` in the table.
         let interpolated = [
             ("%@ percent, %@", #"\(percent) percent, \(reading.label)"#),
-            ("%@ · adding %@ now", #"\(amount) · adding \(now) now"#),
+            ("Up to +%@ · +%@ now", #"Up to +\(amount) · +\(now) now"#),
         ]
         for (key, pattern) in interpolated {
             XCTAssertNotNil(it[key], "no Italian line for \(key)")
@@ -167,15 +168,16 @@ final class LocalizationTests: XCTestCase {
         }
         for key in [
             "EDM bank", "EDM preset · key %@", "the EDM bank",
-            "Keys %@ and the Xone pads play its scenes. Edit each pad with the pencil.",
+            "Keys %@ play its scenes. Edit each pad with the pencil.",
             "Its pads and their edits will be removed. Your personal scenes stay.",
             "New bank: its pads start from the House or EDM scenes and you edit them as you like.",
-            "⌘S · Saves to the same key (%@ and K2, Build → Drop included).",
+            "⌘S · Saves to the same key (%@, Build → Drop included).",
         ] {
             XCTAssertNotNil(it[key], "no Italian line for \(key)")
         }
         let sources = [
-            "Sources/RaysControl/MIDIMapping.swift", "Sources/RaysApp/Setup/K2Guide.swift", "Sources/RaysApp/Live/ContentView.swift",
+            "Sources/RaysControl/MIDIMapping.swift", "Sources/RaysApp/Setup/ControllerSetup.swift",
+            "Sources/RaysApp/Live/ContentView.swift",
             "Sources/RaysApp/Editor/SceneEditorView.swift", "Sources/RaysApp/Editor/SceneEditorSession.swift",
             "Sources/RaysApp/Setup/AdvancedSetup.swift", "Controllers/xone-k2-live-v2.json",
         ]
