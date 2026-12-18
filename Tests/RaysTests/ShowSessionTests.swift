@@ -563,6 +563,58 @@ final class ShowSessionTests: XCTestCase {
         XCTAssertTrue(engine.calls[0].contains(drops[2].name))
     }
 
+    /// Going back to the original look while the show is stopped on the pad does not start the show
+    /// either: Play brings back the factory scene. The same holds for an edited House pad.
+    func testRestoringTheOriginalWhileStoppedOnThePadKeepsTheShowStopped() throws {
+        let session = makeSession(defaults: makeDefaults(bank: "club"))
+        let drop = try XCTUnwrap(session.variants(for: .respiro).first)
+        let factory = ClubSceneBank.scene(for: .respiro)
+        session.useVariant(drop)
+        session.selectScene(.respiro)
+        XCTAssertEqual(session.activeCustomSceneID, drop.id)
+        session.stopShow()
+
+        engine.calls = []
+        session.resetPreset(.respiro)
+        XCTAssertTrue(presets.scenes.isEmpty)
+        XCTAssertTrue(engine.calls.isEmpty, "a stopped show stays stopped")
+        XCTAssertEqual(session.activeCustomSceneID, factory.id)
+        // The engine's snapshot arrives: stopped. Play starts the factory Drop.
+        var stopped = playing(.respiro, look: drop)
+        stopped.stopped = true
+        session.snapshot = stopped
+        session.play()
+        XCTAssertEqual(engine.calls.count, 1)
+        XCTAssertTrue(engine.calls.first?.contains("look=\(factory.name) ") == true, "Play starts the factory Drop: \(engine.calls)")
+        session.snapshot = playing(.respiro, look: factory)
+
+        // While it plays, restoring starts the plain pad at once, as it always has.
+        session.useVariant(drop)
+        engine.calls = []
+        session.resetPreset(.respiro)
+        XCTAssertFalse(engine.calls.isEmpty)
+        XCTAssertEqual(session.activeCustomSceneID, factory.id)
+
+        // House: an edited pad, stopped, restored. Play starts the plain scene, with no look.
+        let house = makeSession()
+        let saved = CustomScene(name: "Saved", presetSlot: .chase, base: .chase)
+        presets.scenes = [saved]
+        house.selectScene(.chase)
+        XCTAssertEqual(house.activeCustomSceneID, saved.id)
+        house.stopShow()
+        engine.calls = []
+        house.resetPreset(.chase)
+        XCTAssertTrue(engine.calls.isEmpty)
+        XCTAssertNil(house.activeCustomSceneID)
+        XCTAssertEqual(house.prefs.scene, .chase)
+        var dark = playing(.chase, look: saved)
+        dark.stopped = true
+        house.snapshot = dark
+        house.play()
+        XCTAssertFalse(engine.calls.isEmpty, "Play starts the pad")
+        XCTAssertFalse(engine.calls.contains { $0.contains("Saved") }, "the edit is gone: \(engine.calls)")
+    }
+
     func testAVariantIsOnlyTakenInTheEDMBankAndOnlyIfItIsOne() throws {
         let drop = try XCTUnwrap(EDMVariants.variants(for: .respiro).first)
         // In House the pads have no variants, and one handed over all the same is refused.

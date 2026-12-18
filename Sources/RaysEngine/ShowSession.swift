@@ -412,11 +412,28 @@ public final class ShowSession {
         scheduleSave()
     }
 
-    /// Deletes the bank's edit of a pad. If it was playing, the plain pad takes over.
+    /// Deletes the bank's edit of a pad. If it was playing, the plain pad takes over. If the show is
+    /// stopped on it, the show stays stopped and Play brings back the plain pad.
     public func resetPreset(_ slot: SceneID) {
         guard let saved = presets.preset(pad(for: slot), bank: sceneBank) else { return }
         presets.delete(id: saved.id)
-        if activeCustomSceneID == saved.id { startPad(slot) }
+        guard activeCustomSceneID == saved.id else { return }
+        // `showHeld`, not the snapshot: see `useVariant`.
+        guard showHeld else {
+            startPad(slot)
+            return
+        }
+        // The pad's look now that the edit is gone: the factory's, or none for a plain House pad.
+        let original = presetLook(slot)
+        previewedCustom = original
+        activeCustomSceneID = original?.id
+        prefs.scene = pad(for: slot)
+        if let original {
+            defaults.set(original.id.uuidString, forKey: DefaultsKey.customScene)
+        } else {
+            defaults.removeObject(forKey: DefaultsKey.customScene)
+        }
+        scheduleSave()
     }
 
     public func deleteCustomScene(_ scene: CustomScene) {
