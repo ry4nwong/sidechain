@@ -48,6 +48,8 @@ final class AppModel: ObservableObject {
 
     let cable = DirectCableNetwork()
     let midi: MIDIService
+    /// Elgato Stream Deck MK.2, driven directly (see `AppModel+StreamDeck.swift`).
+    let streamDeck = StreamDeckService()
     let xdj = XDJBeatListener()
     let midiClock = MIDIClockListener()
     /// "Listen": hears the music this Mac plays (only while that beat source is chosen) and sends
@@ -170,6 +172,8 @@ final class AppModel: ObservableObject {
         session.onSceneFirstBeat = { [weak self] in self?.setFirstBeat() }
         midi.onCommand = { [weak self] command in self?.session.perform(command) }
         midi.currentValue = { [weak self] action in self?.session.controlValue(action) ?? 0 }
+        streamDeck.host = self
+        streamDeck.refresh(when: customScenes.objectWillChange)
         publishSession()
         session.restoreLastCustomScene()
         // Nothing moves until Play: the saved scene is ready but dark.
@@ -185,6 +189,7 @@ final class AppModel: ObservableObject {
         if storageErrors != session.storageErrors { storageErrors = session.storageErrors }
         if laserSettings != session.laserSettings { laserSettings = session.laserSettings }
         if laserPad != session.laserPad { laserPad = session.laserPad }
+        updateStreamDeck()
     }
 
     private func sendFeedback() {
@@ -196,6 +201,7 @@ final class AppModel: ObservableObject {
     private func receiveSnapshot(_ snapshot: EngineSnapshot) {
         session.snapshot = snapshot
         sendFeedback()
+        updateStreamDeck()
         guard previewVisible else { return }
         publishUI(snapshot)
     }
@@ -240,6 +246,7 @@ final class AppModel: ObservableObject {
         DispatchQueue.main.async { [weak self] in self?.refreshPreviewVisibility() }
         installKeyMonitor()
         midi.start()
+        streamDeck.start()
         if prefs.beatSource.usesProDJLink { xdj.start() }
         if prefs.beatSource == .midiClock { midiClock.start() }
         if prefs.beatSource == .audio { startAudioTap() }
@@ -278,6 +285,7 @@ final class AppModel: ObservableObject {
         for observer in visibilityObservers { NotificationCenter.default.removeObserver(observer) }
         visibilityObservers.removeAll()
         midi.stop()
+        streamDeck.stop()  // blanks the keys
         xdj.stop()
         midiClock.stop()
         audioTap.onUpdate = nil
@@ -421,6 +429,7 @@ final class AppModel: ObservableObject {
         let listening = saved.beatSource == .audio && audioTap.isRunning
         if saved.beatSource == .audio, !audioTap.isRunning { link.clearExternalClock() }
         applyEnergyBoost(listening && audioTap.locked ? audioTap.energy * saved.audioEnergyAmount : 0)
+        updateStreamDeck()
     }
 
     private func applyEnergyBoost(_ boost: Double) {

@@ -229,6 +229,35 @@ Open **Setup → Controller**.
 A controller layout is one JSON file: see [Add a controller](adding-a-controller.md). Choosing scenes,
 learning and plugging in a controller never turn the output on.
 
+### Elgato Stream Deck MK.2
+
+Plug the Stream Deck in and RAYS uses it by itself: there is nothing to install and nothing to assign.
+**Quit the Elgato Stream Deck app first**: only one app can use the deck at a time. You can plug and
+unplug the deck while RAYS runs. The keys go blank when you quit RAYS.
+
+| | 1 | 2 | 3 | 4 | 5 |
+|---|---|---|---|---|---|
+| **Top** | Pad 1 | Pad 2 | Pad 3 | Pad 4 | Pad 5 |
+| **Middle** | Pad 6 | Bank | Auto | Flash (hold) | Build → Drop (hold) |
+| **Bottom** | First beat | Play / Pause | Lights on/off | Stop | Blackout |
+
+- **Pads** play the six scenes of the bank on screen. Each key shows the scene's name on the scene's
+  own colors: bright with a white border while it plays, with a blinking amber border while it waits
+  for its beat, dim otherwise.
+- **Bank** shows the bank's name and steps to the next bank. The scene that plays keeps playing.
+- **Auto** is green and says ON while the music chooses the scenes, grey and OFF otherwise.
+- **Flash** and **Build → Drop** act while you hold them. Releasing Build → Drop starts the Drop.
+- **First beat** shows the tempo and restarts the scene from its first beat, like the R key. With
+  *Listen* as the beat source, a green dot means the beat is locked and an amber ring means RAYS is
+  still searching.
+- **Play / Pause**, **Lights** (ON or OFF), **Stop** and **Blackout** (red while on) do what the same
+  buttons do on screen.
+
+In **Setup → Controller → Stream Deck** you see whether the deck is connected, switch it off, and set
+the brightness of the keys. While the scene editor is open, the pads, Bank, Auto, First beat, Play and
+Build do nothing, so a key cannot replace the scene you are editing; Flash, Lights, Stop and Blackout
+always work.
+
 ## Keyboard shortcuts
 
 | Key | Action |

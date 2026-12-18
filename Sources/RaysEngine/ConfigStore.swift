@@ -107,6 +107,27 @@ public struct Preferences: Codable, Equatable, Sendable {
     /// Nil at the default, so the key is only written once the user chose another amount.
     private var storedAudioEnergyAmount: Double?
     public static let defaultAudioEnergyAmount = 0.4
+    /// Stream Deck: use a connected Stream Deck MK.2. On unless the user turns it off.
+    public var streamDeckEnabled: Bool {
+        get { storedStreamDeckEnabled ?? true }
+        set { storedStreamDeckEnabled = newValue ? nil : false }
+    }
+    /// Nil while on, so preferences that never turned the deck off are written without the key.
+    private var storedStreamDeckEnabled: Bool?
+    /// Stream Deck: brightness of the keys in percent, 10…100.
+    public var streamDeckBrightness: Int {
+        get { storedStreamDeckBrightness ?? Self.defaultStreamDeckBrightness }
+        set {
+            let range = Self.streamDeckBrightnessRange
+            let limited = min(max(newValue, range.lowerBound), range.upperBound)
+            storedStreamDeckBrightness = limited == Self.defaultStreamDeckBrightness ? nil : limited
+        }
+    }
+    /// Nil at the default, so the key is only written once the user chose another brightness.
+    private var storedStreamDeckBrightness: Int?
+    public static let defaultStreamDeckBrightness = 70
+    /// Never below 10 %: darker keys cannot be read and look like a deck that is off.
+    public static let streamDeckBrightnessRange = 10...100
 
     public init() {}
 
@@ -118,6 +139,8 @@ public struct Preferences: Codable, Equatable, Sendable {
         case storedAudioChannel = "audioChannel"
         case storedAudioOffsetMs = "audioOffsetMs"
         case storedAudioEnergyAmount = "audioEnergyAmount"
+        case storedStreamDeckEnabled = "streamDeckEnabled"
+        case storedStreamDeckBrightness = "streamDeckBrightness"
     }
 
     public init(from decoder: Decoder) throws {
@@ -141,6 +164,8 @@ public struct Preferences: Codable, Equatable, Sendable {
         audioChannel = (try? c.decodeIfPresent(Int.self, forKey: .storedAudioChannel)) ?? d.audioChannel
         audioOffsetMs = (try? c.decodeIfPresent(Double.self, forKey: .storedAudioOffsetMs)) ?? d.audioOffsetMs
         audioEnergyAmount = (try? c.decodeIfPresent(Double.self, forKey: .storedAudioEnergyAmount)) ?? d.audioEnergyAmount
+        streamDeckEnabled = (try? c.decodeIfPresent(Bool.self, forKey: .storedStreamDeckEnabled)) ?? d.streamDeckEnabled
+        streamDeckBrightness = (try? c.decodeIfPresent(Int.self, forKey: .storedStreamDeckBrightness)) ?? d.streamDeckBrightness
     }
 }
 

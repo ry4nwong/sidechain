@@ -1,0 +1,83 @@
+import Foundation
+import RaysCore
+import RaysControl
+import RaysEngine
+
+/// The Stream Deck's view of the app: what its keys show and what they start.
+/// `selectScene`, `setBuildDropHeld`, `setFirstBeat`, `play`, `stopShow`, `toggleOutput` and
+/// `toggleBlackout` are the model's own actions, the same the screen and the keyboard use.
+extension AppModel: StreamDeckHost {
+    var isEditingScene: Bool { session.isEditing }
+
+    func setFlashHeld(_ held: Bool) { engine.setAccent(held) }
+
+    /// The Bank key walks through the banks in the order the screen lists them.
+    func selectNextSceneBank() {
+        let banks = customScenes.sceneBanks.map(\.id)
+        guard !banks.isEmpty else { return }
+        let current = banks.firstIndex(of: sceneBank) ?? -1
+        setSceneBank(banks[(current + 1) % banks.count])
+    }
+
+    /// The tempo the First-beat key shows: what Listen hears while it is the beat source,
+    /// the show's tempo otherwise.
+    private var streamDeckTempo: Double? {
+        prefs.beatSource == .audio ? audioTap.bpm : snapshot.tempo.bpm
+    }
+
+    private var streamDeckListen: StreamDeckShowState.Listen? {
+        guard prefs.beatSource == .audio else { return nil }
+        return audioTap.locked ? .locked : .searching
+    }
+
+    var streamDeckState: StreamDeckShowState {
+        let s = snapshot
+        let slots = SceneID.allCases
+        var state = StreamDeckShowState()
+        state.pads = slots.map { slot in
+            let scene = presetScene(slot)
+            return StreamDeckShowState.Pad(title: scene.name, colors: scene.palette.map(StreamDeckColor.init))
+        }
+        state.stopped = s.stopped
+        // A pad is lit for the scene that plays, not for the one that is queued, and only
+        // while the bank on the keys is the bank that scene comes from.
+        if !s.stopped, session.currentSceneIsInBank { state.playingPad = slots.firstIndex(of: s.scene) }
+        if let pending = s.pendingScene, s.pendingSceneBank == sceneBank { state.queuedPad = slots.firstIndex(of: pending) }
+        state.autoOn = autoScenesOn
+        state.blackout = s.blackout
+        state.lightsOn = s.outputRequested || s.armed
+        state.flashing = s.accentActive
+        state.bankName = sceneBankInfo.name
+        state.tempoText = StreamDeckShowState.tempoText(bpm: streamDeckTempo)
+        state.listen = streamDeckListen
+        return state
+    }
+
+    /// Called on every engine frame, Listen report and session change. Without a deck it
+    /// costs two comparisons; with one, a small value is compared and the keys are looked at
+    /// again only when it differs.
+    func updateStreamDeck() {
+        streamDeck.configure(enabled: prefs.streamDeckEnabled, brightness: prefs.streamDeckBrightness)
+        guard streamDeck.isConnected else { return }
+        let s = snapshot
+        streamDeck.stateMayHaveChanged(
+            StreamDeckChangeKey(
+                bank: sceneBank, scene: s.scene, playingBank: session.currentSceneBank, pendingScene: s.pendingScene,
+                pendingBank: s.pendingSceneBank, stopped: s.stopped, blackout: s.blackout,
+                lightsOn: s.outputRequested || s.armed, flashing: s.accentActive, autoOn: autoScenesOn,
+                tempoTenths: StreamDeckShowState.tempoTenths(bpm: streamDeckTempo), listen: streamDeckListen))
+    }
+
+    // MARK: Setup
+
+    func setStreamDeckEnabled(_ on: Bool) {
+        session.updatePreferences { $0.streamDeckEnabled = on }
+        updateStreamDeck()
+    }
+
+    /// Brightness of the keys in percent (10…100).
+    func setStreamDeckBrightness(_ percent: Int) {
+        session.updatePreferences { $0.streamDeckBrightness = percent }
+        updateStreamDeck()
+    }
+}

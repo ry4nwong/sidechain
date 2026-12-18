@@ -103,6 +103,8 @@ struct ControllerSetup: View {
                 }
             }
 
+            StreamDeckSetup()
+
             Panel {
                 VStack(alignment: .leading, spacing: 10) {
                     SectionLabel("Beat source")
