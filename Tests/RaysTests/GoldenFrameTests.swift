@@ -133,7 +133,8 @@ final class GoldenFrameTests: XCTestCase {
         }
         let motion = CustomScene(id: uuid(4), name: "Motion", base: .ambra, warmth: 0.7, program: motionProgram)
         out.append(Case(name: "program.motion", scene: .ambra, look: motion))
-        // Launches on the grid: next-beat start, a bank change, the anchored Drop and Stop.
+        // Launches on the grid: next-beat start, a bank change (to the EDM bank's Build, so these rows
+        // change with that scene), the anchored Drop and Stop.
         out.append(
             Case(
                 name: "sequence", scene: .ambra,
@@ -275,18 +276,18 @@ final class GoldenFrameTests: XCTestCase {
         "house.respiro|reference|trim": 0xea09c779eede23a0,
         "house.respiro|compact|full": 0x55079bab5f8c9021,
         "house.respiro|compact|trim": 0xf0ab6b26effb5232,
-        "club.ambra|reference|full": 0x18cc0ca27b3e4069,
-        "club.ambra|reference|trim": 0x3b64cbc26bd73ebd,
-        "club.ambra|compact|full": 0xe0248263a1fb73dc,
-        "club.ambra|compact|trim": 0x0c7955afc3d1b69d,
-        "club.aurora|reference|full": 0x7860ff7a2d5a358e,
-        "club.aurora|reference|trim": 0xc8a6fa6402912d56,
-        "club.aurora|compact|full": 0x6000b80246e14c6f,
-        "club.aurora|compact|trim": 0x5ba56472ea9cbda8,
-        "club.respiro|reference|full": 0xf873db0cc8c0b89f,
-        "club.respiro|reference|trim": 0xa0d2244e7abe703f,
-        "club.respiro|compact|full": 0x82c73f04bd78eca0,
-        "club.respiro|compact|trim": 0x95ba8c3c263bc134,
+        "club.ambra|reference|full": 0x36df8f5a26c1d505,
+        "club.ambra|reference|trim": 0x18d3851dc2d4bf48,
+        "club.ambra|compact|full": 0x4a25b2195f84700e,
+        "club.ambra|compact|trim": 0x7565b30bd1dd113f,
+        "club.aurora|reference|full": 0xa9e26656ae409ce5,
+        "club.aurora|reference|trim": 0x9adfb5c75f3f7a65,
+        "club.aurora|compact|full": 0x10613df2a6f5263a,
+        "club.aurora|compact|trim": 0x3378de1a12dafe1f,
+        "club.respiro|reference|full": 0x55a442412d9407f9,
+        "club.respiro|reference|trim": 0x5e408be158ac9053,
+        "club.respiro|compact|full": 0xe7d18767c78caf07,
+        "club.respiro|compact|trim": 0xd23b56e34cca4c91,
         "club.chase|reference|full": 0x2322d14eb2952d28,
         "club.chase|reference|trim": 0x20c712766905a517,
         "club.chase|compact|full": 0x173404d826f4c2cb,
@@ -331,9 +332,9 @@ final class GoldenFrameTests: XCTestCase {
         "program.motion|reference|trim": 0x344b581ed64bd3fc,
         "program.motion|compact|full": 0x680fc890c728c2b2,
         "program.motion|compact|trim": 0xe84a11e4f70432d3,
-        "sequence|reference|full": 0xf979dc3f848f5e09,
-        "sequence|reference|trim": 0x2b941645c8cb359b,
-        "sequence|compact|full": 0x7af3b3cf27cdcb32,
-        "sequence|compact|trim": 0x4d907fbbe5df6edc,
+        "sequence|reference|full": 0x8589f807cf3de8b7,
+        "sequence|reference|trim": 0xa91b232ece36b5e8,
+        "sequence|compact|full": 0x16f8af6638751f03,
+        "sequence|compact|trim": 0xbdf1ff462584eca1,
     ]
 }

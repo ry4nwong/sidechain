@@ -204,18 +204,22 @@ The Live window holds everything you touch during a set.
 The EDM bank is written for bass music around 140–150 BPM whose drums play half-time. Its first three
 scenes are the three parts of such a track, and each scene loops for as long as it plays:
 
-- **Breakdown** breathes slowly between about a quarter and 60 % and drifts through three cool colors.
-  No hits, no white.
+- **Breakdown** is dim and calm: it breathes slowly between about 20 % and 45 % and drifts through
+  three cool colors. No hits, no white.
 - **Build** pulses on every beat, each pulse a little higher and warmer than the last, rolls in eighths
-  in the fourth bar up to full, then starts again from low.
+  in the fourth bar up to full, then starts again from low. Between the pulses it comes back to 30 %,
+  never lower.
 - **Drop** hits at full on beats 1 and 3, with softer hits on 2 and 4 that follow Energy, one color per
-  bar and a gold impact every 16 beats. It never goes fully dark.
+  bar and a gold impact every 16 beats. Between the hits it comes back to 35 %, never lower, and it
+  glows at that level while it waits for its downbeat.
 - **Drop 2** is a second drop for the laser: the lights rest on a deep glow of about 4 % and are nudged
   on beats 1 and 3, never above 12 %, in one deep color that changes every 8 beats. No white.
 
-All four read well on a single light that shows one color at a time, such as an LED rope. On a
-controller with six pads, the pads the EDM bank has no scene for play its nearest one: pads 1–2
-Breakdown, pads 3 and 5 Build, pad 4 Drop 2, pad 6 Drop.
+Breakdown, Build and Drop move between brighter and less bright and are never dark, also while one
+changes to another; only Drop 2 keeps the lights very low. All four read well on a single light that
+shows one color at a time, such as an LED rope. On a controller with six pads, the pads the EDM bank
+has no scene for play its nearest one: pads 1–2 Breakdown, pads 3 and 5 Build, pad 4 Drop 2, pad 6
+Drop.
 
 Pick the bank above the scene buttons. The **+** next to them adds a bank of your own that starts from
 the House or EDM scenes; edit its pads like any other, and right-click it to rename or delete it.

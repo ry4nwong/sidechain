@@ -8,13 +8,19 @@ import Foundation
 //
 // Shared rules:
 // - every scene is a loop that reads right from any beat: nothing counts from the press;
+// - Breakdown, Build and Drop move between brighter and less bright and are never dark: each has a
+//   floor it never falls below (20 %, 30 %, 35 %) at any Energy, on every light. On a real LED rope
+//   anything near 15 % reads as off, and dark, light, dark, light is flashing;
+// - those floors have blue as their brightest channel in all three, so a crossfade from one scene to
+//   another never dips below the lower of the two floors (floors of different hues would sag where
+//   they cross). The floor lives in the track whose hits rise from it, not in a track of its own;
 // - the main tracks reach every light, so a rig of one light that shows a single colour (the rope)
 //   gets the whole scene; on a rig of bars the same hits bloom from the centre, travel or alternate;
 // - different colours do not sit on a light at full together (the "strongest" blend would wash them out);
 // - warm white only on the Drop's impact: no static white, no fast white strobe;
-// - strong steps are 1 (always full); the Drop's ghost steps are 0.5 and follow Energy; the Build's
-//   ramp steps are fixed levels, so the rise is the same at any Energy; Drop 2's nudges are soft
-//   steps that follow Energy up to a ceiling of 12 %.
+// - strong steps are 1 (always full); the Drop's ghost steps are 0.5 and follow Energy, as a lift
+//   above its floor; the Build's ramp steps are fixed, so the rise is the same at any Energy; Drop 2's
+//   nudges are soft steps that follow Energy up to a ceiling of 12 %.
 
 /// The factory scenes of the EDM bank: one per pad the bank shows (`SceneBank.pads(origin:)`).
 public enum ClubSceneBank {
@@ -78,47 +84,50 @@ public enum ClubSceneBank {
         }
     }
 
-    /// Breakdown: a gradual glow with no hits and no white. Two long swells take turns, eight beats
-    /// apart, and add up where they overlap, so the level breathes in a smooth curve between about a
-    /// quarter and 60 % and never rests. Both swells take the next colour every 16 beats, each while it
-    /// is dark, so one colour fades into the next over a few beats and the three come round after 48.
+    /// Breakdown: a dim, gradual glow with no hits and no white. Two long swells take turns, eight beats
+    /// apart, and add up where they overlap, so the level breathes in a smooth curve between about 20 %
+    /// and 45 % and never rests. Both swells take the next colour every 16 beats, each while it is
+    /// dark, so one colour fades into the next over a few beats and the three come round after 48.
     /// On a rig of bars the swell travels left → right.
     private static var breakdown: (String, [SceneRGB], [ProgramTrack]) {
         // All three are brightest in blue, so the level does not sag while one fades into the next.
         let violet = rgb(0.5, 0, 1), azure = rgb(0, 0.38, 1), cyan = rgb(0, 0.95, 1)
         let swell = { (name: String, beat: Int) in
-            // Rises over 4 beats to its step, stays 1, falls over 6: dark for 5 beats before its next
+            // Rises over 4 beats to its step, stays 1, falls over 6.5: dark for 4.5 beats before its next
             // rise, which is where `.cycle` changes its colour unseen. The two swells overlap only on
-            // their slopes, so their sum dips to about 0.42 of the peak and never passes it.
+            // their slopes, so their sum dips to about 0.48 of the peak (21 %) and never passes it.
             ProgramTrack(
                 name: name, sound: .free, stepsPerBeat: 1, lengthBeats: 16, steps: grid(16, [beat]),
                 target: .all, direction: .forward, spread: 0.5,
-                attack: 4, hold: 1, release: 6, peak: 0.6, color: .cycle, blend: .add)
+                attack: 4, hold: 1, release: 6.5, peak: 0.45, color: .cycle, blend: .add)
         }
         return ("Breakdown", [violet, azure, cyan], [swell("Swell", 4), swell("Swell answer", 12)])
     }
 
     /// Build: a 16-beat loop that keeps rising, on the beat grid. A pulse on every beat, each one higher
-    /// than the last and climbing cyan → magenta → gold; under the last two bars a gold lift raises the
-    /// level the pulses fall back to, and the last bar rolls in eighths up to full. Then the loop starts
-    /// again from low. On a rig of bars the pulses bloom from the centre and the roll alternates left and
-    /// right. No white: that is kept for the drop.
+    /// than the last and climbing cyan → magenta → gold, over a cyan floor of 30 % that keeps every
+    /// light on between the pulses. The pulses of the first two bars are gentle lifts above that floor
+    /// (to 40 % on the first beat, 61 % on the eighth) that take the beat to come down. Under the last
+    /// two bars a gold lift raises the level the pulses fall back to, and the last bar rolls in eighths
+    /// up to full. Then the loop starts again from low. On a rig of bars the pulses bloom from the
+    /// centre and the roll alternates left and right. No white: that is kept for the drop.
     private static var build: (String, [SceneRGB], [ProgramTrack]) {
         let cyan = rgb(0, 0.72, 1), magenta = rgb(1, 0.08, 0.62), gold = rgb(1, 0.72, 0.2)
-        let pulse = { (name: String, steps: [Double], color: TrackColor) in
+        let floor = 0.3
+        let pulse = { (name: String, steps: [Double], floor: Double, color: TrackColor) in
             ProgramTrack(
                 name: name, sound: .kick, stepsPerBeat: 1, lengthBeats: 16, steps: steps,
                 target: .all, direction: .center, spread: 0.05,
-                attack: 0.04, hold: 0.08, release: 0.85, color: color, softFollowsEnergy: false)
+                attack: 0.04, hold: 0.08, release: 0.85, floor: floor, color: color, softFollowsEnergy: false)
         }
+        // The cyan pulses carry the floor, so a step is a share of the way from the floor to full and
+        // the whole envelope shows above it: `lifts` are the levels the eight pulses reach.
+        let lifts = [0.40, 0.43, 0.46, 0.49, 0.52, 0.55, 0.58, 0.61].map { ($0 - floor) / (1 - floor) }
         return (
             "Build", [cyan, magenta, gold],
             [
-                ProgramTrack(
-                    name: "Floor", sound: .free, stepsPerBeat: 1, lengthBeats: 4, steps: grid(4, []),
-                    target: .all, floor: 0.16, color: .first),
-                pulse("Rise 1", ramp(16, from: 0, [0.38, 0.41, 0.44, 0.47, 0.50, 0.53, 0.56, 0.59]), .first),
-                pulse("Rise 2", ramp(16, from: 8, [0.64, 0.69, 0.74, 0.80]), .second),
+                pulse("Rise 1", ramp(16, from: 0, lifts), floor, .first),
+                pulse("Rise 2", ramp(16, from: 8, [0.66, 0.71, 0.76, 0.81]), 0, .second),
                 ProgramTrack(
                     name: "Roll", sound: .hat, stepsPerBeat: 2, lengthBeats: 16,
                     steps: ramp(32, from: 24, [0.84, 0.86, 0.88, 0.90, 0.93, 0.96, 1, 1]),
@@ -132,19 +141,23 @@ public enum ClubSceneBank {
         )
     }
 
-    /// Drop: half-time weight, counted from the anchored downbeat. Dark until it, then a gold impact on
-    /// every light with the centre whites, which comes back every 16 beats. Under it, full hits on beats
-    /// 1 and 3 and ghost hits on 2 and 4 (they follow Energy), crimson in one bar and violet in the next;
-    /// every hit is back down before the next beat, over a violet floor that keeps every light on. On a
-    /// rig of bars each hit blooms from the centre to the sides.
+    /// Drop: half-time weight, counted from the anchored downbeat. A glow at its floor until it, then a
+    /// gold impact on every light with the centre whites, which comes back every 16 beats. Under it,
+    /// full hits on beats 1 and 3 and ghost hits on 2 and 4, crimson in one bar and violet in the next;
+    /// every hit is back down before the next beat, on a floor of 35 % that keeps every light on. The
+    /// ghosts are a lift above that floor that follows Energy: to about 58 % at the factory Energy, 68 %
+    /// at full, none at zero. On a rig of bars each hit blooms from the centre to the sides.
     private static var drop: (String, [SceneRGB], [ProgramTrack]) {
         let crimson = rgb(1, 0.04, 0.1), violet = rgb(0.6, 0, 1), gold = rgb(1, 0.7, 0.32)
         let bar = [1, 0.5, 1, 0.5], rest = [0.0, 0, 0, 0]
         let hits = { (name: String, steps: [Double], color: TrackColor) in
+            // Each track carries the floor in its own colour, so a ghost is a share of the way from the
+            // floor to full. The two floors show together as one magenta, as bright in blue as in red,
+            // and they hold from the moment the scene is started: no dark dip before the downbeat.
             ProgramTrack(
                 name: name, sound: .kick, stepsPerBeat: 1, lengthBeats: 8, steps: steps,
                 target: .all, direction: .center, spread: 0.04,
-                attack: 0.04, hold: 0.12, release: 0.8, color: color)
+                attack: 0.04, hold: 0.12, release: 0.8, floor: 0.35, color: color, floorBeforeDownbeat: true)
         }
         return (
             "Drop", [crimson, violet, gold],
@@ -155,9 +168,6 @@ public enum ClubSceneBank {
                 ProgramTrack(
                     name: "Impact white", sound: .accent, stepsPerBeat: 1, lengthBeats: 16, steps: grid(16, [0]),
                     target: centerCOB([0, 1, 2]), attack: 0.04, hold: 0.12, release: 0.9),
-                ProgramTrack(
-                    name: "Floor", sound: .free, stepsPerBeat: 1, lengthBeats: 4, steps: grid(4, []),
-                    target: .all, floor: 0.12, color: .second),
                 hits("Bars 1 and 3", bar + rest, .first),
                 hits("Bars 2 and 4", rest + bar, .second),
             ]
