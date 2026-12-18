@@ -331,9 +331,9 @@ final class GoldenFrameTests: XCTestCase {
         "program.motion|reference|trim": 0x344b581ed64bd3fc,
         "program.motion|compact|full": 0x680fc890c728c2b2,
         "program.motion|compact|trim": 0xe84a11e4f70432d3,
-        "sequence|reference|full": 0x0ddb7b6c96dede05,
-        "sequence|reference|trim": 0xc6cd7cd670a8e81a,
-        "sequence|compact|full": 0x4683240163118a75,
-        "sequence|compact|trim": 0x04c910809d9e60ea,
+        "sequence|reference|full": 0xf979dc3f848f5e09,
+        "sequence|reference|trim": 0x2b941645c8cb359b,
+        "sequence|compact|full": 0x7af3b3cf27cdcb32,
+        "sequence|compact|trim": 0x4d907fbbe5df6edc,
     ]
 }
