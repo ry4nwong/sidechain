@@ -140,6 +140,9 @@ public struct EngineSnapshot: Equatable, Sendable {
     public var patternBeat: Double?
     /// The laser look the engine renders (`LightEngine.setLaserLook`); nil without one.
     public var laserLookID: UUID?
+    /// The listener hears nothing and "hold still" is on (`LightEngine.setSilence`,
+    /// `LightEngine.setStillInSilence`): the lights ease to, or hold, the still glow.
+    public var still = false
 
     public init() {}
 
