@@ -239,6 +239,40 @@ extension View {
     func fieldStyle() -> some View { modifier(FieldStyle()) }
 }
 
+// MARK: - Sections of Setup
+
+/// A tab of Setup: its sections one under the other with the same gap, parted by `SectionRule`.
+struct SetupSections<Content: View>: View {
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.section) { content }
+            .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// The hairline between two sections of a tab.
+struct SectionRule: View {
+    var body: some View { Rectangle().fill(Theme.stroke).frame(height: 1) }
+}
+
+/// One section of a tab: a header row (the title, and what switches or opens the section on its
+/// right), then its lines with the same gap between them. Flat: only a form that opens inside a
+/// section is drawn as a card (`Panel`).
+struct SetupSection<Header: View, Content: View>: View {
+    @ViewBuilder var header: Header
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.row) {
+            // One height for every header, with or without a control in it.
+            HStack(spacing: 12) { header }.frame(minHeight: Theme.Height.control)
+            content
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
 // MARK: - Small pieces
 
 /// A small caption over one control of a form row; the caption never wraps.
@@ -252,7 +286,7 @@ struct FieldColumn<Content: View>: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: Theme.Space.tight) {
             Text(title).font(.system(size: 11, weight: .medium)).foregroundStyle(Theme.secondary)
                 .lineLimit(1).fixedSize()
             content
@@ -266,7 +300,7 @@ struct MoreInfo<Content: View>: View {
     @State private var open = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: Theme.Space.tight) {
             Button {
                 open.toggle()
             } label: {
@@ -282,7 +316,7 @@ struct MoreInfo<Content: View>: View {
             .buttonStyle(.plain)
             .accessibilityValue(open ? Text("Open") : Text("Closed"))
             if open {
-                VStack(alignment: .leading, spacing: 4) { content }
+                VStack(alignment: .leading, spacing: Theme.Space.tight) { content }
                     .font(.system(size: 11.5)).foregroundStyle(Theme.tertiary).fixedSize(horizontal: false, vertical: true)
             }
         }

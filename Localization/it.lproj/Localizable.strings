@@ -854,3 +854,15 @@
 "Channels %@" = "Canali %@";
 "System output" = "Uscita di sistema";
 "Saved output · disconnected" = "Uscita salvata · scollegata";
+"Keys" = "Tasti";
+"Key %@" = "Tasto %@";
+"Empty" = "Vuoto";
+"Reset keys" = "Ripristina i tasti";
+"Puts every function back on the key RAYS starts with." = "Rimette ogni funzione sul tasto con cui RAYS parte.";
+"Choose what each key does: any function can go on any key, on several keys, or a key can stay empty." = "Scegli che cosa fa ogni tasto: ogni funzione può stare su qualsiasi tasto, su più tasti, oppure un tasto può restare vuoto.";
+"Show rigs" = "Mostra i rig";
+"Hide rigs" = "Nascondi i rig";
+"Show licenses" = "Mostra le licenze";
+"Hide licenses" = "Nascondi le licenze";
+"Bank" = "Banco";
+"First beat" = "Primo battito";

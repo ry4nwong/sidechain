@@ -598,6 +598,143 @@ final class StreamDeckPreferencesTests: XCTestCase {
         XCTAssertEqual(low.streamDeckBrightness, 10)
     }
 
+    // MARK: The user's keys
+
+    private func held(_ keys: Int...) -> [Bool] { (0..<StreamDeckMK2.keyCount).map(keys.contains) }
+
+    func testTheKeysStartAsTheStandardLayout() {
+        let keys = StreamDeckKeys()
+        XCTAssertEqual(keys, .standard)
+        XCTAssertEqual(keys.roles, StreamDeckLayout.roles.map { $0 })
+        XCTAssertEqual(keys.roles.count, StreamDeckMK2.keyCount)
+        XCTAssertEqual(StreamDeckRole.all.count, 15)
+        XCTAssertEqual(Set(StreamDeckRole.all), Set(StreamDeckLayout.roles), "every role of the standard layout can be chosen")
+        for key in 0..<StreamDeckMK2.keyCount {
+            for pressed in [true, false] {
+                let edge = StreamDeckKeyEdge(key: key, pressed: pressed)
+                XCTAssertEqual(keys.action(for: edge, held: held()), StreamDeckLayout.action(for: edge))
+            }
+        }
+    }
+
+    func testAnyFunctionGoesOnAnyKeyAndAKeyCanBeEmpty() {
+        var keys = StreamDeckKeys.standard
+        keys.set(.blackout, key: 0)
+        keys.set(nil, key: 4)
+        keys.set(.stop, key: 99)
+        XCTAssertEqual(keys.role(key: 0), .blackout)
+        XCTAssertNil(keys.role(key: 4))
+        XCTAssertNil(keys.role(key: 99))
+        XCTAssertEqual(keys.keys(for: .blackout), [0, 14], "one function on two keys")
+        XCTAssertEqual(keys.keys(for: .pad(0)), [])
+        XCTAssertEqual(keys.action(for: StreamDeckKeyEdge(key: 0, pressed: true), held: held(0)), .toggleBlackout)
+        XCTAssertEqual(keys.action(for: StreamDeckKeyEdge(key: 14, pressed: true), held: held(14)), .toggleBlackout)
+        XCTAssertNil(keys.action(for: StreamDeckKeyEdge(key: 4, pressed: true), held: held(4)), "an empty key does nothing")
+        XCTAssertNil(keys.action(for: StreamDeckKeyEdge(key: 4, pressed: false), held: held()))
+        // Lists of another length: missing keys are empty, extra ones are dropped.
+        XCTAssertEqual(StreamDeckKeys([.stop]).roles, [.stop] + [StreamDeckRole?](repeating: nil, count: 14))
+        XCTAssertEqual(StreamDeckKeys([StreamDeckRole?](repeating: .stop, count: 40)).roles.count, 15)
+    }
+
+    func testAnEmptyKeyIsDarkAndTheOthersShowTheirFunction() {
+        var keys = StreamDeckKeys.standard
+        keys.set(nil, key: 5)
+        keys.set(.blackout, key: 0)
+        let state = StreamDeckShowState()
+        let faces = StreamDeckFaces.faces(for: state, keys: keys)
+        XCTAssertEqual(faces.count, 15)
+        XCTAssertEqual(faces[5], StreamDeckFaces.empty)
+        XCTAssertEqual(faces[5].title, "")
+        XCTAssertEqual(faces[0], StreamDeckFaces.face(for: .blackout, state: state))
+        XCTAssertEqual(faces[0], faces[14], "the same function looks the same on both keys")
+        XCTAssertEqual(StreamDeckFaces.faces(for: state), StreamDeckFaces.faces(for: state, keys: .standard))
+        XCTAssertFalse(StreamDeckFaces.needsPulse([StreamDeckFaces.empty]))
+    }
+
+    /// Flash on two keys acts as one Flash: on with the first key down, off with the last one up.
+    func testAHeldFunctionOnTwoKeysActsAsOne() {
+        var keys = StreamDeckKeys.standard
+        keys.set(.flash, key: 0)
+        let flash = keys.keys(for: .flash)
+        XCTAssertEqual(flash, [0, 8])
+        XCTAssertEqual(keys.action(for: StreamDeckKeyEdge(key: 0, pressed: true), held: held(0)), .flash(true))
+        XCTAssertNil(keys.action(for: StreamDeckKeyEdge(key: 8, pressed: true), held: held(0, 8)), "already on")
+        XCTAssertNil(keys.action(for: StreamDeckKeyEdge(key: 0, pressed: false), held: held(8)), "the other key still holds it")
+        XCTAssertEqual(keys.action(for: StreamDeckKeyEdge(key: 8, pressed: false), held: held()), .flash(false))
+        XCTAssertEqual(keys.actionsWhenLost(held: held(0)), [.flash(false)])
+        XCTAssertEqual(keys.actionsWhenLost(held: held(0, 8)), [.flash(false)], "once, however many keys held it")
+        XCTAssertEqual(keys.actionsWhenLost(held: held(1)), [])
+    }
+
+    /// A function moved away from a key that is being held would never see its release.
+    func testMovingAHeldFlashOrBuildEndsIt() {
+        let keys = StreamDeckKeys.standard
+        let flash = keys.keys(for: .flash)[0], build = keys.keys(for: .buildDrop)[0]
+        var moved = keys
+        moved.set(.stop, key: flash)
+        moved.set(nil, key: build)
+        XCTAssertEqual(keys.actionsWhenChanged(to: moved, held: held()), [], "nothing held: nothing to end")
+        XCTAssertEqual(keys.actionsWhenChanged(to: moved, held: held(flash)), [.flash(false)])
+        XCTAssertEqual(keys.actionsWhenChanged(to: moved, held: held(build)), [.stop], "a held Build is stopped, not dropped")
+        XCTAssertEqual(keys.actionsWhenChanged(to: moved, held: held(flash, build)), [.flash(false), .stop])
+        XCTAssertEqual(keys.actionsWhenChanged(to: keys, held: held(flash, build)), [], "the same layout: still held")
+        // Another key changes: a held Flash stays held.
+        var other = keys
+        other.set(nil, key: 0)
+        XCTAssertEqual(keys.actionsWhenChanged(to: other, held: held(flash)), [])
+    }
+
+    func testTheKeysAreSavedAsFifteenNamesAndOnlyOnceChanged() throws {
+        var p = Preferences()
+        XCTAssertEqual(p.streamDeckKeys, .standard)
+        let untouched = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(p)) as? [String: Any])
+        XCTAssertNil(untouched["streamDeckKeys"], "the standard layout is not written")
+
+        var keys = StreamDeckKeys.standard
+        keys.set(nil, key: 4)
+        keys.set(.blackout, key: 5)
+        p.streamDeckKeys = keys
+        let data = try JSONEncoder().encode(p)
+        let written = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        XCTAssertEqual(
+            written["streamDeckKeys"] as? [String],
+            [
+                "pad1", "pad2", "pad3", "pad4", "", "blackout", "bank", "auto", "flash", "buildDrop", "firstBeat", "playPause", "lights",
+                "stop", "blackout",
+            ])
+        XCTAssertEqual(try JSONDecoder().decode(Preferences.self, from: data).streamDeckKeys, keys)
+
+        p.streamDeckKeys = .standard
+        let reset = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(p)) as? [String: Any])
+        XCTAssertNil(reset["streamDeckKeys"], "back at the standard layout: not written")
+        for role in StreamDeckRole.all { XCTAssertEqual(StreamDeckRole(savedName: role.savedName), role) }
+    }
+
+    func testPreferencesSavedBeforeTheKeysCouldBeMovedLoadTheStandardLayout() throws {
+        // preferences.json as written by the build with the fixed Stream Deck layout.
+        let old = #"{"scene":"respiro","master":0.8,"beatSource":"audio","streamDeckEnabled":false,"streamDeckBrightness":40}"#
+        let p = try JSONDecoder().decode(Preferences.self, from: Data(old.utf8))
+        XCTAssertEqual(p.streamDeckKeys, .standard)
+        XCTAssertEqual(p.scene, .respiro)
+        XCTAssertFalse(p.streamDeckEnabled)
+        XCTAssertEqual(p.streamDeckBrightness, 40)
+    }
+
+    func testOddSavedKeysStillLoad() throws {
+        func keys(_ json: String) throws -> StreamDeckKeys {
+            try JSONDecoder().decode(Preferences.self, from: Data(#"{"scene":"pulse","streamDeckKeys":\#(json)}"#.utf8)).streamDeckKeys
+        }
+        // A name from a later build is an empty key; the others are read.
+        let unknown = try keys(#"["stop","laserOnly","pad2"]"#)
+        XCTAssertEqual(unknown.roles, [.stop, nil, .pad(1)] + [StreamDeckRole?](repeating: nil, count: 12))
+        for bad in [#""stop""#, "7", "null", #"{"0":"stop"}"#, "[1,2,3]"] {
+            XCTAssertEqual(try keys(bad), .standard, "not a list of names: the standard layout (\(bad))")
+        }
+        XCTAssertEqual(try keys("[]").roles, [StreamDeckRole?](repeating: nil, count: 15), "an empty list: every key empty")
+        let p = try JSONDecoder().decode(Preferences.self, from: Data(#"{"scene":"pulse","streamDeckKeys":7}"#.utf8))
+        XCTAssertEqual(p.scene, .pulse, "the rest of the file still loads")
+    }
+
     func testValuesOfTheWrongTypeFallBackToTheDefaults() throws {
         let odd = #"{"scene":"pulse","streamDeckEnabled":"yes","streamDeckBrightness":"bright"}"#
         let p = try JSONDecoder().decode(Preferences.self, from: Data(odd.utf8))

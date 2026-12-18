@@ -69,7 +69,7 @@ extension AppModel: StreamDeckHost {
     /// costs two comparisons; with one, a small value is compared and the keys are looked at
     /// again only when it differs.
     func updateStreamDeck() {
-        streamDeck.configure(enabled: prefs.streamDeckEnabled, brightness: prefs.streamDeckBrightness)
+        streamDeck.configure(enabled: prefs.streamDeckEnabled, brightness: prefs.streamDeckBrightness, keys: prefs.streamDeckKeys)
         guard streamDeck.isConnected else { return }
         let s = snapshot
         streamDeck.stateMayHaveChanged(
@@ -84,6 +84,12 @@ extension AppModel: StreamDeckHost {
 
     func setStreamDeckEnabled(_ on: Bool) {
         session.updatePreferences { $0.streamDeckEnabled = on }
+        updateStreamDeck()
+    }
+
+    /// What each key of the deck does (`StreamDeckKeys`).
+    func setStreamDeckKeys(_ keys: StreamDeckKeys) {
+        session.updatePreferences { $0.streamDeckKeys = keys }
         updateStreamDeck()
     }
 

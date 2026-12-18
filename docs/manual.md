@@ -296,7 +296,8 @@ learning and plugging in a controller never turn the output on.
 
 ### Elgato Stream Deck MK.2
 
-Plug the Stream Deck in and RAYS uses it by itself: there is nothing to install and nothing to assign.
+Plug the Stream Deck in and RAYS uses it by itself: there is nothing to install, and the keys start
+with the layout below.
 **Quit the Elgato Stream Deck app first**: only one app can use the deck at a time. You can plug and
 unplug the deck while RAYS runs. The keys go blank when you quit RAYS.
 
@@ -323,7 +324,10 @@ unplug the deck while RAYS runs. The keys go blank when you quit RAYS.
   on screen.
 
 In **Setup → Controller → Stream Deck** you see whether the deck is connected, switch it off, and set
-the brightness of the keys. While the scene editor is open, the pads, Bank, First beat, Play / Pause
+the brightness of the keys. **Keys** shows the deck as three rows of five: each key is a list, so any
+function can go on any key, on several keys, or a key can stay **Empty** (dark). **Reset keys** brings
+the layout above back. A Flash or Build held on a key while you give that key another function is ended
+first. While the scene editor is open, the pads, Bank, First beat, Play / Pause
 and Build do nothing, so a key cannot replace the scene you are editing; Flash, Lights, Stop and
 Blackout always work.
 

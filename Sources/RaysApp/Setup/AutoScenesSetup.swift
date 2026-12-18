@@ -5,7 +5,8 @@ import RaysEngine
 private let small = Font.system(size: 12)
 private let note = Font.system(size: 11.5)
 
-/// Auto in Setup › Controller, inside the Listen block. Reads the app's state for `AutoScenesPanel`.
+/// Auto in Setup › Controller, shown while the beat source is Listen. Reads the app's state for
+/// `AutoScenesPanel`.
 /// Observes the listener (about ten reports a second) and the model (changes only), never the 30 Hz
 /// lighting frames.
 struct AutoScenesSetup: View {
@@ -64,35 +65,38 @@ struct AutoScenesPanel: View {
     let setThresholds: (AutoThresholds) -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Toggle(String(localized: "Auto: the music picks the scene"), isOn: Binding(get: { auto }, set: setAuto))
-                .font(small)
+        SetupSection {
+            SectionLabel("Auto scenes")
+            Spacer()
+            // The title names it: the switch stands alone, and is read out with its full name.
+            Toggle(isOn: Binding(get: { auto }, set: setAuto)) { EmptyView() }
+                .accessibilityLabel(String(localized: "Auto: the music picks the scene"))
+        } content: {
             HStack(alignment: .bottom, spacing: 14) {
                 padChoice("Breakdown plays", .quiet)
                 padChoice("Build plays", .medium)
                 padChoice("Drop plays", .loud)
             }
-            VStack(alignment: .leading, spacing: 6) {
-                HStack(spacing: 10) {
-                    AutoScenesMeter(level: meter, thresholds: thresholds, reading: reading, move: setThresholds)
-                        .frame(width: 470, height: 34)
-                    BassLight(on: bass)
-                    Text(status).font(small).monospacedDigit().foregroundStyle(hearing ? Theme.secondary : Theme.tertiary).lineLimit(1)
-                }
-                HStack(spacing: 18) {
-                    marker(String(localized: "Build starts at"), .medium)
-                    marker(String(localized: "Drop starts at"), .drop)
-                    Button(String(localized: "Reset thresholds")) { setThresholds(AutoThresholds()) }
-                        .disabled(thresholds == AutoThresholds())
-                        .help("Puts both markers back where RAYS starts with them.")
-                }
+            HStack(spacing: 10) {
+                AutoScenesMeter(level: meter, thresholds: thresholds, reading: reading, move: setThresholds)
+                    .frame(width: 470, height: 34)
+                BassLight(on: bass)
+                Text(status).font(small).monospacedDigit().foregroundStyle(hearing ? Theme.secondary : Theme.tertiary).lineLimit(1)
             }
+            HStack(spacing: 18) {
+                marker(String(localized: "Build starts at"), .medium)
+                marker(String(localized: "Drop starts at"), .drop)
+                Button(String(localized: "Reset thresholds")) { setThresholds(AutoThresholds()) }
+                    .disabled(thresholds == AutoThresholds())
+                    .help("Puts both markers back where RAYS starts with them.")
+            }
+            MoreInfo { AutoScenesNotes() }
         }
     }
 
     private func padChoice(_ title: String.LocalizationValue, _ level: AutoLevel) -> some View {
         let name = String(localized: title)
-        return VStack(alignment: .leading, spacing: 4) {
+        return VStack(alignment: .leading, spacing: Theme.Space.tight) {
             Text(name).font(.system(size: 11, weight: .medium)).foregroundStyle(Theme.secondary).lineLimit(1).fixedSize()
             Dropdown(options: pads, selection: Binding(get: { pad(level) }, set: { setPad(level, $0) }), label: padName, title: name)
                 .frame(width: 180)
@@ -118,7 +122,7 @@ struct AutoScenesPanel: View {
     }
 }
 
-/// The long explanations of Auto, for the "More info" of the Listen block.
+/// The long explanations of Auto, under its "More info".
 struct AutoScenesNotes: View {
     var body: some View {
         Text(

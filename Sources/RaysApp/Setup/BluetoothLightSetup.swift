@@ -91,15 +91,14 @@ struct BluetoothLightPanel: View {
     @State private var searched = false
 
     var body: some View {
-        Panel {
-            VStack(alignment: .leading, spacing: 12) {
-                HStack(spacing: 12) {
-                    SectionLabel("Bluetooth light")
-                    Spacer()
-                    // The title names it: the switch stands alone, and is read out with its full name.
-                    Toggle(isOn: Binding(get: { enabled }, set: setEnabled)) { EmptyView() }
-                        .accessibilityLabel(String(localized: "Mirror a light over Bluetooth"))
-                }
+        SetupSection {
+            SectionLabel("Bluetooth light")
+            Spacer()
+            // The title names it: the switch stands alone, and is read out with its full name.
+            Toggle(isOn: Binding(get: { enabled }, set: setEnabled)) { EmptyView() }
+                .accessibilityLabel(String(localized: "Mirror a light over Bluetooth"))
+        } content: {
+            Group {
                 BluetoothLightStatusLine(status: status)
                 if enabled, let hold { BluetoothLightShowLine(hold: hold) }
                 if enabled {
@@ -120,34 +119,34 @@ struct BluetoothLightPanel: View {
                     .font(note).foregroundStyle(Theme.tertiary).fixedSize(horizontal: false, vertical: true)
                 }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 
     // MARK: The controller
 
+    /// The Find button, the controllers it heard as one list, and a hint: each a line of the section.
     @ViewBuilder private var finder: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 10) {
-                Button {
-                    searched = true
-                    find()
-                } label: {
-                    Label("Find", systemImage: "magnifyingglass")
+        HStack(spacing: 10) {
+            Button {
+                searched = true
+                find()
+            } label: {
+                Label("Find", systemImage: "magnifyingglass")
+            }
+            .disabled(isFinding || !canFind)
+            if isFinding { ProgressView().controlSize(.small) }
+        }
+        if !devices.isEmpty {
+            VStack(alignment: .leading, spacing: Theme.Space.tight) {
+                ForEach(devices) { device in
+                    BluetoothLightDeviceRow(device: device, chosen: device.id == chosenDevice) { use(device) }
                 }
-                .disabled(isFinding || !canFind)
-                if isFinding { ProgressView().controlSize(.small) }
             }
-            ForEach(devices) { device in
-                BluetoothLightDeviceRow(device: device, chosen: device.id == chosenDevice) { use(device) }
-            }
-            if !devices.isEmpty {
-                Text("The strongest one is usually the one in the room.")
-                    .font(note).foregroundStyle(Theme.tertiary)
-            } else if searched, !isFinding {
-                Text("No controller heard. Plug the light in, close its phone app and press Find again.")
-                    .font(note).foregroundStyle(Theme.warn).fixedSize(horizontal: false, vertical: true)
-            }
+            Text("The strongest one is usually the one in the room.")
+                .font(note).foregroundStyle(Theme.tertiary)
+        } else if searched, !isFinding {
+            Text("No controller heard. Plug the light in, close its phone app and press Find again.")
+                .font(note).foregroundStyle(Theme.warn).fixedSize(horizontal: false, vertical: true)
         }
     }
 

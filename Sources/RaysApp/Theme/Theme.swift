@@ -27,6 +27,18 @@ enum Theme {
         static let chip: CGFloat = 4
     }
 
+    /// The gaps of Setup, the same on every tab.
+    enum Space {
+        /// Between two sections, on each side of the line that parts them.
+        static let section: CGFloat = 26
+        /// Between two lines of one section.
+        static let row: CGFloat = 14
+        /// Between the rows of one list, or a caption and its control.
+        static let tight: CGFloat = 6
+        /// Around the content of a tab.
+        static let page: CGFloat = 26
+    }
+
     /// Shared heights, so controls on the same row line up.
     enum Height {
         /// Top bar: status, Layout, Setup, search and Blackout.

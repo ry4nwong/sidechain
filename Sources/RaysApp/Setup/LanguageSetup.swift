@@ -10,9 +10,10 @@ struct LanguageSetup: View {
     @State private var choice = Self.launchChoice ?? ""
 
     var body: some View {
-        Panel {
-            VStack(alignment: .leading, spacing: 8) {
-                SectionLabel("Language")
+        SetupSection {
+            SectionLabel("Language")
+        } content: {
+            Group {
                 Dropdown(
                     options: [""] + AppLanguage.available, selection: $choice,
                     label: { code in code.isEmpty ? String(localized: "Same as macOS") : InterfaceLanguage.displayName(of: code) },

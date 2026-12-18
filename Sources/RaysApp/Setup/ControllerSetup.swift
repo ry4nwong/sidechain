@@ -16,141 +16,149 @@ struct ControllerSetup: View {
     @State private var showAssignments = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 18) {
+        SetupSections {
             StreamDeckSetup()
-
-            Panel {
-                VStack(alignment: .leading, spacing: 10) {
-                    SectionLabel("Beat source")
-                    SegmentedChoice(
-                        options: [BeatSource.auto, .link, .xdj, .midiClock, .audio],
-                        selection: Binding(get: { model.prefs.beatSource }, set: { model.setBeatSource($0) })
-                    ) { source in
-                        switch source {
-                        case .auto: return String(localized: "Automatic")
-                        case .link: return String(localized: "Link only")
-                        case .xdj: return String(localized: "Console")
-                        case .midiClock: return String(localized: "MIDI Clock")
-                        case .audio: return String(localized: "Listen")
-                        }
-                    }
-                    .frame(width: 450)
-                    .help(
-                        String(
-                            localized:
-                                "Automatic looks for a Pro DJ Link console and sends its tempo and beats to Ableton Link. Without a console it uses Link or the internal tempo."
-                        )
-                    )
-                    if model.prefs.beatSource == .midiClock {
-                        MIDIClockStatus()
-                    } else if model.prefs.beatSource == .audio {
-                        AudioListenStatus()
-                    } else if model.prefs.beatSource != .link {
-                        HStack(spacing: 14) {
-                            SegmentedChoice(
-                                options: [0, 1, 2], selection: Binding(get: { model.prefs.xdjDeck }, set: { model.setXDJDeck($0) })
-                            ) { $0 == 0 ? String(localized: "Auto master") : String(localized: "Deck \(String(describing: $0))") }
-                            .frame(width: 300)
-                            XDJStatusText()
-                        }
-                        MoreInfo {
-                            Text(
-                                String(
-                                    localized:
-                                        "The built-in Beat Link detects the console and follows the playing master deck. BPM and beats go to Ableton Link without opening Beat Link Trigger or Carabiner. Connect the console, the Mac and the DMX node to the switch; Wi-Fi stays free for the Internet."
-                                )
-                            )
-                        }
-                    } else {
-                        Text("Ableton Link is on. The direct connection to the console is disabled.")
-                            .font(note).foregroundStyle(Theme.tertiary).fixedSize(horizontal: false, vertical: true)
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
+            SectionRule()
+            beatSource
+            if model.prefs.beatSource == .audio {
+                SectionRule()
+                AutoScenesSetup(tap: model.audioTap)
             }
-
+            SectionRule()
             midiControllers
         }
         .onAppear { midi.rescan() }
         .onDisappear { midi.learn(nil) }
     }
 
-    /// MIDI controllers: what is connected, and the list that assigns a control to each function.
-    private var midiControllers: some View {
-        Panel {
-            VStack(alignment: .leading, spacing: 12) {
-                let routed = midi.connectedControllers.compactMap { c in c.profile.map { (name: c.name, profile: $0) } }
-                let learnOnly = midi.connectedControllers.filter { $0.profile == nil }.map(\.name)
-                let connected = midi.connectedNames + midi.connectedControllers.map(\.name)
-                HStack(spacing: 12) {
-                    SectionLabel("MIDI controllers")
-                    Spacer()
-                    Button {
-                        showAssignments.toggle()
-                        if !showAssignments { midi.learn(nil) }
-                    } label: {
-                        Label(
-                            showAssignments ? String(localized: "Done") : String(localized: "Assign controls"),
-                            systemImage: showAssignments ? "checkmark" : "slider.horizontal.3")
-                    }
-                }
-                if connected.isEmpty {
-                    Label("No MIDI controller connected", systemImage: "cable.connector.slash").font(small).foregroundStyle(Theme.tertiary)
-                } else {
-                    Label(
-                        "Connected · \(String(describing: connected.joined(separator: ", ")))",
-                        systemImage: "checkmark.circle.fill"
-                    )
-                    .font(small).foregroundStyle(Theme.good)
-                }
-                ForEach(routed, id: \.name) { c in ProfileGuide(portName: c.name, profile: c.profile) }
-                if !learnOnly.isEmpty {
-                    Label(
-                        "Learn only · \(String(describing: learnOnly.joined(separator: ", ")))",
-                        systemImage: "dot.radiowaves.left.and.right"
-                    )
-                    .font(small).foregroundStyle(Theme.secondary)
-                }
-                if let error = midi.error { Text(error).font(note).foregroundStyle(Theme.warn) }
-                if let pickup = midi.pickupMessage { Text(pickup).font(note).foregroundStyle(Theme.amber) }
-                if showAssignments { assignments }
-                MoreInfo {
-                    Text(
-                        "To assign a control: press “Learn”, then move it on the controller. Faders take over when they reach the value on screen."
-                    )
-                    Text("Layouts live in Controllers/ inside the app and in Application Support/RAYS/Controllers.")
+    /// Where the beat comes from, and the settings of the source chosen.
+    private var beatSource: some View {
+        SetupSection {
+            SectionLabel("Beat source")
+        } content: {
+            SegmentedChoice(
+                options: [BeatSource.auto, .link, .xdj, .midiClock, .audio],
+                selection: Binding(get: { model.prefs.beatSource }, set: { model.setBeatSource($0) })
+            ) { source in
+                switch source {
+                case .auto: return String(localized: "Automatic")
+                case .link: return String(localized: "Link only")
+                case .xdj: return String(localized: "Console")
+                case .midiClock: return String(localized: "MIDI Clock")
+                case .audio: return String(localized: "Listen")
                 }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(width: 450)
+            .help(
+                String(
+                    localized:
+                        "Automatic looks for a Pro DJ Link console and sends its tempo and beats to Ableton Link. Without a console it uses Link or the internal tempo."
+                )
+            )
+            if model.prefs.beatSource == .midiClock {
+                MIDIClockStatus()
+            } else if model.prefs.beatSource == .audio {
+                AudioListenStatus()
+            } else if model.prefs.beatSource != .link {
+                HStack(spacing: 14) {
+                    SegmentedChoice(
+                        options: [0, 1, 2], selection: Binding(get: { model.prefs.xdjDeck }, set: { model.setXDJDeck($0) })
+                    ) { $0 == 0 ? String(localized: "Auto master") : String(localized: "Deck \(String(describing: $0))") }
+                    .frame(width: 300)
+                    XDJStatusText()
+                }
+                MoreInfo {
+                    Text(
+                        String(
+                            localized:
+                                "The built-in Beat Link detects the console and follows the playing master deck. BPM and beats go to Ableton Link without opening Beat Link Trigger or Carabiner. Connect the console, the Mac and the DMX node to the switch; Wi-Fi stays free for the Internet."
+                        )
+                    )
+                }
+            } else {
+                Text("Ableton Link is on. The direct connection to the console is disabled.")
+                    .font(note).foregroundStyle(Theme.tertiary).fixedSize(horizontal: false, vertical: true)
+            }
         }
     }
 
-    /// One row per function, with the control assigned to it and "Learn".
-    @ViewBuilder private var assignments: some View {
-        Toggle(
-            String(localized: "Listen to every MIDI input for “Learn”"),
-            isOn: Binding(get: { midi.map.learnFromAllInputs }, set: { midi.setLearnFromAllInputs($0) })
-        )
-        .font(small)
-        .help(
-            String(
-                localized:
-                    "Off: RAYS listens only to the controllers described in Controllers/. On: every other MIDI input too, so you can assign functions with “Learn”."
-            )
-        )
-        ForEach(ControlGroup.allCases) { group in
-            VStack(alignment: .leading, spacing: 6) {
-                Text(group.label).font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.lavender)
-                LazyVGrid(
-                    columns: [GridItem(.flexible(), spacing: 18), GridItem(.flexible())], alignment: .leading, spacing: 8
-                ) {
-                    ForEach(group.actions) { action in LearnRow(action: action) }
+    /// MIDI controllers: what is connected, and the list that assigns a control to each function.
+    private var midiControllers: some View {
+        let routed = midi.connectedControllers.compactMap { c in c.profile.map { (name: c.name, profile: $0) } }
+        let learnOnly = midi.connectedControllers.filter { $0.profile == nil }.map(\.name)
+        let connected = midi.connectedNames + midi.connectedControllers.map(\.name)
+        return SetupSection {
+            SectionLabel("MIDI controllers")
+            Spacer()
+            Button {
+                showAssignments.toggle()
+                if !showAssignments { midi.learn(nil) }
+            } label: {
+                Label(
+                    showAssignments ? String(localized: "Done") : String(localized: "Assign controls"),
+                    systemImage: showAssignments ? "checkmark" : "slider.horizontal.3")
+            }
+        } content: {
+            if connected.isEmpty {
+                Label("No MIDI controller connected", systemImage: "cable.connector.slash").font(small).foregroundStyle(Theme.tertiary)
+            } else {
+                Label(
+                    "Connected · \(String(describing: connected.joined(separator: ", ")))",
+                    systemImage: "checkmark.circle.fill"
+                )
+                .font(small).foregroundStyle(Theme.good)
+            }
+            ForEach(routed, id: \.name) { c in ProfileGuide(portName: c.name, profile: c.profile) }
+            if !learnOnly.isEmpty {
+                Label(
+                    "Learn only · \(String(describing: learnOnly.joined(separator: ", ")))",
+                    systemImage: "dot.radiowaves.left.and.right"
+                )
+                .font(small).foregroundStyle(Theme.secondary)
+            }
+            if let error = midi.error { Text(error).font(note).foregroundStyle(Theme.warn) }
+            if let pickup = midi.pickupMessage { Text(pickup).font(note).foregroundStyle(Theme.amber) }
+            if showAssignments { assignments }
+            MoreInfo {
+                Text(
+                    "To assign a control: press “Learn”, then move it on the controller. Faders take over when they reach the value on screen."
+                )
+                Text("Layouts live in Controllers/ inside the app and in Application Support/RAYS/Controllers.")
+            }
+        }
+    }
+
+    /// One row per function, with the control assigned to it and "Learn": a form that opens in the
+    /// section, so it is drawn as a card.
+    private var assignments: some View {
+        Panel {
+            VStack(alignment: .leading, spacing: Theme.Space.row) {
+                Toggle(
+                    String(localized: "Listen to every MIDI input for “Learn”"),
+                    isOn: Binding(get: { midi.map.learnFromAllInputs }, set: { midi.setLearnFromAllInputs($0) })
+                )
+                .font(small)
+                .help(
+                    String(
+                        localized:
+                            "Off: RAYS listens only to the controllers described in Controllers/. On: every other MIDI input too, so you can assign functions with “Learn”."
+                    )
+                )
+                ForEach(ControlGroup.allCases) { group in
+                    VStack(alignment: .leading, spacing: Theme.Space.tight) {
+                        Text(group.label).font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.lavender)
+                        LazyVGrid(
+                            columns: [GridItem(.flexible(), spacing: 18), GridItem(.flexible())], alignment: .leading, spacing: 8
+                        ) {
+                            ForEach(group.actions) { action in LearnRow(action: action) }
+                        }
+                    }
+                }
+                if let learned = midi.lastLearned {
+                    Label(learned, systemImage: "checkmark").font(small).foregroundStyle(Theme.good)
                 }
             }
-            .padding(.top, 4)
-        }
-        if let learned = midi.lastLearned {
-            Label(learned, systemImage: "checkmark").font(small).foregroundStyle(Theme.good)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 }
@@ -219,9 +227,7 @@ private struct AudioListenStatusBody: View {
             setOffset: { model.setAudioOffset($0) },
             setEnergy: { model.setAudioEnergyAmount($0) },
             setStill: { model.setStillInSilence($0) }
-        ) {
-            AutoScenesSetup(tap: tap)
-        }
+        )
         .onAppear { tap.refreshDevices() }
     }
 
@@ -270,9 +276,9 @@ private struct AudioListenStatusBody: View {
     }
 }
 
-/// The Listen block, drawn from plain values: where it listens, what it hears, three settings and
-/// Auto. Every long explanation is closed under "More info".
-struct ListenPanel<Auto: View>: View {
+/// The Listen block, drawn from plain values: where it listens, what it hears and three settings.
+/// Every long explanation is closed under "More info".
+struct ListenPanel: View {
     let outputs: [String]
     let outputName: (String) -> String
     let output: String
@@ -299,10 +305,9 @@ struct ListenPanel<Auto: View>: View {
     let setOffset: (Double) -> Void
     let setEnergy: (Double) -> Void
     let setStill: (Bool) -> Void
-    @ViewBuilder var auto: Auto
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: Theme.Space.row) {
             HStack(alignment: .bottom, spacing: 14) {
                 FieldColumn("Audio output") {
                     Dropdown(
@@ -346,8 +351,6 @@ struct ListenPanel<Auto: View>: View {
             setting(String(localized: "Energy boost"), value: energyAmount, in: 0...1, step: 0.05, text: energyText, set: setEnergy)
             Toggle(String(localized: "Hold still when the music stops"), isOn: Binding(get: { still }, set: setStill))
                 .font(small)
-            Divider().opacity(0.3)
-            auto
             MoreInfo {
                 Text(
                     String(
@@ -365,7 +368,6 @@ struct ListenPanel<Auto: View>: View {
                     "Hold still when the music stops",
                     "When you cut the music or a track ends, the lights ease to a dim, still glow and the laser goes dark, instead of flashing on with no sound. Turn it off to try scenes without music."
                 )
-                AutoScenesNotes()
             }
         }
     }

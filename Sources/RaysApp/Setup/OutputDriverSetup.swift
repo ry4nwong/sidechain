@@ -42,9 +42,10 @@ struct OutputDriverPanel: View {
     }
 
     var body: some View {
-        Panel {
-            VStack(alignment: .leading, spacing: 12) {
-                SectionLabel("DMX output")
+        SetupSection {
+            SectionLabel("DMX output")
+        } content: {
+            Group {
                 SegmentedChoice(
                     options: [ArtNetController.driverID, SACNDriver.driverID, DMXUSBProDriver.driverID, OpenDMXDriver.driverID],
                     selection: Binding(get: { output.driverID }, set: { id in update { $0.driverID = id } })
@@ -68,7 +69,6 @@ struct OutputDriverPanel: View {
                     Text(line).font(note).foregroundStyle(Theme.secondary).fixedSize(horizontal: false, vertical: true)
                 }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .onAppear { ipText = output.sacn.unicastIP?.description ?? "" }
     }

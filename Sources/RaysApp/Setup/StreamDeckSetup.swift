@@ -14,7 +14,8 @@ struct StreamDeckSetup: View {
     }
 }
 
-/// The Stream Deck block, drawn from plain values: the switch beside the title, the status under it.
+/// The Stream Deck section, drawn from plain values: the switch beside the title, the status under
+/// it, the brightness and the keys. Each key of the picture is a dropdown: any function on any key.
 struct StreamDeckPanel: View {
     let enabled: Bool
     let status: String
@@ -22,35 +23,35 @@ struct StreamDeckPanel: View {
     let statusColor: Color
     /// Key brightness in percent.
     let brightness: Int
+    /// What each key does.
+    let keys: StreamDeckKeys
     /// What is in the way, in plain words; nil when nothing is.
     let problem: String?
     let setEnabled: (Bool) -> Void
     let setBrightness: (Int) -> Void
+    let setKeys: (StreamDeckKeys) -> Void
 
     var body: some View {
-        Panel {
-            VStack(alignment: .leading, spacing: 12) {
-                HStack(spacing: 12) {
-                    SectionLabel("Stream Deck")
-                    Spacer()
-                    // The title names it: the switch stands alone, and is read out with its full name.
-                    Toggle(isOn: Binding(get: { enabled }, set: setEnabled)) { EmptyView() }
-                        .accessibilityLabel(String(localized: "Use the Stream Deck"))
-                }
-                Label(status, systemImage: statusIcon).font(small).foregroundStyle(statusColor)
-                if let problem {
-                    Text(problem).font(note).foregroundStyle(Theme.warn).fixedSize(horizontal: false, vertical: true)
-                }
-                brightnessRow
-                keyGuide
-                MoreInfo {
-                    Text("Quit the Elgato Stream Deck app while using RAYS: only one app can use the deck at a time.")
-                    Text(
-                        "Pads play the scenes of the bank on screen and show their names and colors. Flash and Build → Drop act while held; releasing Build → Drop starts the Drop."
-                    )
-                }
+        SetupSection {
+            SectionLabel("Stream Deck")
+            Spacer()
+            // The title names it: the switch stands alone, and is read out with its full name.
+            Toggle(isOn: Binding(get: { enabled }, set: setEnabled)) { EmptyView() }
+                .accessibilityLabel(String(localized: "Use the Stream Deck"))
+        } content: {
+            Label(status, systemImage: statusIcon).font(small).foregroundStyle(statusColor)
+            if let problem {
+                Text(problem).font(note).foregroundStyle(Theme.warn).fixedSize(horizontal: false, vertical: true)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            brightnessRow
+            keyEditor
+            MoreInfo {
+                Text("Quit the Elgato Stream Deck app while using RAYS: only one app can use the deck at a time.")
+                Text(
+                    "Pads play the scenes of the bank on screen and show their names and colors. Flash and Build → Drop act while held; releasing Build → Drop starts the Drop."
+                )
+                Text("Choose what each key does: any function can go on any key, on several keys, or a key can stay empty.")
+            }
         }
     }
 
@@ -77,27 +78,45 @@ struct StreamDeckPanel: View {
     /// The percent sign stays out of the localized text: there it would be a format character.
     private var brightnessText: String { "\(brightness) %" }
 
-    /// The fixed layout, drawn like the deck: three rows of five keys.
-    private var keyGuide: some View {
-        VStack(alignment: .leading, spacing: 4) {
+    /// The keys, drawn like the deck: three rows of five. Each one opens the list of functions.
+    private var keyEditor: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.tight) {
+            HStack {
+                Text("Keys").font(.system(size: 11, weight: .medium)).foregroundStyle(Theme.secondary)
+                Spacer()
+                Button(String(localized: "Reset keys")) { setKeys(.standard) }
+                    .disabled(keys == .standard)
+                    .help("Puts every function back on the key RAYS starts with.")
+            }
             ForEach(0..<StreamDeckMK2.rows, id: \.self) { row in
-                HStack(spacing: 4) {
+                HStack(spacing: Theme.Space.tight) {
                     ForEach(0..<StreamDeckMK2.columns, id: \.self) { column in
-                        Text(keyLabel(row: row, column: column))
-                            .font(.system(size: 10.5, weight: .medium)).foregroundStyle(Theme.secondary)
-                            .lineLimit(1).minimumScaleFactor(0.7)
-                            .frame(width: 104, height: 26)
-                            .background(RoundedRectangle(cornerRadius: Theme.Radius.chip).fill(Theme.panelRaised))
+                        if let key = StreamDeckMK2.keyIndex(row: row, column: column) {
+                            Dropdown(
+                                options: [StreamDeckRole?.none] + StreamDeckRole.all.map { StreamDeckRole?.some($0) },
+                                selection: Binding(
+                                    get: { keys.role(key: key) },
+                                    set: { role in
+                                        var next = keys
+                                        next.set(role, key: key)
+                                        setKeys(next)
+                                    }),
+                                label: Self.name,
+                                title: String(localized: "Key \(String(describing: key + 1))")
+                            )
+                            .frame(maxWidth: .infinity)
+                            .opacity(keys.role(key: key) == nil ? 0.6 : 1)
+                        }
                     }
                 }
             }
         }
-        .accessibilityElement(children: .combine)
     }
 
-    private func keyLabel(row: Int, column: Int) -> String {
-        guard let key = StreamDeckMK2.keyIndex(row: row, column: column), let role = StreamDeckLayout.role(key: key) else { return "" }
+    /// What a key is for, as the list and the key say it; an empty key is "Empty".
+    static func name(_ role: StreamDeckRole?) -> String {
         switch role {
+        case nil: return String(localized: "Empty")
         case let .pad(index): return String(localized: "Pad \(String(describing: index + 1))")
         case .bank: return String(localized: "Bank")
         case .auto: return String(localized: "Auto")
@@ -121,8 +140,9 @@ private struct StreamDeckLink: View {
     var body: some View {
         StreamDeckPanel(
             enabled: model.prefs.streamDeckEnabled, status: statusText, statusIcon: statusIcon, statusColor: statusColor,
-            brightness: model.prefs.streamDeckBrightness, problem: problem,
-            setEnabled: { model.setStreamDeckEnabled($0) }, setBrightness: { model.setStreamDeckBrightness($0) })
+            brightness: model.prefs.streamDeckBrightness, keys: model.prefs.streamDeckKeys, problem: problem,
+            setEnabled: { model.setStreamDeckEnabled($0) }, setBrightness: { model.setStreamDeckBrightness($0) },
+            setKeys: { model.setStreamDeckKeys($0) })
     }
 
     // MARK: Status

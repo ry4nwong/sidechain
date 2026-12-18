@@ -62,46 +62,59 @@ struct PatchPanel: View {
 
     var body: some View {
         let issues = draft.validate(library: baseLibrary)
-        VStack(alignment: .leading, spacing: 18) {
-            if startingRig {
-                Label("Starting rig loaded at startup, not saved yet: confirm and save to use it.", systemImage: "exclamationmark.circle")
+        SetupSections {
+            SetupSection {
+                SectionLabel("Lights (\(String(describing: draft.fixtures.count)))")
+                Spacer()
+                if !draft.fixtures.isEmpty {
+                    Button("Clear", role: .destructive) { draft.fixtures.removeAll() }
+                }
+                Button {
+                    showAdd.toggle()
+                } label: {
+                    Label(
+                        showAdd ? String(localized: "Done") : String(localized: "Add light"),
+                        systemImage: showAdd ? "checkmark" : "plus")
+                }
+            } content: {
+                if startingRig {
+                    Label(
+                        "Starting rig loaded at startup, not saved yet: confirm and save to use it.", systemImage: "exclamationmark.circle"
+                    )
                     .font(small).foregroundStyle(Theme.warn)
-            }
-
-            VStack(alignment: .leading, spacing: 8) {
-                HStack(spacing: 8) {
-                    SectionLabel("Lights (\(String(describing: draft.fixtures.count)))")
-                    Spacer()
-                    if !draft.fixtures.isEmpty {
-                        Button("Clear", role: .destructive) { draft.fixtures.removeAll() }
-                    }
-                    Button {
-                        showAdd.toggle()
-                    } label: {
-                        Label(
-                            showAdd ? String(localized: "Done") : String(localized: "Add light"),
-                            systemImage: showAdd ? "checkmark" : "plus")
-                    }
                 }
                 if showAdd { addForm }
                 if draft.fixtures.isEmpty {
                     Text("No lights yet: press Add light, or load a ready-made rig below.")
-                        .font(.system(size: 12.5)).foregroundStyle(Theme.secondary)
+                        .font(small).foregroundStyle(Theme.secondary)
                 } else {
-                    FixtureHeader()
-                }
-                ForEach($draft.fixtures) { $f in
-                    FixtureRow(fixture: $f, profile: library.profile(id: f.profileID), nodeUniverses: nodeUniverses) {
-                        draft.fixtures.removeAll { $0.id == f.id }
+                    VStack(alignment: .leading, spacing: Theme.Space.tight) {
+                        FixtureHeader()
+                        ForEach($draft.fixtures) { $f in
+                            FixtureRow(fixture: $f, profile: library.profile(id: f.profileID), nodeUniverses: nodeUniverses) {
+                                draft.fixtures.removeAll { $0.id == f.id }
+                            }
+                        }
                     }
                 }
                 ForEach(issues, id: \.message) { i in
-                    Label(i.message, systemImage: "xmark.octagon").font(.system(size: 12.5)).foregroundStyle(Theme.bad)
+                    Label(i.message, systemImage: "xmark.octagon").font(small).foregroundStyle(Theme.bad)
                 }
             }
 
-            DisclosureGroup("Ready-made rigs", isExpanded: $showPresets) {
-                VStack(alignment: .leading, spacing: 12) {
+            SectionRule()
+            SetupSection {
+                SectionLabel("Ready-made rigs")
+                Spacer()
+                Button {
+                    showPresets.toggle()
+                } label: {
+                    Label(
+                        showPresets ? String(localized: "Hide rigs") : String(localized: "Show rigs"),
+                        systemImage: showPresets ? "chevron.up" : "chevron.down")
+                }
+            } content: {
+                if showPresets {
                     PresetRow(title: VarytecRig.tri180TestTitle, lines: [VarytecRig.tri180TestInstruction]) {
                         draft = VarytecRig.tri180Test(universe: nodeUniverse)
                     }
@@ -126,28 +139,25 @@ struct PatchPanel: View {
                         }
                     }
                 }
-                .padding(.top, 8)
             }
-            .font(small)
 
-            Panel {
-                VStack(alignment: .leading, spacing: 10) {
-                    SectionLabel("Quick test · 5 seconds")
-                    HStack {
-                        Button("Solid red") { runTest(LightColor(1, 0, 0)) }
-                        Button("Warm white") { runTest(LightColor(0, 0, 0, 0.25)) }
-                        if isTesting { Button("End test", action: endTest) }
-                    }
-                    .disabled(!canTest)
-                    Text(
-                        String(
-                            localized:
-                                "Uses the saved rig and the master brightness. Afterwards the scene resumes, or the lights turn off if they were off before."
-                        )
-                    )
-                    .font(note).foregroundStyle(Theme.tertiary)
+            SectionRule()
+            SetupSection {
+                SectionLabel("Quick test · 5 seconds")
+            } content: {
+                HStack {
+                    Button("Solid red") { runTest(LightColor(1, 0, 0)) }
+                    Button("Warm white") { runTest(LightColor(0, 0, 0, 0.25)) }
+                    if isTesting { Button("End test", action: endTest) }
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .disabled(!canTest)
+                Text(
+                    String(
+                        localized:
+                            "Uses the saved rig and the master brightness. Afterwards the scene resumes, or the lights turn off if they were off before."
+                    )
+                )
+                .font(note).foregroundStyle(Theme.tertiary)
             }
         }
         .onAppear {
@@ -162,7 +172,7 @@ struct PatchPanel: View {
     /// The form that adds lights to the list: closed until "Add light" is pressed.
     private var addForm: some View {
         Panel {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: Theme.Space.row) {
                 SectionLabel("Add lights")
                 // Labels above their controls: one baseline for every control, and no label
                 // squeezed into wrapping in a longer language.
@@ -356,7 +366,6 @@ struct FixtureRow: View {
             Button(role: .destructive, action: onDelete) { Image(systemName: "trash").foregroundStyle(Theme.secondary) }
                 .buttonStyle(.plain).accessibilityLabel("Remove \(String(describing: fixture.label))")
         }
-        .padding(.vertical, 4)
     }
 }
 
