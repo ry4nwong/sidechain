@@ -96,11 +96,11 @@ final class StillnessEngineTests: XCTestCase {
         return patch
     }
 
-    /// A scene that keeps the groups of `target` at `color`, steady.
-    private func steady(_ color: SceneRGB, target: TrackTarget = .all) -> CustomScene {
+    /// A scene that keeps the groups of `target` at `color`, steady, at `level` of full.
+    private func steady(_ color: SceneRGB, target: TrackTarget = .all, level: Double = 1) -> CustomScene {
         CustomScene(
             base: .pulse, colors: Array(repeating: color, count: 3),
-            program: SceneProgram(tracks: [ProgramTrack(target: target, floor: 1, peak: 1)]))
+            program: SceneProgram(tracks: [ProgramTrack(target: target, floor: level, peak: level)]))
     }
 
     /// A hit on every beat that is dark again before the next one; with `cycle` each hit takes the next
@@ -230,6 +230,32 @@ final class StillnessEngineTests: XCTestCase {
         for n in 0..<45 {
             XCTAssertEqual(frame(rig).fixtures, first.fixtures, "frame \(n): the same light on every beat")
         }
+    }
+
+    func testASceneThatKeepsTheLightsLowGlowsNoBrighterThanItPlays() {
+        let rig = makeRig(scene: steady(blue, level: 0.1))
+        assertColor(color(frame(rig)), 0, 0, 0.1, "the scene itself")
+        run(rig, seconds: 1)
+        holdStill(rig)
+        assertColor(color(frame(rig)), 0, 0, 0.1, "the glow stays at the scene's own 10 %, under the usual glow")
+    }
+
+    func testTheCeilingOfTheGlowFollowsTheSceneOverAFewSeconds() {
+        let rig = makeRig(scene: hits([blue, blue, blue]))
+        run(rig, seconds: 2)
+        // A much dimmer scene takes over: right away the room still remembers the bright one…
+        rig.engine.setScene(.pulse, look: steady(blue, level: 0.1), immediate: true)
+        run(rig, seconds: 30)
+        // …and half a minute later only the dim one.
+        holdStill(rig)
+        assertColor(color(frame(rig)), 0, 0, 0.1)
+    }
+
+    func testABrightSceneStillGlowsAtTheUsualLevel() {
+        let rig = makeRig(scene: hits([blue, blue, blue]))
+        run(rig, seconds: 2)
+        holdStill(rig)
+        assertColor(color(frame(rig)), 0, 0, glow)
     }
 
     func testTheGlowKeepsOneHueWhileTheSceneChangesColour() {

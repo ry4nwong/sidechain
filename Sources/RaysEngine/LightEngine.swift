@@ -26,6 +26,8 @@ public final class LightEngine: @unchecked Sendable {
     public static let stillLevel = 0.22
     /// A group darker than this has no hue to remember for the glow.
     static let stillColorThreshold = 0.02
+    /// Seconds over which the scene's own brightness is remembered for the ceiling of the still glow.
+    static let stillPeakMemory = 4.0
     /// From this much stillness on, a laser look is not lit.
     static let stillLaserCutoff = 0.5
 
@@ -73,6 +75,9 @@ public final class LightEngine: @unchecked Sendable {
     /// Per group of the frame (`cache.rig`): the hue the scene last gave it, brightest channel at 1;
     /// black = none yet. Sized when the patch changes, written in place on the frame path.
     private var stillHues: [LightColor] = []
+    /// The brightest any light of the scene was lately (see `stillPeakMemory`): the still glow is never
+    /// brighter than that, so a scene that keeps the lights very low stays that low in silence.
+    private var stillPeak = 0.0
     private var lastTick: TimeInterval?
     private var master = 0.8
     private var levels = ShowSettings() {
@@ -708,7 +713,7 @@ public final class LightEngine: @unchecked Sendable {
         if let test = gate.diagnostic { return diagnosticFrame(test.color, test.target) }
         // Custom looks and program tracks are rendered inside the sequencer layers (fades, Stop).
         var rig = sequencer.render(beat: beat, energy: smoothedEnergy, now: now, rig: cache.rig.spatial)
-        holdStill(&rig)
+        holdStill(&rig, dt: dt)
         let accent = accentEnvelope(now: now) * levels.accentLevel
         if accent > 0 {
             // Deliberately above Stop: a blinder hit out of a stopped, dark room is a classic move.
@@ -740,11 +745,21 @@ public final class LightEngine: @unchecked Sendable {
     /// Remembers each group's hue while the scene plays freely (`stillness` 0), from frames brighter
     /// than `stillColorThreshold`; a group that has none yet takes its first one even while still, so a
     /// scene started in silence gives the glow its colour. Then mixes the frame towards the still frame
-    /// by `stillness`: every RGB segment at `stillLevel` in its group's hue, white and COBs at 0. A
+    /// by `stillness`: every RGB segment at `stillLevel` (or at the scene's own recent peak when that is
+    /// lower, see `stillPeak`) in its group's hue, white and COBs at 0. A
     /// group without a hue takes the mean of the others, and is dark when there is none. With no scene
     /// playing (Stop) the still frame is dark. Everything is written in place: nothing is allocated.
-    private func holdStill(_ rig: inout RigFrame) {
+    private func holdStill(_ rig: inout RigFrame, dt: TimeInterval) {
         let remembered = min(rig.groups.count, stillHues.count)
+        // How bright the scene itself is: falls slowly while it plays freely, only rises while still
+        // (a scene started in silence shows what it reaches within its first beats).
+        var brightest = 0.0
+        for group in rig.groups {
+            for c in group.light.rgb { brightest = max(brightest, c.peak) }
+        }
+        if !brightest.isFinite { brightest = 0 }
+        let kept = stillness <= 0 && dt > 0 ? stillPeak * exp(-dt / Self.stillPeakMemory) : stillPeak
+        stillPeak = max(brightest, kept.isFinite ? kept : 0)
         for g in 0..<remembered where stillness <= 0 || stillHues[g].peak <= 0 {
             var r = 0.0, green = 0.0, b = 0.0, brightest = 0.0
             for c in rig.groups[g].light.rgb {
@@ -759,7 +774,7 @@ public final class LightEngine: @unchecked Sendable {
             }
         }
         guard stillness > 0 else { return }
-        let level = sequencer.targetScene == nil ? 0 : Self.stillLevel
+        let level = sequencer.targetScene == nil ? 0 : min(Self.stillLevel, stillPeak)
         var r = 0.0, green = 0.0, b = 0.0
         for g in 0..<remembered {
             r += stillHues[g].r
@@ -1009,6 +1024,7 @@ public final class LightEngine: @unchecked Sendable {
         laserColors = Array(repeating: .black, count: patch.fixtures.count)
         laserControls = Array(repeating: nil, count: patch.fixtures.count)
         stillHues = Array(repeating: .black, count: rig.black.groups.count)
+        stillPeak = 0
         let all =
             (shown ? slots(patch, groups: c.groups, positions: rig.fixturePositions, previewOnly: false) : [])
             + slots(shadow.patch, groups: shadow.groups, positions: nil, previewOnly: true)
