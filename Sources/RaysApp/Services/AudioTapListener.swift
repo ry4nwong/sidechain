@@ -432,7 +432,8 @@ private final class AudioTapSession: @unchecked Sendable {
     private var procID: AudioDeviceIOProcID?
     private var ioStarted = false
 
-    private var peak: Float = 0
+    /// The largest sample of the last ten runs of `drain`: a tenth of a second, however often it is reported.
+    private var peak = PeakWindow(ticks: 10)
     private var started: TimeInterval = 0
     private var lastAudio: TimeInterval?
     /// Which runs of `drain` (one every 10 ms) carry a report: thirty a second, the rate the lights
@@ -646,18 +647,19 @@ private final class AudioTapSession: @unchecked Sendable {
     /// the level and the tempo thirty times a second.
     private func drain() {
         let now = ProcessInfo.processInfo.systemUptime
+        var loudest: Float = 0
         if let chunk = ring?.read() {
             lastAudio = now
-            var loudest = peak
             for sample in chunk.samples {
                 let size = abs(sample)
                 if size > loudest { loudest = size }
             }
-            peak = loudest
             // `chunk.time` is the host time of the first sample: the beats come out on that clock.
             heard = pipeline.process(chunk.samples, at: chunk.time, sampleRate: sampleRate)
             sink.deliver(chunk.samples, chunk.time, sampleRate)
         }
+        // One tick of the meter's window, with or without audio in it.
+        peak.write(loudest)
         // Silence still arrives as buffers of zeros. No buffers at all for a second (1.5 s after
         // the start) means the tap is not running.
         let quiet = now - (lastAudio ?? started)
@@ -670,10 +672,9 @@ private final class AudioTapSession: @unchecked Sendable {
         // nothing plays. The loudness and the bass stay where the music left them, as in a silence.
         onStatus(
             Status(
-                level: Self.meter(peak), receiving: receiving, bpm: heard.bpm, locked: receiving && heard.locked,
+                level: Self.meter(peak.peak), receiving: receiving, bpm: heard.bpm, locked: receiving && heard.locked,
                 energy: receiving ? heard.energy : 0, loudness: heard.loudness, bass: heard.bass,
                 silent: !receiving || heard.silent))
-        peak = 0
     }
 
     /// Peak amplitude to 0…1 over 60 dB: −60 dBFS and below is 0, full scale is 1.

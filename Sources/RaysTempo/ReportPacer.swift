@@ -36,3 +36,28 @@ public struct ReportPacer: Sendable {
         return true
     }
 }
+
+/// The largest sample of the last few ticks: the peak a level meter shows.
+///
+/// The meter's span is counted in ticks, not in reports, so reporting more often does not shorten
+/// it: with a tick every 10 ms and ten slots the peak covers the last tenth of a second, whether it
+/// is read ten or thirty times a second.
+public struct PeakWindow: Sendable {
+    private var peaks: [Float]
+    private var index = 0
+
+    /// - Parameter ticks: how many ticks the peak covers; at least one.
+    public init(ticks: Int) {
+        peaks = [Float](repeating: 0, count: max(1, ticks))
+    }
+
+    /// The largest magnitude written in the last `ticks` ticks; 0 when all of them were silent.
+    public var peak: Float { peaks.max() ?? 0 }
+
+    /// One tick: the largest magnitude of the samples that arrived in it, or 0 when none did. A
+    /// value that is not a number counts as 0.
+    public mutating func write(_ peak: Float) {
+        peaks[index] = peak.isFinite ? abs(peak) : 0
+        index = (index + 1) % peaks.count
+    }
+}
