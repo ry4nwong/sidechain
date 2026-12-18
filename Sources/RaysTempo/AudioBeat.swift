@@ -25,12 +25,29 @@ public struct AudioAnalysisStatus: Equatable, Sendable {
     public var level: Double
     /// 0…1 bass intensity against a slow running peak (drop sensing).
     public var energy: Double
+    /// True loudness in dBFS: RMS of the mono mix over the last second of sound. Silent audio is
+    /// left out of the average, so the value stays where it was while nothing plays.
+    /// `AudioAnalysisStatus.noSound` before any sound.
+    public var loudness: Double
+    /// True level below 150 Hz in dBFS: RMS over the last half second of sound, silent audio left out.
+    public var bass: Double
+    /// Nothing is playing: the level of the last 50 ms is under −45 dBFS. Ends above −40 dBFS.
+    public var silent: Bool
 
-    public init(bpm: Double?, locked: Bool, level: Double, energy: Double) {
+    /// What `loudness` and `bass` read before any sound was heard.
+    public static let noSound = -120.0
+
+    public init(
+        bpm: Double?, locked: Bool, level: Double, energy: Double,
+        loudness: Double = AudioAnalysisStatus.noSound, bass: Double = AudioAnalysisStatus.noSound, silent: Bool = true
+    ) {
         self.bpm = bpm
         self.locked = locked
         self.level = level
         self.energy = energy
+        self.loudness = loudness
+        self.bass = bass
+        self.silent = silent
     }
 }
 

@@ -34,6 +34,24 @@ public struct SceneBank: RawRepresentable, Codable, Hashable, Identifiable, Send
     public var id: String { rawValue }
     public var isBuiltIn: Bool { Self.builtIn.contains(self) }
 
+    /// The pads a bank with this built-in origin shows, in on-screen order. House shows all six
+    /// slots; the EDM bank (`club`) shows three: Breakdown, Build and Drop.
+    public static func pads(origin: SceneBank) -> [SceneID] {
+        origin == .club ? [.ambra, .aurora, .respiro] : SceneID.allCases
+    }
+
+    /// The pad that plays when `slot` is asked for in a bank with this origin: the slot itself when
+    /// the bank shows it, otherwise the shown pad that stands in for it. Keys, MIDI pads and saved
+    /// settings that name a slot the bank does not show therefore still play something sensible.
+    public static func pad(for slot: SceneID, origin: SceneBank) -> SceneID {
+        guard origin == .club else { return slot }
+        switch slot {
+        case .ambra, .sunset: return .ambra
+        case .pulse, .chase, .aurora: return .aurora
+        case .respiro: return .respiro
+        }
+    }
+
     public init(from decoder: Decoder) throws {
         let raw = try decoder.singleValueContainer().decode(String.self)
         guard let bank = SceneBank(rawValue: raw) else {
@@ -68,6 +86,12 @@ public struct SceneBankInfo: Codable, Equatable, Identifiable, Sendable {
     public static let house = SceneBankInfo(id: .house, name: "House", origin: .house)
     public static let club = SceneBankInfo(id: .club, name: "Club 130–138", origin: .club)
     public static let builtIn: [SceneBankInfo] = [.house, .club]
+
+    /// The pads this bank shows, in on-screen order (see `SceneBank.pads(origin:)`).
+    public var pads: [SceneID] { SceneBank.pads(origin: origin) }
+
+    /// The pad that plays when `slot` is asked for in this bank (see `SceneBank.pad(for:origin:)`).
+    public func pad(for slot: SceneID) -> SceneID { SceneBank.pad(for: slot, origin: origin) }
 
     /// Trimmed single-line name, at most `maxNameLength` characters; `fallback` when nothing is left.
     public static func cleanName(_ raw: String, fallback: String = String(localized: "My bank")) -> String {
