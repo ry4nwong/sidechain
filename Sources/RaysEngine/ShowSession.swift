@@ -374,6 +374,27 @@ public final class ShowSession {
         return draft
     }
 
+    /// The ready-made variants of a pad of the bank on screen (`EDMVariants`): only the EDM bank
+    /// itself has any.
+    public func variants(for slot: SceneID) -> [CustomScene] {
+        sceneBank == .club ? EDMVariants.variants(for: pad(for: slot)) : []
+    }
+
+    /// Puts a ready-made variant on its pad of the EDM bank, as that pad's saved scene: the same as
+    /// editing the pad into it and saving. If the pad is playing, the variant takes over without a new
+    /// start; otherwise it plays the next time the pad does, by hand or by Auto, which stays as it is.
+    /// Nothing happens in another bank, with a scene that is not a variant, or while the editor is open.
+    public func useVariant(_ variant: CustomScene) {
+        guard editorBackup == nil, sceneBank == .club, let slot = variant.presetSlot,
+            let scene = EDMVariants.scene(id: variant.id), scene.presetSlot == slot
+        else { return }
+        // The pads of the EDM bank always play a look, the factory's or a saved one, under an id no
+        // other bank shares. A stopped show stays stopped.
+        let playing = !snapshot.stopped && activeCustomSceneID != nil && activeCustomSceneID == presetLook(slot)?.id
+        let saved = presets.upsert(scene)
+        if playing { applyCustomScene(saved) }
+    }
+
     /// Deletes the bank's edit of a pad. If it was playing, the plain pad takes over.
     public func resetPreset(_ slot: SceneID) {
         guard let saved = presets.preset(pad(for: slot), bank: sceneBank) else { return }

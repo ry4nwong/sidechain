@@ -62,11 +62,16 @@ public struct SceneLook: Equatable, Sendable {
         return out.sanitized
     }
 
-    /// Pattern time of a scene in scene beats: Drop counts from its anchored downbeat, the others from the grid.
-    public static func patternTime(_ scene: SceneID, _ ctx: SceneContext) -> Double {
-        let t = scene == .respiro ? ctx.phrase : ctx.beat
+    /// Pattern time of a scene in scene beats: Drop counts from its anchored downbeat, the others from
+    /// the grid. A program that plays on any beat (`SceneProgram.anyBeat`) counts from the grid on
+    /// every pad.
+    public static func patternTime(_ scene: SceneID, _ ctx: SceneContext, anyBeat: Bool = false) -> Double {
+        let t = scene == .respiro && !anyBeat ? ctx.phrase : ctx.beat
         return t.isFinite ? t : 0
     }
+
+    /// The look's program plays on any beat (`SceneProgram.anyBeat`).
+    public var playsOnAnyBeat: Bool { program?.anyBeat ?? false }
 }
 
 /// Program flattened into fixed arrays: no lookups or allocations per frame beyond the output frame.
@@ -119,6 +124,8 @@ struct CompiledProgram: Sendable {
     let tracks: [Track]
     /// Some track rests on its floor before the anchored downbeat.
     let restsOnFloor: Bool
+    /// The tracks count from the beat grid on every pad, with no dip before a downbeat (`SceneProgram.anyBeat`).
+    let anyBeat: Bool
 
     /// Emitter positions come from `rig` (`SpatialRig`), computed once per layout.
     init(_ program: SceneProgram, palette: [LightColor], rig: SpatialRig) {
@@ -127,6 +134,7 @@ struct CompiledProgram: Sendable {
         let pal = palette.count >= 3 ? palette : palette + Array(repeating: LightColor(1, 1, 1), count: 3 - palette.count)
         tracks = p.tracks.compactMap { Self.compile($0, palette: pal, rig: rig) }
         restsOnFloor = tracks.contains { $0.restsOnFloor }
+        anyBeat = p.anyBeat
     }
 
     private static func compile(_ t: ProgramTrack, palette: [LightColor], rig: SpatialRig) -> Track? {
@@ -195,14 +203,14 @@ struct CompiledProgram: Sendable {
     }
 
     func render(into frame: inout RigFrame, scene: SceneID, _ ctx: SceneContext) {
-        let time = SceneLook.patternTime(scene, ctx)
+        let time = SceneLook.patternTime(scene, ctx, anyBeat: anyBeat)
         let energy = clamp01(ctx.energy)
         let minAttack = max(0.02, ctx.minAttack.isFinite ? ctx.minAttack : 0.06)
         let phrase = ctx.phrase.isFinite ? ctx.phrase : 0
         // Drop keeps its identity: dark dip before the anchored downbeat, tracks from the impact on.
         // A track that rests on its floor shows that floor through the dip; only its hits wait.
         var gate = 1.0
-        if scene == .respiro && phrase < 0 {
+        if scene == .respiro && !anyBeat && phrase < 0 {
             let a = max(0.06, minAttack)
             gate = phrase < -a ? 0 : Choreography.s((phrase + a) / a)
         }

@@ -706,6 +706,23 @@ struct SceneGrid: View {
                     .contextMenu {
                         Button("Edit scene…") { model.editPreset(scene) }
                         Button("Make a personal copy…") { model.copyPreset(scene) }
+                        // Ready-made variants of the pad: choosing one saves it as the pad's scene.
+                        let variants = model.variants(for: scene)
+                        if !variants.isEmpty {
+                            Menu("Variants") {
+                                ForEach(variants) { variant in
+                                    Button {
+                                        model.useVariant(variant)
+                                    } label: {
+                                        if saved?.id == variant.id {
+                                            Label(variant.name, systemImage: "checkmark")
+                                        } else {
+                                            Text(verbatim: variant.name)
+                                        }
+                                    }
+                                }
+                            }
+                        }
                         if saved != nil {
                             Divider()
                             Button("Restore original preset…", role: .destructive) {

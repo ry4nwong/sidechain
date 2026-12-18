@@ -505,6 +505,12 @@ final class AppModel: ObservableObject {
 
     func resetPreset(_ slot: SceneID) { session.resetPreset(slot) }
 
+    /// The ready-made variants of a pad of the bank on screen; empty where there are none.
+    func variants(for slot: SceneID) -> [CustomScene] { session.variants(for: slot) }
+
+    /// Puts a ready-made variant on its pad (`ShowSession.useVariant`).
+    func useVariant(_ variant: CustomScene) { session.useVariant(variant) }
+
     func copyPreset(_ slot: SceneID) { beginSceneEditing(session.presetCopyDraft(slot)) }
 
     func setLevel(_ role: FixtureRole, _ value: Double) { session.setLevel(role, value) }

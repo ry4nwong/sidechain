@@ -463,6 +463,76 @@ final class ShowSessionTests: XCTestCase {
         XCTAssertTrue(copy.name.hasPrefix("Saved "))
     }
 
+    // MARK: Variants of the EDM pads
+
+    func testAVariantGoesOnItsPadAndTakesOverWhenThatPadPlays() throws {
+        let session = makeSession(defaults: makeDefaults(bank: "club"))
+        XCTAssertEqual(session.sceneBank, .club)
+        XCTAssertEqual(session.variants(for: .ambra).count, 5)
+        XCTAssertEqual(session.variants(for: .aurora).count, 5)
+        let drops = session.variants(for: .respiro)
+        XCTAssertEqual(drops, EDMVariants.variants(for: .respiro))
+        XCTAssertEqual(session.variants(for: .chase), [], "Drop 2 has none")
+
+        // The pad is not playing: the variant is saved for it, and the show is left alone.
+        session.selectScene(.ambra)
+        engine.calls = []
+        session.useVariant(drops[1])
+        XCTAssertEqual(presets.scenes, [drops[1]])
+        XCTAssertTrue(engine.calls.isEmpty)
+        XCTAssertEqual(session.presetScene(.respiro), drops[1])
+        XCTAssertEqual(session.sceneTitle(.respiro), drops[1].name)
+
+        // The pad plays its variant from now on.
+        session.selectScene(.respiro)
+        XCTAssertEqual(session.activeCustomSceneID, drops[1].id)
+
+        // Another variant while it plays: it replaces the saved one and takes over.
+        engine.calls = []
+        session.useVariant(drops[3])
+        XCTAssertEqual(presets.scenes, [drops[3]], "one scene per pad")
+        XCTAssertEqual(session.activeCustomSceneID, drops[3].id)
+        XCTAssertFalse(engine.calls.isEmpty)
+        XCTAssertEqual(session.prefs.scene, .respiro)
+
+        // A variant of another pad while Drop plays: saved, the show untouched.
+        let build = try XCTUnwrap(session.variants(for: .aurora).first)
+        engine.calls = []
+        session.useVariant(build)
+        XCTAssertEqual(Set(presets.scenes.map(\.id)), [drops[3].id, build.id])
+        XCTAssertTrue(engine.calls.isEmpty)
+        XCTAssertEqual(session.activeCustomSceneID, drops[3].id)
+
+        // "Restore original preset" brings the factory Drop back.
+        session.resetPreset(.respiro)
+        XCTAssertEqual(presets.scenes.map(\.id), [build.id])
+        XCTAssertEqual(session.activeCustomSceneID, ClubSceneBank.scene(for: .respiro).id)
+    }
+
+    func testAVariantIsOnlyTakenInTheEDMBankAndOnlyIfItIsOne() throws {
+        let drop = try XCTUnwrap(EDMVariants.variants(for: .respiro).first)
+        // In House the pads have no variants, and one handed over all the same is refused.
+        let house = makeSession()
+        XCTAssertEqual(house.variants(for: .respiro), [])
+        house.useVariant(drop)
+        XCTAssertTrue(presets.scenes.isEmpty)
+
+        let session = makeSession(defaults: makeDefaults(bank: "club"))
+        // Not a variant: a scene of the user's, even one dressed up as a pad of the bank.
+        session.useVariant(CustomScene(name: "Mine", presetSlot: .respiro, presetBank: .club, base: .respiro))
+        XCTAssertTrue(presets.scenes.isEmpty)
+        // A variant changed on the way is taken as it was written.
+        var renamed = drop
+        renamed.name = "Something else"
+        session.useVariant(renamed)
+        XCTAssertEqual(presets.scenes, [drop])
+        // Not while the editor is open: the draft is what plays.
+        presets.scenes = []
+        XCTAssertTrue(session.beginEditing())
+        session.useVariant(drop)
+        XCTAssertTrue(presets.scenes.isEmpty)
+    }
+
     func testResettingThePlayingPresetFallsBackToThePlainPad() {
         let session = makeSession()
         let saved = CustomScene(name: "Saved", presetSlot: .chase, base: .chase)
