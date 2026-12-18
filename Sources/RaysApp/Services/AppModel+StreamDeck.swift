@@ -4,8 +4,9 @@ import RaysControl
 import RaysEngine
 
 /// The Stream Deck's view of the app: what its keys show and what they start.
-/// `selectScene`, `setBuildDropHeld`, `setFirstBeat`, `play`, `stopShow`, `toggleOutput` and
-/// `toggleBlackout` are the model's own actions, the same the screen and the keyboard use.
+/// `selectScene`, `setBuildDropHeld`, `setFirstBeat`, `play`, `pauseShow`, `stopShow`,
+/// `toggleOutput`, `toggleBlackout` and `setAutoScenes` are the model's own actions, the same the
+/// screen and the keyboard use: a pad pressed on the deck turns Auto off like a pad on screen.
 extension AppModel: StreamDeckHost {
     var isEditingScene: Bool { session.isEditing }
 
@@ -30,6 +31,12 @@ extension AppModel: StreamDeckHost {
         return audioTap.locked ? .locked : .searching
     }
 
+    /// Auto as the top bar shows it: off, needing Listen, waiting for music, or following a level.
+    private var streamDeckAuto: AutoScenesStatus {
+        AutoScenesStatus(
+            on: prefs.autoScenes, listening: prefs.beatSource == .audio, hearing: autoScenesHearing, level: autoLevel)
+    }
+
     var streamDeckState: StreamDeckShowState {
         let s = snapshot
         let slots = SceneID.allCases
@@ -43,7 +50,12 @@ extension AppModel: StreamDeckHost {
         // while the bank on the keys is the bank that scene comes from.
         if !s.stopped, session.currentSceneIsInBank { state.playingPad = slots.firstIndex(of: s.scene) }
         if let pending = s.pendingScene, s.pendingSceneBank == sceneBank { state.queuedPad = slots.firstIndex(of: pending) }
-        state.autoOn = autoScenesOn
+        switch streamDeckAuto {
+        case .off: state.auto = .off
+        case .needsListen: state.auto = .needsListen
+        case .waiting: state.auto = .waiting
+        case let .following(level): state.auto = .following(level.label)
+        }
         state.blackout = s.blackout
         state.lightsOn = s.outputRequested || s.armed
         state.flashing = s.accentActive
@@ -64,7 +76,7 @@ extension AppModel: StreamDeckHost {
             StreamDeckChangeKey(
                 bank: sceneBank, scene: s.scene, playingBank: session.currentSceneBank, pendingScene: s.pendingScene,
                 pendingBank: s.pendingSceneBank, stopped: s.stopped, blackout: s.blackout,
-                lightsOn: s.outputRequested || s.armed, flashing: s.accentActive, autoOn: autoScenesOn,
+                lightsOn: s.outputRequested || s.armed, flashing: s.accentActive, auto: streamDeckAuto,
                 tempoTenths: StreamDeckShowState.tempoTenths(bpm: streamDeckTempo), listen: streamDeckListen))
     }
 

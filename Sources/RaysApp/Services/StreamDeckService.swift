@@ -5,6 +5,7 @@ import IOKit
 import IOKit.hid
 import RaysCore
 import RaysControl
+import RaysEngine
 
 /// What the Stream Deck needs from the app: the state its keys show and the actions its keys
 /// start. `AppModel` is the host (see `AppModel+StreamDeck.swift`).
@@ -24,6 +25,9 @@ protocol StreamDeckHost: AnyObject {
     func setBuildDropHeld(_ held: Bool)
     func setFirstBeat()
     func play()
+    /// Fades to dark and leaves Auto as it is (the Play / Pause key).
+    func pauseShow()
+    /// Fades to dark and turns Auto off (the Stop key).
     func stopShow()
     func toggleOutput()
     func toggleBlackout()
@@ -41,7 +45,7 @@ struct StreamDeckChangeKey: Equatable {
     var blackout: Bool
     var lightsOn: Bool
     var flashing: Bool
-    var autoOn: Bool
+    var auto: AutoScenesStatus
     var tempoTenths: Int?
     var listen: StreamDeckShowState.Listen?
 }
@@ -224,7 +228,7 @@ final class StreamDeckService: ObservableObject {
             host.setBuildDropHeld(on)
         case .firstBeat: host.setFirstBeat()
         case .playPause:
-            if host.streamDeckState.stopped { host.play() } else { host.stopShow() }
+            if host.streamDeckState.stopped { host.play() } else { host.pauseShow() }
         case .toggleLights: host.toggleOutput()
         case .stop:
             building = false

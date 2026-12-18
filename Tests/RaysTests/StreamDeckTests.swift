@@ -249,9 +249,12 @@ final class StreamDeckTests: XCTestCase {
 
     /// Same rule as MIDI controllers: behind an open scene editor nothing may replace the preview.
     func testActionsBlockedWhileTheSceneEditorIsOpen() {
-        let blocked: [StreamDeckAction] = [.pad(0), .pad(5), .nextBank, .toggleAuto, .firstBeat, .playPause, .buildDrop(true)]
+        let blocked: [StreamDeckAction] = [.pad(0), .pad(5), .nextBank, .firstBeat, .playPause, .buildDrop(true)]
         for action in blocked { XCTAssertTrue(action.blockedWhileEditing, "\(action)") }
-        let allowed: [StreamDeckAction] = [.flash(true), .flash(false), .buildDrop(false), .toggleLights, .stop, .toggleBlackout]
+        // Auto may be switched: the session itself starts no pad behind the editor.
+        let allowed: [StreamDeckAction] = [
+            .toggleAuto, .flash(true), .flash(false), .buildDrop(false), .toggleLights, .stop, .toggleBlackout,
+        ]
         for action in allowed { XCTAssertFalse(action.blockedWhileEditing, "\(action)") }
     }
 
@@ -327,18 +330,62 @@ final class StreamDeckTests: XCTestCase {
         XCTAssertFalse(f.background.isEmpty)
     }
 
-    func testAutoKeyIsGreenWhenOnAndGreyWhenOff() throws {
-        var s = state()
+    func testAutoKeyIsGreyWhenOff() throws {
+        let s = state()
+        XCTAssertFalse(s.autoOn)
         let off = try face(.auto, s)
         XCTAssertEqual(off.title, "AUTO")
+        XCTAssertEqual(off.subtitle, "OFF")
         XCTAssertTrue(off.dim)
         XCTAssertEqual(off.background, [StreamDeckKeyFace.neutral])
-        s.autoOn = true
-        let on = try face(.auto, s)
-        XCTAssertEqual(on.title, "AUTO")
-        XCTAssertFalse(on.dim)
-        XCTAssertEqual(on.background, [StreamDeckKeyFace.green])
-        XCTAssertNotEqual(on.subtitle, off.subtitle)
+        XCTAssertEqual(off.border, .none)
+    }
+
+    func testAutoKeyIsGreenWithTheLevelWhileItFollowsTheMusic() throws {
+        var s = state()
+        s.auto = .following("Loud")
+        XCTAssertTrue(s.autoOn)
+        let loud = try face(.auto, s)
+        XCTAssertEqual(loud.title, "AUTO")
+        XCTAssertEqual(loud.subtitle, "LOUD", "the level the music is at, under the name")
+        XCTAssertFalse(loud.dim)
+        XCTAssertEqual(loud.background, [StreamDeckKeyFace.green])
+        XCTAssertEqual(loud.border, .solid)
+        s.auto = .following("Quiet")
+        XCTAssertEqual(try face(.auto, s).subtitle, "QUIET")
+        s.auto = .following("  ")
+        XCTAssertEqual(try face(.auto, s).subtitle, "ON", "without a level word the key still says it is on")
+    }
+
+    /// On, but with nothing to follow: not green (it is not choosing scenes), amber lettering.
+    func testAutoKeyIsAmberWhileItWaitsOrNeedsListen() throws {
+        var s = state()
+        s.auto = .waiting
+        XCTAssertTrue(s.autoOn)
+        let waiting = try face(.auto, s)
+        XCTAssertEqual(waiting.title, "AUTO")
+        XCTAssertEqual(waiting.subtitle, "WAITING")
+        XCTAssertEqual(waiting.background, [StreamDeckKeyFace.neutral])
+        XCTAssertEqual(waiting.text, StreamDeckKeyFace.amber)
+        XCTAssertEqual(waiting.border, .none)
+        XCTAssertFalse(waiting.dim, "it is on, so it is not drawn as an off key")
+
+        s.auto = .needsListen
+        let needsListen = try face(.auto, s)
+        XCTAssertEqual(needsListen.subtitle, "NO LISTEN")
+        XCTAssertEqual(needsListen.text, StreamDeckKeyFace.amber)
+        XCTAssertEqual(needsListen.background, [StreamDeckKeyFace.neutral])
+        XCTAssertNotEqual(needsListen, waiting)
+    }
+
+    func testOnlyTheAutoKeyIsRedrawnWhenTheLevelChanges() throws {
+        var s = state()
+        s.auto = .following("Quiet")
+        let quiet = StreamDeckFaces.faces(for: s)
+        s.auto = .following("Loud")
+        let loud = StreamDeckFaces.faces(for: s)
+        XCTAssertEqual(StreamDeckFaces.changedKeys(from: quiet, to: loud), [try XCTUnwrap(StreamDeckLayout.key(for: .auto))])
+        XCTAssertEqual(StreamDeckFaces.changedKeys(from: loud, to: StreamDeckFaces.faces(for: s)), [])
     }
 
     func testBlackoutKeyIsRedWhenOn() throws {
@@ -403,8 +450,12 @@ final class StreamDeckTests: XCTestCase {
 
     func testEveryFaceHasShortTextAndReadableContrast() {
         var s = state()
-        s.autoOn = true; s.blackout = true; s.lightsOn = true; s.playingPad = 1; s.queuedPad = 3; s.listen = .locked
-        for variant in [state(), s] {
+        s.auto = .following("Medium"); s.blackout = true; s.lightsOn = true; s.playingPad = 1; s.queuedPad = 3; s.listen = .locked
+        var waiting = state()
+        waiting.auto = .waiting
+        var needsListen = state()
+        needsListen.auto = .needsListen
+        for variant in [state(), s, waiting, needsListen] {
             for (key, f) in StreamDeckFaces.faces(for: variant).enumerated() {
                 XCTAssertFalse(f.title.isEmpty, "key \(key)")
                 XCTAssertLessThanOrEqual(f.title.count, 9, "key \(key): \(f.title)")

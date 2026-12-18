@@ -262,18 +262,22 @@ unplug the deck while RAYS runs. The keys go blank when you quit RAYS.
   own colors: bright with a white border while it plays, with a blinking amber border while it waits
   for its beat, dim otherwise.
 - **Bank** shows the bank's name and steps to the next bank. The scene that plays keeps playing.
-- **Auto** is green and says ON while the music chooses the scenes, grey and OFF otherwise.
+- **Auto** hands the choice of scene to the music, or takes it back. While Auto follows the music the
+  key is green and shows the level it reads (QUIET, MEDIUM or LOUD). Amber lettering means Auto is on
+  with nothing to follow: WAITING for music with a steady beat, or NO LISTEN when the beat source is
+  not *Listen*. Grey and OFF otherwise. A pad or Build → Drop on the deck turns Auto off, as on screen.
 - **Flash** and **Build → Drop** act while you hold them. Releasing Build → Drop starts the Drop.
 - **First beat** shows the tempo and restarts the scene from its first beat, like the R key. With
   *Listen* as the beat source, a green dot means the beat is locked and an amber ring means RAYS is
   still searching.
-- **Play / Pause**, **Lights** (ON or OFF), **Stop** and **Blackout** (red while on) do what the same
-  buttons do on screen.
+- **Play / Pause** pauses the show and starts it again; Auto stays as it is. **Stop** fades to dark and
+  turns Auto off. **Lights** (ON or OFF) and **Blackout** (red while on) do what the same buttons do
+  on screen.
 
 In **Setup → Controller → Stream Deck** you see whether the deck is connected, switch it off, and set
-the brightness of the keys. While the scene editor is open, the pads, Bank, Auto, First beat, Play and
-Build do nothing, so a key cannot replace the scene you are editing; Flash, Lights, Stop and Blackout
-always work.
+the brightness of the keys. While the scene editor is open, the pads, Bank, First beat, Play / Pause
+and Build do nothing, so a key cannot replace the scene you are editing; Flash, Lights, Stop and
+Blackout always work.
 
 ## Keyboard shortcuts
 

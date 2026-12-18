@@ -214,11 +214,12 @@ public enum StreamDeckAction: Equatable, Sendable {
     case toggleBlackout
 
     /// Behind an open scene editor nothing may replace the preview being edited: the same rule
-    /// as for MIDI controllers (`ShowSession.perform`), plus Auto and Play, which launch scenes.
+    /// as for MIDI controllers (`ShowSession.perform`), plus Play, which starts a scene. Auto may
+    /// be switched: the session starts no pad for it while the editor is open.
     public var blockedWhileEditing: Bool {
         switch self {
-        case .pad, .nextBank, .toggleAuto, .firstBeat, .playPause, .buildDrop(true): return true
-        case .flash, .buildDrop(false), .toggleLights, .stop, .toggleBlackout: return false
+        case .pad, .nextBank, .firstBeat, .playPause, .buildDrop(true): return true
+        case .toggleAuto, .flash, .buildDrop(false), .toggleLights, .stop, .toggleBlackout: return false
         }
     }
 }
@@ -364,6 +365,17 @@ public struct StreamDeckShowState: Equatable, Sendable {
     /// The beat tracker's state while "Listen" is the beat source.
     public enum Listen: Equatable, Sendable { case locked, searching }
 
+    /// Auto (the music picks the scene), as the Auto key shows it.
+    public enum Auto: Equatable, Sendable {
+        case off
+        /// On, but the beat source is not Listen: there is no music to follow.
+        case needsListen
+        /// On with Listen, but no steady beat or no sound yet.
+        case waiting
+        /// On and following the music; the word for the level it reads ("Quiet", "Medium", "Loud").
+        case following(String)
+    }
+
     /// The six pads of the selected bank.
     public var pads: [Pad] = []
     /// The pad of the selected bank whose scene plays; nil for a scene from elsewhere.
@@ -371,7 +383,8 @@ public struct StreamDeckShowState: Equatable, Sendable {
     /// The pad of the selected bank that waits for its beat.
     public var queuedPad: Int?
     public var stopped = true
-    public var autoOn = false
+    public var auto = Auto.off
+    public var autoOn: Bool { auto != .off }
     public var blackout = false
     /// The user asked for output (it may still be waiting for the DMX interface).
     public var lightsOn = false
@@ -424,10 +437,7 @@ public enum StreamDeckFaces {
             return Face(
                 title: s.bankName.isEmpty ? String(localized: "BANK") : s.bankName, subtitle: String(localized: "BANK"),
                 background: [Face.neutral], text: Face.lavender)
-        case .auto:
-            return s.autoOn
-                ? Face(title: "AUTO", subtitle: "ON", background: [Face.green], text: Face.black, border: .solid)
-                : Face(title: "AUTO", subtitle: "OFF", background: [Face.neutral], dim: true)
+        case .auto: return autoFace(s.auto)
         case .flash:
             return s.flashing
                 ? Face(title: String(localized: "FLASH"), background: [Face.white], text: Face.black, border: .solid)
@@ -461,6 +471,24 @@ public enum StreamDeckFaces {
             return s.blackout
                 ? Face(title: "BLACKOUT", subtitle: "ON", background: [Face.red], text: Face.white, border: .solid)
                 : Face(title: "BLACKOUT", background: [Face.dark], text: Face.red)
+        }
+    }
+
+    /// Green with the level while Auto follows the music, amber lettering while it is on with
+    /// nothing to follow, grey while off.
+    private static func autoFace(_ auto: StreamDeckShowState.Auto) -> StreamDeckKeyFace {
+        typealias Face = StreamDeckKeyFace
+        switch auto {
+        case .off:
+            return Face(title: "AUTO", subtitle: "OFF", background: [Face.neutral], dim: true)
+        case .needsListen:
+            return Face(title: "AUTO", subtitle: String(localized: "NO LISTEN"), background: [Face.neutral], text: Face.amber)
+        case .waiting:
+            return Face(title: "AUTO", subtitle: String(localized: "WAITING"), background: [Face.neutral], text: Face.amber)
+        case let .following(level):
+            let word = level.trimmingCharacters(in: .whitespaces).uppercased()
+            return Face(
+                title: "AUTO", subtitle: word.isEmpty ? "ON" : word, background: [Face.green], text: Face.black, border: .solid)
         }
     }
 
