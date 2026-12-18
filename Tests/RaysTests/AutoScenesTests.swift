@@ -339,11 +339,19 @@ final class AutoScenesTests: XCTestCase {
 
     // MARK: Time between changes
 
-    func testAutomaticChangesAreAtLeastEightBeatsApart() {
+    func testTheWayUpToBuildWaitsEightBeatsFromTheLastChange() {
+        var auto = AutoScenes()
+        XCTAssertEqual(feed(&auto, level: 0.7, from: 0, to: 3), [Change(level: .medium, beat: 2)])
+        XCTAssertEqual(feed(&auto, level: 0.3, from: 3, to: 6), [Change(level: .quiet, beat: 5)])
+        let changes = feed(&auto, level: 0.7, from: 6, to: 20)
+        XCTAssertEqual(changes, [Change(level: .medium, beat: 13)], "held since beat 6, but the last change was on beat 5")
+    }
+
+    func testTheWayDownToBreakdownNeedsOnlyItsHold() {
         var auto = AutoScenes()
         XCTAssertEqual(feed(&auto, level: 0.7, from: 0, to: 3), [Change(level: .medium, beat: 2)])
         let changes = feed(&auto, level: 0.3, from: 3, to: 20)
-        XCTAssertEqual(changes, [Change(level: .quiet, beat: 10)], "held since beat 3, but the last change was on beat 2")
+        XCTAssertEqual(changes, [Change(level: .quiet, beat: 5)], "two beats after the music fell, one beat after the last change")
     }
 
     func testLeavingLoudDoesNotWaitForTheEightBeats() {
@@ -355,11 +363,13 @@ final class AutoScenesTests: XCTestCase {
         XCTAssertEqual(changes.first?.beat ?? 0, 5.1, accuracy: 1e-9, "one beat after the music fell, right after the drop began")
     }
 
-    func testEightBeatsCountFromLeavingLoudToo() {
+    func testTheEndOfADropPassesThroughBuildWithoutBeingKeptThere() {
+        // A drop that ends falls through the medium zone on its way to the breakdown.
         var auto = loud()
         XCTAssertEqual(feed(&auto, level: 0.7, from: 0, to: 2), [Change(level: .medium, beat: 1)])
-        let changes = feed(&auto, level: 0.3, from: 2, to: 20)
-        XCTAssertEqual(changes, [Change(level: .quiet, beat: 9)], "held since beat 2, but the drop was left on beat 1")
+        XCTAssertEqual(feed(&auto, level: 0.3, from: 2, to: 8), [Change(level: .quiet, beat: 4)], "two beats after it fell further")
+        // Back up to Build counts its eight beats from that last change.
+        XCTAssertEqual(feed(&auto, level: 0.7, from: 8, to: 20), [Change(level: .medium, beat: 12)])
     }
 
     func testTheJumpToLoudIsImmediateAlsoRightAfterAnotherChange() {
@@ -461,9 +471,10 @@ final class AutoScenesTests: XCTestCase {
     func testABeatThatJumpsBackNeverBringsAChangeForward() {
         var auto = AutoScenes()
         XCTAssertEqual(feed(&auto, level: 0.7, from: 100, to: 103), [Change(level: .medium, beat: 102)])
+        XCTAssertEqual(feed(&auto, level: 0.3, from: 103, to: 106), [Change(level: .quiet, beat: 105)])
         // The timeline is put on another bar: the beat count starts again far below.
-        let changes = feed(&auto, level: 0.3, from: 0, to: 20)
-        XCTAssertEqual(changes, [Change(level: .quiet, beat: 8)], "eight beats counted from the jump")
+        let changes = feed(&auto, level: 0.7, from: 0, to: 20)
+        XCTAssertEqual(changes, [Change(level: .medium, beat: 8)], "eight beats counted from the jump")
     }
 
     func testABeatThatJumpsBackDuringAHoldStartsTheHoldAgain() {

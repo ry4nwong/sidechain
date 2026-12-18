@@ -164,8 +164,10 @@ public struct AutoThresholds: Codable, Equatable, Sendable {
 ///
 /// - To loud: at once, so a drop is never late.
 /// - Leaving loud: once the new level has held for `leaveLoudBeats`, however short the drop was.
-/// - Every other change: once the new level has held for `holdBeats`, and no sooner than
-///   `minimumBeatsBetweenChanges` after the previous change.
+/// - Down from medium to quiet: once quiet has held for `holdBeats`.
+/// - Up from quiet to medium: once medium has held for `holdBeats`, and no sooner than
+///   `minimumBeatsBetweenChanges` after the previous change, so a level that hovers around a
+///   threshold changes the scene at most once in that many beats.
 ///
 /// Silence is not a level: while nothing plays the level stays where the music left it.
 ///
@@ -175,7 +177,8 @@ public struct AutoScenes: Sendable {
     public static let holdBeats = 2.0
     /// The level after loud must hold this many beats before it is asked for.
     public static let leaveLoudBeats = 1.0
-    /// Beats between two automatic changes (the jump to loud and the way out of it do not wait for them).
+    /// Beats from any change to the next step up from quiet to medium (the jump to loud and every way
+    /// down do not wait for them).
     public static let minimumBeatsBetweenChanges = 8.0
 
     /// Where the levels begin. Moving them changes nothing by itself: the next readings are judged
@@ -218,7 +221,10 @@ public struct AutoScenes: Sendable {
         }
         let leavingLoud = level == .loud
         guard beat - candidateBeat >= (leavingLoud ? Self.leaveLoudBeats : Self.holdBeats) else { return nil }
-        if !leavingLoud, let last = lastChangeBeat, beat - last < Self.minimumBeatsBetweenChanges { return nil }
+        // Only the way up waits for the gap. On the way down the hold is enough: the end of a drop
+        // passes through medium on its way to quiet, and must not be kept there for eight beats.
+        let rising = target.rawValue > level.rawValue
+        if rising, let last = lastChangeBeat, beat - last < Self.minimumBeatsBetweenChanges { return nil }
         return change(to: target, beat: beat)
     }
 
