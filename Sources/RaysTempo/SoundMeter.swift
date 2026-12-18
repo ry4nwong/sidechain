@@ -15,6 +15,14 @@ private struct MeanWindow: Sendable {
     /// Nil before the first value.
     var mean: Double? { count == 0 ? nil : max(0, sum) / Double(count) }
 
+    /// Forgets everything: `mean` is nil again.
+    mutating func clear() {
+        for i in values.indices { values[i] = 0 }
+        index = 0
+        count = 0
+        sum = 0
+    }
+
     mutating func write(_ value: Double) {
         sum += value - values[index]
         values[index] = value
@@ -45,6 +53,10 @@ struct SoundMeter: Sendable {
     static let loudnessSeconds = 1.0
     /// Seconds of sound the bass is measured on: about one beat.
     static let bassSeconds = 0.5
+    /// Seconds of silence after which the readings are forgotten. A cut or a pause shorter than this
+    /// comes back at the level it left; after a longer one the next music is judged afresh, so a quiet
+    /// intro after a loud ending does not read as loud.
+    static let forgetSeconds = 8.0
 
     /// Nothing is playing. True before any sound.
     private(set) var silent = true
@@ -58,6 +70,9 @@ struct SoundMeter: Sendable {
     /// Only hops with sound in them, so the readings stay where they were through silence.
     private var full: MeanWindow
     private var low: MeanWindow
+    /// Hops of silence in a row, and how many of them make the readings forget.
+    private var silentHops = 0
+    private let forgetHops: Int
 
     init(frameRate: Double) {
         silencePower = pow(10, Self.silenceBelow / 10)
@@ -65,10 +80,11 @@ struct SoundMeter: Sendable {
         recent = MeanWindow(hops: Int((Self.silenceSeconds * frameRate).rounded()))
         full = MeanWindow(hops: Int((Self.loudnessSeconds * frameRate).rounded()))
         low = MeanWindow(hops: Int((Self.bassSeconds * frameRate).rounded()))
+        forgetHops = max(1, Int((Self.forgetSeconds * frameRate).rounded()))
     }
 
     /// RMS of the mono mix over the last second of sound, dBFS. `AudioAnalysisStatus.noSound`
-    /// before any sound.
+    /// before any sound and after `forgetSeconds` of silence.
     var loudness: Double { Self.decibels(full.mean) }
 
     /// RMS below 150 Hz over the last half second of sound, dBFS.
@@ -84,6 +100,17 @@ struct SoundMeter: Sendable {
             if level > soundPower { silent = false }
         } else if level < silencePower {
             silent = true
+        }
+        if silent {
+            if silentHops < forgetHops {
+                silentHops += 1
+                if silentHops == forgetHops {
+                    full.clear()
+                    low.clear()
+                }
+            }
+        } else {
+            silentHops = 0
         }
         // The hop's own level decides whether it is written, not `silent`: the 50 ms a cut takes to
         // read as silence stay out of the readings, and so does the gap between two sparse hits.

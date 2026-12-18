@@ -114,8 +114,9 @@ final class SoundMeterTests: XCTestCase {
         let loudness = meter.loudness
         let bass = meter.bass
         // -45 dBFS is a mean square of 3.16e-5: just under it, and nothing at all.
-        for _ in 0..<500 { meter.add(frame(3.1e-5)) }
-        for _ in 0..<500 { meter.add(frame(0)) }
+        // (Six seconds in all: under the eight after which the readings are forgotten.)
+        for _ in 0..<300 { meter.add(frame(3.1e-5)) }
+        for _ in 0..<300 { meter.add(frame(0)) }
         XCTAssertEqual(meter.loudness, loudness)
         XCTAssertEqual(meter.bass, bass)
         XCTAssertTrue(meter.silent)
@@ -255,6 +256,27 @@ final class SoundMeterTests: XCTestCase {
         XCTAssertEqual(analyzer.status.loudness, stopped.loudness, "silence does not enter the average")
         XCTAssertEqual(analyzer.status.bass, stopped.bass)
         XCTAssertEqual(analyzer.status.loudness, level(ofSine: 0.5), accuracy: 0.3)
+    }
+
+    func testAfterEightSecondsOfSilenceTheReadingsAreForgotten() {
+        XCTAssertEqual(SoundMeter.forgetSeconds, 8)
+        var analyzer = AudioBeatAnalyzer(sampleRate: sampleRate)
+        let loud = amplitude(rms: -5)
+        feed(&analyzer, sine(60, amplitude: loud, seconds: 2))
+        XCTAssertEqual(analyzer.status.loudness, -5, accuracy: 0.3)
+        feed(&analyzer, zeros(seconds: 7.5))
+        XCTAssertEqual(analyzer.status.loudness, -5, accuracy: 0.3, "a pause under eight seconds comes back where it left")
+        feed(&analyzer, zeros(seconds: 1))
+        XCTAssertEqual(analyzer.status.loudness, AudioAnalysisStatus.noSound)
+        XCTAssertEqual(analyzer.status.bass, AudioAnalysisStatus.noSound)
+        XCTAssertTrue(analyzer.status.silent)
+
+        // A quiet intro after it is read as what it is, at once, not as the loud ending before.
+        feed(&analyzer, sine(1000, amplitude: amplitude(rms: -20), seconds: 0.1))
+        XCTAssertFalse(analyzer.status.silent)
+        XCTAssertEqual(analyzer.status.loudness, -20, accuracy: 0.3)
+        feed(&analyzer, zeros(seconds: 30))
+        XCTAssertEqual(analyzer.status.loudness, AudioAnalysisStatus.noSound, "and a long silence does not overflow anything")
     }
 
     func testSoundComingBackEndsSilenceWithinThirtyMilliseconds() throws {
