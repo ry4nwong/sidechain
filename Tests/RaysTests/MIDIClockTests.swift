@@ -82,8 +82,8 @@ final class MIDIClockTests: XCTestCase {
 }
 
 final class BeatSourceCompatibilityTests: XCTestCase {
-    func testMIDIClockIsOptInAndUnknownSourcesFallBackToAuto() throws {
-        XCTAssertEqual(Preferences().beatSource, .auto)
+    func testMIDIClockIsOptInAndUnknownSourcesFallBackToTheDefault() throws {
+        XCTAssertEqual(Preferences().beatSource, .audio, "this fork starts on Listen")
         XCTAssertFalse(BeatSource.midiClock.usesProDJLink)
         XCTAssertTrue(BeatSource.auto.usesProDJLink)
         XCTAssertTrue(BeatSource.xdj.usesProDJLink)
@@ -91,10 +91,14 @@ final class BeatSourceCompatibilityTests: XCTestCase {
         let p = try JSONDecoder().decode(Preferences.self, from: Data(#"{"beatSource":"midiClock"}"#.utf8))
         XCTAssertEqual(p.beatSource, .midiClock)
         let future = try JSONDecoder().decode(Preferences.self, from: Data(#"{"beatSource":"something-new"}"#.utf8))
-        XCTAssertEqual(future.beatSource, .auto)
+        XCTAssertEqual(future.beatSource, Preferences().beatSource, "an unknown source falls back to the default")
+        XCTAssertEqual(future.beatSource, .audio)
+        let automatic = try JSONDecoder().decode(Preferences.self, from: Data(#"{"beatSource":"auto"}"#.utf8))
+        XCTAssertEqual(automatic.beatSource, .auto, "the former default is still a choice that is kept")
     }
 
-    func testListenIsOptInAndDecodes() throws {
+    func testListenIsTheStartingSourceAndDecodes() throws {
+        XCTAssertEqual(Preferences().beatSource, .audio)
         XCTAssertFalse(BeatSource.audio.usesProDJLink)
         XCTAssertEqual(BeatSource.audio.rawValue, "audio")
         let p = try JSONDecoder().decode(Preferences.self, from: Data(#"{"beatSource":"audio"}"#.utf8))

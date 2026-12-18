@@ -35,7 +35,7 @@ struct PatchEditor: View {
         let nodeUniverses = Set(live.snapshot.network.target?.universes.map { Int($0.rawValue) } ?? [])
         VStack(alignment: .leading, spacing: 18) {
             if model.usingDefaultPatch {
-                Label("Test preset loaded at startup: confirm and save to use it.", systemImage: "exclamationmark.circle")
+                Label("Starting rig loaded at startup, not saved yet: confirm and save to use it.", systemImage: "exclamationmark.circle")
                     .font(small).foregroundStyle(Theme.warn)
             }
 

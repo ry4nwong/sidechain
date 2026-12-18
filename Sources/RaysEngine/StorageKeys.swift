@@ -3,7 +3,7 @@ import Foundation
 /// Every `UserDefaults` key the app uses, in one place. The raw values are what existing
 /// installations already have on disk: never change them (a test pins each one).
 public enum DefaultsKey {
-    /// Set once the first-launch automatic setup (beat source, deck) has run.
+    /// Set once the first launch has written its starting preferences (`ShowSession.applyAutomaticSetupIfNeeded`).
     public static let automaticSetup = "LightSystem.automaticSetup.v1"
     /// UUID of the custom scene or edited preset to restore at launch.
     public static let customScene = "LightSystem.customScene"

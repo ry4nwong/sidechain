@@ -94,14 +94,15 @@ public final class ShowSession {
 
     // MARK: Launch
 
-    /// First launch only: follows any beat source and the master deck, and saves that choice.
+    /// First launch only: writes the preferences the app starts with, so the choice is on disk.
+    /// On a fresh install these are the starting defaults (`Preferences()`: "Listen" as the beat
+    /// source). Preferences that were already saved keep their beat source and deck: nothing is
+    /// chosen over a saved choice.
     /// Returns the message to show when the preferences could not be written.
     public static func applyAutomaticSetupIfNeeded(
-        _ prefs: inout Preferences, defaults: UserDefaults, store: ShowStateStore
+        _ prefs: Preferences, defaults: UserDefaults, store: ShowStateStore
     ) -> String? {
         guard !defaults.bool(forKey: DefaultsKey.automaticSetup) else { return nil }
-        prefs.beatSource = .auto
-        prefs.xdjDeck = 0
         defaults.set(true, forKey: DefaultsKey.automaticSetup)
         do { try store.savePreferences(prefs) } catch { return preferencesSaveError(error) }
         return nil

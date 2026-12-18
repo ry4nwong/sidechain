@@ -262,11 +262,18 @@ final class OutputLifecycleTests: XCTestCase {
 }
 
 final class OutputSettingsTests: XCTestCase {
-    func testOldPreferencesKeepArtNetAndSettingsRoundTrip() throws {
+    /// Preferences without an `output` key (written before drivers could be chosen) get the
+    /// default settings. In this fork the default driver is the Open DMX cable, no longer Art-Net;
+    /// a file that names Art-Net keeps it.
+    func testOldPreferencesGetTheDefaultOutputAndSettingsRoundTrip() throws {
         let old = #"{"master":0.4,"outputEnabled":true}"#
         let prefs = try JSONDecoder().decode(Preferences.self, from: Data(old.utf8))
-        XCTAssertEqual(prefs.output.driverID, "artnet")
+        XCTAssertEqual(prefs.output.driverID, "opendmx")
         XCTAssertEqual(prefs.output, OutputSettings())
+        let artNet = #"{"master":0.4,"outputEnabled":true,"output":{"driverID":"artnet","sacn":{},"dmxUSBPro":{}}}"#
+        let kept = try JSONDecoder().decode(Preferences.self, from: Data(artNet.utf8))
+        XCTAssertEqual(kept.output.driverID, "artnet")
+        XCTAssertEqual(try JSONDecoder().decode(Preferences.self, from: JSONEncoder().encode(kept)).output.driverID, "artnet")
         XCTAssertEqual(Preferences(), Preferences(), "defaults must stay comparable (no random CID)")
 
         var s = OutputSettings()

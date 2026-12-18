@@ -4,10 +4,17 @@ import RaysTempo
 import RaysCore
 import RaysControl
 
-/// Which output driver the engine uses and each driver's settings. Old preferences
-/// (no `output` key) keep Art-Net.
+/// Which output driver the engine uses and each driver's settings.
+///
+/// A fresh install starts on the Open DMX cable (`startingDriverID`). Saved preferences keep the
+/// driver they name, Art-Net included: the id is always written. Preferences without a driver id
+/// (no `output` key, written before drivers could be chosen) get the starting driver as well.
+/// `OutputDriverRegistry.defaultDriverID` is something else: the driver built for an id nobody knows.
 public struct OutputSettings: Codable, Equatable, Sendable {
-    public var driverID = OutputDriverRegistry.defaultDriverID
+    /// The driver of a fresh install: the USB-to-DMX cable (FTDI) this fork is used with.
+    public static let startingDriverID = OpenDMXDriver.driverID
+
+    public var driverID = OutputSettings.startingDriverID
     public var sacn = SACNDriver.Configuration()
     public var dmxUSBPro = DMXUSBProDriver.Configuration()
     /// Open DMX cable (FTDI). Only written to the file once it differs from the defaults, so
@@ -48,7 +55,8 @@ public struct OutputSettings: Codable, Equatable, Sendable {
 
 /// Ableton Link is always active. Auto/xdj adds the bundled Beat Link master follower;
 /// midiClock follows MIDI beat clock from any MIDI input (off unless chosen);
-/// audio ("Listen") follows the music this Mac plays to an audio output (off unless chosen).
+/// audio ("Listen") follows the music this Mac plays to an audio output: the beat source of a
+/// fresh install (`Preferences.beatSource`), and what a missing or unknown saved value becomes.
 public enum BeatSource: String, Codable, CaseIterable, Sendable {
     case auto, link, xdj, midiClock, audio
 
@@ -66,7 +74,9 @@ public struct Preferences: Codable, Equatable, Sendable {
     public var preferredNodeIdentity: String?
     public var manualIP: String?
     public var startStopSync = false
-    public var beatSource: BeatSource = .auto
+    /// Fresh installs listen to the music (rekordbox with a controller sends no tempo). A saved
+    /// source is kept, "auto" included: the value is always written.
+    public var beatSource: BeatSource = .audio
     public var xdjDeck = 0
     /// Restore output after discovery on launch. Old preferences remain preview-only until enabled.
     public var outputEnabled = false
@@ -243,7 +253,7 @@ public struct ConfigStore: Sendable {
     public var controllersDirectory: URL { directory.appendingPathComponent("Controllers", isDirectory: true) }
     public var midiURL: URL { directory.appendingPathComponent("midi.json") }
 
-    /// False on a fresh machine: the app then shows the unconfirmed TRI 180 test preset without saving it.
+    /// False on a fresh machine: `launchPatch(library:)` then saves the starting rig, unconfirmed.
     public var hasSavedPatch: Bool { FileManager.default.fileExists(atPath: patchURL.path) }
 
     public func loadMIDIMap() -> MIDIMap {

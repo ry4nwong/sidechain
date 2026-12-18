@@ -42,6 +42,13 @@ becomes **Pause**: it fades to dark and keeps the scene for the next Play. The s
 exact DMX values RAYS would send, so everything in this guide works without any hardware: you can
 learn the app and design scenes on a laptop.
 
+A fresh install of this fork starts with one light on the stage, the laser (Ehaho L2600, 34-channel
+mode, address 1), the **Open DMX cable** as the output and **Listen** as the beat source. Because of
+Listen, macOS asks at once for permission to capture audio; if you refuse, RAYS runs on its internal
+tempo and the status reads **Listen · no signal**. The laser's patch is saved but not confirmed: nothing
+is sent to it until you tick **The lights are set like this** in *Setup › Lights* and turn the lights
+on. Everything can be changed in Setup, and RAYS keeps what you choose.
+
 The status at the top tells you what the output is doing:
 
 | Status | Meaning |
@@ -58,13 +65,14 @@ in Setup never lights up a stage by surprise.
 
 Open **Setup → Network** and pick a **Protocol**:
 
-- **Art-Net** (default) for an ENTTEC ODE MK3 or any Art-Net node. RAYS discovers nodes on the network
+- **Art-Net** for an ENTTEC ODE MK3 or any Art-Net node. RAYS discovers nodes on the network
   and lists them under *ENTTEC nodes found*; choose yours with **Use this one**, or **Use manual IP** if
   discovery is blocked. **Web page** opens the node's own configuration page.
 - **sACN (E1.31)** for receivers that speak it, in **Multicast** or **Unicast**. Choose how Art-Net
   universe numbers map to sACN (Art-Net 0 → sACN 1, or the same number).
 - **DMX USB Pro** for ENTTEC DMX USB Pro and compatible widgets (DMXking ultraDMX Pro/Micro).
-- **Open DMX cable** for FTDI cables without a processor (ENTTEC Open DMX USB, DSD TECH SH-RS09B).
+- **Open DMX cable** (default) for FTDI cables without a processor (ENTTEC Open DMX USB, DSD TECH
+  SH-RS09B).
   Experimental and not yet tested on hardware: [docs/hardware.md](hardware.md#dmx-outputs) says what
   to expect, and when the DMX line is silent.
 
@@ -102,7 +110,7 @@ them. Support for any number of groups placed freely on the stage is being built
 
 Open **Setup → Controller** and choose the **Beat source**:
 
-- **Automatic** (recommended): RAYS joins the **Ableton Link** session (Traktor, rekordbox, djay,
+- **Automatic**: RAYS joins the **Ableton Link** session (Traktor, rekordbox, djay,
   Ableton Live, Serato and many more) and, if it finds Pioneer CDJ/XDJ consoles on the network, follows
   the master deck over Pro DJ Link through the bundled Beat Link helper. **Auto master** follows
   whichever deck is master; you can pin **Deck 1** or **Deck 2** instead.
@@ -110,7 +118,7 @@ Open **Setup → Controller** and choose the **Beat source**:
 - **Console**: Pro DJ Link only.
 - **MIDI Clock** (experimental): RAYS listens to MIDI Clock on every MIDI input; Start marks the first
   beat of the bar.
-- **Listen**: RAYS follows the music this Mac plays. See below.
+- **Listen** (default): RAYS follows the music this Mac plays. See below.
 
 With no source at all, the internal clock runs. Set it with **TAP**, the arrows next to the BPM, or by
 typing a value.
@@ -124,9 +132,9 @@ what the Mac plays to one audio output (no microphone, no cable; macOS asks once
 capture audio), finds the tempo and the beats in the music, and keeps the lights and the laser looks on
 them, also while you move the tempo fader. To set it up:
 
-1. Choose **Listen**, then the audio output the music goes to. With a DJ controller, pick the controller
-   and channels **1–2** (the master output; 3–4 is usually the headphone cue). The meter moves when RAYS
-   hears the music.
+1. Choose **Listen** (a fresh install starts on it), then the audio output the music goes to. With a DJ
+   controller, pick the controller and channels **1–2** (the master output; 3–4 is usually the headphone
+   cue). The meter moves when RAYS hears the music.
 2. Play a track. After a few seconds the status shows the tempo and **Locked**; at the top of the Live
    window it reads **Listen · 140.0 BPM**.
 3. RAYS hears the beats but not where a bar starts: press **R** on the "one".

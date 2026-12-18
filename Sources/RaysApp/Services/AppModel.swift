@@ -45,7 +45,8 @@ final class AppModel: ObservableObject {
     /// Controller layouts from Resources/Controllers and Application Support/RAYS/Controllers
     /// (user files override bundled ones by id). The Xone:K2 itself is still routed by `XoneK2`.
     private(set) var controllerProfiles: [ControllerProfile] = []
-    /// True when no patch.json exists yet: the TRI 180 test preset is shown, unconfirmed and unsaved.
+    /// True when the starting rig of a first launch could not be written to patch.json: it is shown,
+    /// unconfirmed and unsaved, and Setup offers to save it.
     @Published private(set) var usingDefaultPatch = false
 
     let cable = DirectCableNetwork()
@@ -87,37 +88,17 @@ final class AppModel: ObservableObject {
         let userControllers = ControllerLibrary.loadProfiles(in: store.controllersDirectory)
         errors += userControllers.errors
         let controllers = ControllerLibrary.merge(bundledControllers, userControllers.profiles)
-        var loadedPatch = Patch.empty
-        let fresh = !store.hasSavedPatch
-        if fresh {
-            loadedPatch = RigAutoSetup.preparedRig(replacing: nil, library: lib) ?? VarytecRig.tri180Test()
-        } else {
-            do { loadedPatch = try store.loadPatch() } catch {
-                errors.append(
-                    String(
-                        localized:
-                            "Could not read patch.json: \(String(describing: error.localizedDescription)). The real patch stays empty."))
-            }
-        }
-        if fresh || (loadedPatch.fixtures.count == 1 && RigAutoSetup.preparedRig(replacing: loadedPatch, library: lib) != nil) {
-            if let ready = RigAutoSetup.preparedRig(replacing: fresh ? nil : loadedPatch, library: lib) {
-                do {
-                    let backup = store.directory.appendingPathComponent("patch.before-full-rig.json")
-                    if !fresh && !FileManager.default.fileExists(atPath: backup.path) {
-                        try FileManager.default.copyItem(at: store.patchURL, to: backup)
-                    }
-                    try store.savePatch(ready)
-                    loadedPatch = ready
-                } catch { errors.append(String(localized: "Automatic rig: \(String(describing: error.localizedDescription))")) }
-            }
-        }
+        // First launch: the laser alone, saved unconfirmed (see `ConfigStore.launchPatch`).
+        let launch = store.launchPatch(library: lib)
+        let loadedPatch = launch.patch
+        errors += launch.errors
         var preferencesIssue: String?
-        var p = store.loadPreferences(issue: &preferencesIssue)
+        let p = store.loadPreferences(issue: &preferencesIssue)
         if let preferencesIssue { errors.append(preferencesIssue) }
         var midiIssue: String?
         let midiMap = store.loadMIDIMap(issue: &midiIssue)
         if let midiIssue { errors.append(midiIssue) }
-        if let error = ShowSession.applyAutomaticSetupIfNeeded(&p, defaults: .standard, store: store) { errors.append(error) }
+        if let error = ShowSession.applyAutomaticSetupIfNeeded(p, defaults: .standard, store: store) { errors.append(error) }
         library = lib
         patch = loadedPatch
         faderSetup = LiveFaderSetup(patch: loadedPatch, library: lib)
@@ -159,7 +140,7 @@ final class AppModel: ObservableObject {
         engine.setPatch(loadedPatch, library: lib)
         session.applyLaunchState()
 
-        usingDefaultPatch = fresh && !store.hasSavedPatch
+        usingDefaultPatch = launch.unsaved
         let link = self.link
         xdj.onBeat = { beat in link.followBeat(bpm: beat.bpm, beatInBar: beat.beatWithinBar) }
         midiClock.onBeat = { bpm, beatInBar in link.followBeat(bpm: bpm, beatInBar: beatInBar) }

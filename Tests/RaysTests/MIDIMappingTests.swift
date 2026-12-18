@@ -63,7 +63,8 @@ final class MIDIMappingTests: XCTestCase {
         XCTAssertEqual(Preferences().master, 0.25)
         let saved = try JSONDecoder().decode(Preferences.self, from: Data(#"{"master":0.1,"scene":"aurora"}"#.utf8))
         XCTAssertEqual(saved.master, 0.1, accuracy: 1e-9)
-        XCTAssertEqual(saved.beatSource, .auto)
+        XCTAssertEqual(saved.beatSource, Preferences().beatSource, "a value the file does not have is the default")
+        XCTAssertEqual(saved.beatSource, .audio)
     }
 
     func testTri180TestPresetMatchesConfirmedLight() {

@@ -623,7 +623,7 @@
 "Tempo %.1f beats per minute, %@" = "Tempo %.1f battiti al minuto, %@";
 "Tempo %.2f BPM · %@" = "Tempo %.2f BPM · %@";
 "Tempo is set on the main screen. Tracks follow the beat without listening to the audio." = "Il tempo si regola nella schermata principale. Le tracce seguono il battito, senza ascoltare l’audio.";
-"Test preset loaded at startup: confirm and save to use it." = "Preset di prova caricato all’avvio: conferma e salva per usarlo.";
+"Starting rig loaded at startup, not saved yet: confirm and save to use it." = "Rig iniziale caricato all’avvio, non ancora salvato: conferma e salva per usarlo.";
 "The 192.168.0.x network is already used by %@. RAYS won't change it: connect the ODE to the same LAN or give the ODE a different address." = "La rete 192.168.0.x è già usata da %@. Non modifico la rete: collega l’ODE alla stessa LAN oppure usa un indirizzo diverso per l’ODE.";
 "The address reserved for the lights is already used by another interface." = "L’indirizzo dedicato alle luci è già usato da un’altra interfaccia.";
 "The attack ends exactly on the hit (it can start earlier), then hold and release. Times are in beats and follow the BPM; the color is chosen in Lights." = "L’attacco finisce esattamente sul colpo (può iniziare prima), poi tenuta e rilascio. I tempi sono in battiti e seguono il BPM; il colore si sceglie in Luci.";

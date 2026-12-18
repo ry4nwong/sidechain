@@ -648,38 +648,51 @@ final class ShowSessionTests: XCTestCase {
         XCTAssertTrue(session.storageErrors[0].hasPrefix("Could not save preferences: "))
         XCTAssertTrue(session.storageErrors[1].hasPrefix("Could not save the MIDI map: "))
 
-        var prefs = Preferences()
-        let message = ShowSession.applyAutomaticSetupIfNeeded(&prefs, defaults: defaults, store: config)
+        let message = ShowSession.applyAutomaticSetupIfNeeded(Preferences(), defaults: defaults, store: config)
         XCTAssertEqual(message?.hasPrefix("Could not save preferences: "), true)
     }
 
     // MARK: Launch
 
-    func testAutomaticSetupRunsOnceAndSavesItsChoice() {
+    /// A fresh install: the starting preferences (Listen) are written once.
+    func testAutomaticSetupRunsOnceAndSavesTheStartingPreferences() {
         let defaults = makeDefaults()
-        var prefs = Preferences()
-        prefs.beatSource = .link
-        prefs.xdjDeck = 3
-        XCTAssertNil(ShowSession.applyAutomaticSetupIfNeeded(&prefs, defaults: defaults, store: store))
-        XCTAssertEqual(prefs.beatSource, .auto)
-        XCTAssertEqual(prefs.xdjDeck, 0)
+        let fresh = Preferences()
+        XCTAssertNil(ShowSession.applyAutomaticSetupIfNeeded(fresh, defaults: defaults, store: store))
         XCTAssertTrue(defaults.bool(forKey: DefaultsKey.automaticSetup))
-        XCTAssertEqual(store.preferences, [prefs])
+        XCTAssertEqual(store.preferences, [fresh])
+        XCTAssertEqual(store.preferences.first?.beatSource, .audio)
+        XCTAssertEqual(store.preferences.first?.xdjDeck, 0)
 
-        prefs.beatSource = .link
-        XCTAssertNil(ShowSession.applyAutomaticSetupIfNeeded(&prefs, defaults: defaults, store: store))
-        XCTAssertEqual(prefs.beatSource, .link, "the user's later choice is kept")
-        XCTAssertEqual(store.preferences.count, 1)
+        var later = fresh
+        later.beatSource = .link
+        XCTAssertNil(ShowSession.applyAutomaticSetupIfNeeded(later, defaults: defaults, store: store))
+        XCTAssertEqual(store.preferences.count, 1, "only once: the user's later choice is not written by the setup")
+    }
+
+    /// Preferences that were saved before (a folder copied to another Mac) keep their beat source:
+    /// the first launch there chooses nothing over them.
+    func testAutomaticSetupKeepsASavedBeatSource() {
+        for source in [BeatSource.auto, .link, .xdj, .midiClock, .audio] {
+            let defaults = makeDefaults()
+            var saved = Preferences()
+            saved.beatSource = source
+            saved.xdjDeck = 2
+            XCTAssertNil(ShowSession.applyAutomaticSetupIfNeeded(saved, defaults: defaults, store: store))
+            XCTAssertEqual(store.preferences.last, saved)
+            XCTAssertEqual(store.preferences.last?.beatSource, source)
+            XCTAssertEqual(store.preferences.last?.xdjDeck, 2)
+        }
     }
 
     func testAutomaticSetupFailureIsReportedOnce() {
         let defaults = makeDefaults()
         store.fails = true
-        var prefs = Preferences()
+        let prefs = Preferences()
         XCTAssertEqual(
-            ShowSession.applyAutomaticSetupIfNeeded(&prefs, defaults: defaults, store: store), "Could not save preferences: disk full")
-        XCTAssertEqual(prefs.beatSource, .auto, "the choice still applies for this run and is saved with the next change")
-        XCTAssertNil(ShowSession.applyAutomaticSetupIfNeeded(&prefs, defaults: defaults, store: store))
+            ShowSession.applyAutomaticSetupIfNeeded(prefs, defaults: defaults, store: store), "Could not save preferences: disk full")
+        XCTAssertTrue(defaults.bool(forKey: DefaultsKey.automaticSetup), "the preferences are saved with the next change")
+        XCTAssertNil(ShowSession.applyAutomaticSetupIfNeeded(prefs, defaults: defaults, store: store))
     }
 
     func testLaunchStateIsAppliedWithoutFades() {
@@ -689,6 +702,8 @@ final class ShowSessionTests: XCTestCase {
         prefs.energy = 0.6
         prefs.subdivision = .two
         prefs.startStopSync = true
+        // Node selection is Art-Net's; fresh preferences start on the Open DMX cable (see the end).
+        prefs.output.driverID = ArtNetController.driverID
         prefs.preferredNodeIdentity = "node-1"
         prefs.outputEnabled = true
         prefs.blackout = true
@@ -708,6 +723,25 @@ final class ShowSessionTests: XCTestCase {
         XCTAssertTrue(engine.calls.contains("manualIP 10.0.0.7"))
         XCTAssertFalse(engine.calls.contains("preferred node-1"), "a manual IP replaces the remembered node")
         XCTAssertFalse(engine.calls.contains { $0.hasPrefix("blackout") })
+
+        // The starting driver, the Open DMX cable, has no node: neither is sent to the engine.
+        engine.calls = []
+        prefs.output.driverID = Preferences().output.driverID
+        XCTAssertEqual(prefs.output.driverID, OpenDMXDriver.driverID)
+        makeSession(prefs: prefs).applyLaunchState()
+        XCTAssertFalse(engine.calls.contains { $0.hasPrefix("manualIP") || $0.hasPrefix("preferred") })
+        XCTAssertTrue(engine.calls.contains("output true"), "the saved output choice is still restored")
+    }
+
+    /// Fresh preferences on the engine: the output is not asked for and nothing is blacked out.
+    func testLaunchStateOfAFreshInstallLeavesTheOutputOff() {
+        let session = makeSession(prefs: Preferences())
+        session.applyLaunchState()
+        XCTAssertTrue(engine.calls.contains("output false"))
+        XCTAssertFalse(engine.calls.contains("output true"))
+        XCTAssertFalse(engine.calls.contains { $0.hasPrefix("manualIP") || $0.hasPrefix("preferred") })
+        XCTAssertFalse(engine.calls.contains { $0.hasPrefix("blackout") })
+        XCTAssertEqual(session.prefs.beatSource, .audio)
     }
 
     func testLaunchRestoresTheLastCustomSceneIfItStillExists() {
@@ -797,6 +831,7 @@ final class ShowSessionTests: XCTestCase {
 
     func testNodeAndDriverChangesSwitchOutputOff() {
         var prefs = Preferences()
+        prefs.output.driverID = ArtNetController.driverID
         prefs.outputEnabled = true
         prefs.manualIP = "10.0.0.7"
         let session = makeSession(prefs: prefs)
