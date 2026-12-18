@@ -1,12 +1,8 @@
 name: Release drafter
 
+# Manual only in this fork.
 on:
-  push:
-    branches: [main]
-  # Labels pull requests from the paths they change (autolabeler in release-drafter.yml).
-  # pull_request_target so fork PRs get labels too; this workflow never checks out or runs PR code.
-  pull_request_target:
-    types: [opened, reopened, synchronize]
+  workflow_dispatch:
 
 permissions:
   contents: read
