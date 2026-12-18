@@ -34,7 +34,7 @@ final class StageArchTests: XCTestCase {
 
     // MARK: The arch
 
-    func testAnArchIsATallUpsideDownUStandingOnTheFloorLine() throws {
+    func testAnArchIsAWallHighUpsideDownUStandingOnTheFloorLine() throws {
         for size in stageSizes + smallSizes {
             let layout = StageLayout(size: size, specs: [spec(.arch)])
             let arch = try XCTUnwrap(layout.fixtures.first)
@@ -44,31 +44,60 @@ final class StageArchTests: XCTestCase {
             XCTAssertEqual(bounds.height, arch.height, accuracy: 1e-6, "\(size)")
             XCTAssertEqual(bounds.maxY, layout.floor, accuracy: 1e-6, "it stands on the floor line at \(size)")
             XCTAssertEqual(bounds.midX, size.width / 2, accuracy: 1e-6, "centred at \(size)")
-            // Clearly taller than wide, between 3:4 and 4:5.
-            XCTAssertGreaterThanOrEqual(arch.width / arch.height, 0.75 - 1e-9, "\(size)")
-            XCTAssertLessThanOrEqual(arch.width / arch.height, 0.8 + 1e-9, "\(size)")
-            // Inside the picture, with room above for a label-high margin and below for its label.
+            // About as wide as it is high, like a rope run around the wall behind a booth.
+            XCTAssertEqual(arch.width / arch.height, 1, accuracy: 0.05, "\(size)")
+            // Inside the picture: never higher than a light may be, which leaves 7 % of the height above
+            // it, and room below for its label.
             XCTAssertGreaterThanOrEqual(bounds.minX, 0, "\(size)")
             XCTAssertLessThanOrEqual(bounds.maxX, size.width, "\(size)")
-            XCTAssertGreaterThan(bounds.minY, size.height * 0.1, "\(size)")
+            XCTAssertLessThanOrEqual(arch.height, size.height * 0.72 + 1e-9, "\(size)")
+            XCTAssertGreaterThanOrEqual(bounds.minY, size.height * 0.07 - 1e-9, "\(size)")
             XCTAssertLessThan(bounds.maxY, size.height, "\(size)")
             XCTAssertEqual(arch.labelCenter, CGPoint(x: size.width / 2, y: layout.floor + 23), "its label is under it at \(size)")
         }
     }
 
-    func testAnArchScalesWithTheHeightOfTheStage() throws {
+    /// An arch is the wall behind the booth: alone, it is as large as the stage allows.
+    func testAnArchIsAsLargeAsTheStageAllows() throws {
         func arch(_ size: CGSize) -> StageLayout.Fixture { StageLayout(size: size, specs: [spec(.arch)]).fixtures[0] }
-        // On a stage wider than it is high the arch is the same share of the height, whatever the width.
-        for size in stageSizes {
-            XCTAssertEqual(arch(size).height / size.height, 0.79 * 0.58 / 0.78, accuracy: 1e-9, "\(size)")
-            XCTAssertGreaterThan(arch(size).height, size.height * 0.5, "more than half the stage high at \(size)")
+        // On a stage wider than it is high the arch is the same share of the height, whatever the width:
+        // right under the 72 % a light may have, so its top is close to the top of the picture.
+        for size in stageSizes + [smallSizes[0], smallSizes[1]] {
+            XCTAssertEqual(arch(size).height / size.height, 0.79 * 0.91, accuracy: 1e-9, "\(size)")
+            XCTAssertGreaterThanOrEqual(arch(size).height, size.height * 0.7, "at least 70 % of the stage high at \(size)")
+            XCTAssertLessThan(arch(size).top.y, size.height * 0.08, "close to the top of the picture at \(size)")
+            XCTAssertEqual(arch(size).width, arch(size).height, accuracy: 1e-9, "as wide as it is high at \(size)")
         }
         XCTAssertEqual(arch(CGSize(width: 1296, height: 740)).height, 2 * arch(CGSize(width: 1296, height: 370)).height, accuracy: 1e-9)
         XCTAssertEqual(arch(CGSize(width: 2000, height: 370)), arch(CGSize(width: 2000, height: 370)), "deterministic")
-        // A stage too narrow for that: the arch follows the width and keeps its proportions.
+        // A stage too narrow for that: the arch takes most of the width and keeps its proportions.
         let narrow = arch(CGSize(width: 90, height: 300))
         XCTAssertLessThan(narrow.width, 90)
-        XCTAssertEqual(narrow.width / narrow.height, 0.78, accuracy: 1e-9)
+        XCTAssertGreaterThanOrEqual(narrow.width, 90 * 0.7)
+        XCTAssertEqual(narrow.width, 90 * 0.82 * 0.91, accuracy: 1e-9)
+        XCTAssertEqual(narrow.width / narrow.height, 1, accuracy: 1e-9)
+        // A square stage: bound by the height again, and inside the width.
+        let square = arch(CGSize(width: 300, height: 300))
+        XCTAssertEqual(square.height, 300 * 0.79 * 0.91, accuracy: 1e-9)
+    }
+
+    /// The other kinds have the size in their slot they always had: only the arch grew.
+    func testTheOtherKindsKeepTheirSize() {
+        let size = CGSize(width: 1296, height: 370)
+        let slot = size.height * 0.79
+        let sizes: [(FixtureShape, CGFloat, CGFloat)] = [
+            (.par, 0.5, 0.5 * 1.12), (.spot, 0.5, 0.5 * 1.3), (.movingHead, 0.5, 0.5 * 1.3), (.bar, 0.95, 0.95 * 0.13),
+            (.strip, 0.95, 0.95 * 0.055), (.wash, 0.62, 0.62 * 0.72), (.laser, 0.4, 0.4 * 0.55), (.generic, 0.42, 0.42),
+            (.triangle, 0.65, 0.65 * 0.866),
+        ]
+        for (kind, width, height) in sizes {
+            let light = StageLayout(size: size, specs: [spec(kind)]).fixtures[0]
+            XCTAssertEqual(light.width, slot * width, accuracy: 1e-9, "\(kind)")
+            XCTAssertEqual(light.height, slot * height, accuracy: 1e-9, "\(kind)")
+            XCTAssertEqual(light.center.x, size.width / 2, accuracy: 1e-9, "\(kind)")
+            XCTAssertEqual(light.labelCenter, CGPoint(x: size.width / 2, y: slot + 23), "\(kind)")
+        }
+        XCTAssertEqual(sizes.count + 2, FixtureShape.allCases.count, "every kind but the arch and the blinder, whose size is its cells'")
     }
 
     func testTheRopeIsOneThinTubeInOneZone() throws {
@@ -91,8 +120,8 @@ final class StageArchTests: XCTestCase {
             XCTAssertEqual(first.x, arch.left.x + tube / 2, accuracy: 1e-6)
             XCTAssertEqual(last.x, arch.right.x - tube / 2, accuracy: 1e-6)
             XCTAssertEqual(try XCTUnwrap(line.map(\.y).min()), arch.top.y + tube / 2, accuracy: 1e-6, "across the top at \(size)")
-            // Left to right without turning back, and the same on both sides.
-            XCTAssertEqual(line.map(\.x), line.map(\.x).sorted(), "\(size)")
+            // Left to right without turning back (but for rounding), and the same on both sides.
+            for (a, b) in zip(line, line.dropFirst()) { XCTAssertGreaterThanOrEqual(b.x, a.x - 1e-9, "\(size)") }
             for (a, b) in zip(line, line.reversed()) {
                 XCTAssertEqual(a.x - arch.center.x, arch.center.x - b.x, accuracy: 1e-6)
                 XCTAssertEqual(a.y, b.y, accuracy: 1e-6)

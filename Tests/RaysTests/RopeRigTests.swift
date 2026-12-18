@@ -7,7 +7,7 @@ import XCTest
 
 /// The rope's ready-made rigs: "Rope only" and "Laser + rope". One RGB light at address 35 in a group of
 /// its own, alone or next to the L2600 of `LaserRig`, drawn as the arch it makes on the wall behind the
-/// booth, with the laser to the left of its top left corner.
+/// booth, as large as the stage allows, with the laser inside its top left corner.
 final class RopeRigTests: XCTestCase {
     /// The library the app runs with: the built-in profiles plus the bundled `Profiles/`.
     private let library: ProfileLibrary = {
@@ -56,7 +56,35 @@ final class RopeRigTests: XCTestCase {
 
     private func bounds(_ points: [CGPoint]) -> CGRect {
         let xs = points.map(\.x), ys = points.map(\.y)
-        return CGRect(x: xs.min() ?? 0, y: ys.min() ?? 0, width: (xs.max() ?? 0) - (xs.min() ?? 0), height: (ys.max() ?? 0) - (ys.min() ?? 0))
+        let x = xs.min() ?? 0, y = ys.min() ?? 0
+        return CGRect(x: x, y: y, width: (xs.max() ?? 0) - x, height: (ys.max() ?? 0) - y)
+    }
+
+    /// Distance from `p` to the nearest point of the open line through `points`.
+    private func distance(_ p: CGPoint, toLine points: [CGPoint]) -> CGFloat {
+        zip(points, points.dropFirst()).map { a, b -> CGFloat in
+            let dx = b.x - a.x, dy = b.y - a.y
+            let length = dx * dx + dy * dy
+            let t = length > 0 ? min(1, max(0, ((p.x - a.x) * dx + (p.y - a.y) * dy) / length)) : 0
+            return hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy))
+        }.min() ?? .infinity
+    }
+
+    /// The corners of `box` and eight points along each of its edges.
+    private func edge(of box: CGRect) -> [CGPoint] {
+        (0..<8).flatMap { i -> [CGPoint] in
+            let t = CGFloat(i) / 8
+            return [
+                CGPoint(x: box.minX + t * box.width, y: box.minY), CGPoint(x: box.maxX, y: box.minY + t * box.height),
+                CGPoint(x: box.maxX - t * box.width, y: box.maxY), CGPoint(x: box.minX, y: box.maxY - t * box.height),
+            ]
+        }
+    }
+
+    /// The wall inside an arch: its box without the rope at its sides and its top.
+    private func wall(inside arch: StageLayout.Fixture) -> CGRect {
+        let box = bounds(arch.outline), tube = arch.tubeWidth
+        return CGRect(x: box.minX + tube, y: box.minY + tube, width: box.width - 2 * tube, height: box.height - tube)
     }
 
     func testTheConstantsOtherPartsRelyOnKeepTheirValues() {
@@ -93,19 +121,23 @@ final class RopeRigTests: XCTestCase {
         XCTAssertNotEqual(strip.name, arch.name, "the two are told apart in the list of profiles")
     }
 
-    /// Alone, the rope is a tall arch in the middle of the stage, on the floor line, in one colour.
-    func testTheRopeAloneIsDrawnAsATallArchInTheMiddle() throws {
-        for size in stageSizes {
+    /// Alone, the rope is an arch in the middle of the stage, on the floor line, in one colour: about as
+    /// wide as it is high, and as large as the stage allows.
+    func testTheRopeAloneIsDrawnAsAWallHighArchInTheMiddle() throws {
+        for size in stageSizes + [CGSize(width: 900, height: 600), CGSize(width: 420, height: 160)] {
             let layout = try stage(RopeRig.ropeOnlyPatch(), size: size)
             let rope = try XCTUnwrap(layout.fixtures.first)
             XCTAssertEqual(rope.kind, .arch)
             let box = bounds(rope.outline)
             XCTAssertEqual(box.midX, size.width / 2, accuracy: 0.5, "centred at \(size)")
             XCTAssertEqual(box.maxY, layout.floor, accuracy: 0.001, "on the floor line at \(size)")
-            XCTAssertGreaterThan(box.height, size.height * 0.5, "tall at \(size)")
-            XCTAssertGreaterThan(box.height, box.width * 1.2, "clearly taller than wide at \(size)")
-            XCTAssertLessThan(box.height, box.width * 1.4)
+            XCTAssertGreaterThanOrEqual(box.height, size.height * 0.7, "at least 70 % of the stage high at \(size)")
+            XCTAssertLessThan(box.minY, size.height * 0.08, "its top is close to the top of the stage at \(size)")
             XCTAssertGreaterThan(box.minY, 0)
+            XCTAssertEqual(box.width / box.height, 1, accuracy: 0.05, "about as wide as it is high at \(size)")
+            XCTAssertGreaterThanOrEqual(box.width, min(size.width, size.height) * 0.7, "as wide as its height lets it be at \(size)")
+            XCTAssertGreaterThanOrEqual(box.minX, 0)
+            XCTAssertLessThanOrEqual(box.maxX, size.width)
             XCTAssertLessThanOrEqual(rope.labelCenter.y + 7, size.height, "its label fits at \(size)")
             XCTAssertEqual(Set(rope.facets.map(\.segment)), [0], "one colour along the whole rope")
             XCTAssertTrue(rope.facets.allSatisfy { $0.cob == nil })
@@ -193,10 +225,9 @@ final class RopeRigTests: XCTestCase {
         XCTAssertLessThan(RopeRig.laserOffset.x, 0)
         XCTAssertLessThan(laser.position.y + RopeRig.laserOffset.y, 0)
         // Clockwise from “towards the viewer”, short of level: towards the upper right.
-        XCTAssertGreaterThan(RopeRig.laserAim, 0)
-        XCTAssertLessThan(RopeRig.laserAim, 90)
-        XCTAssertLessThan(RopeRig.laserScale, 1, "a small box beside the arch")
-        XCTAssertGreaterThan(RopeRig.laserScale, 0.25)
+        XCTAssertEqual(RopeRig.laserAim, 55)
+        XCTAssertLessThan(RopeRig.laserScale, 0.5, "a small box inside the arch")
+        XCTAssertGreaterThan(RopeRig.laserScale, 0.25, "more than the smallest a light is drawn")
 
         // None of it reaches the wire: the same bytes as with the laser where “Laser only” puts it.
         var plain = patch
@@ -284,70 +315,90 @@ final class RopeRigTests: XCTestCase {
         XCTAssertEqual(both.picks(.groups([RopeRig.group])), [false, true], "a scene can still light the rope alone")
     }
 
-    /// On the stage the rope is the arch of “Rope only”, and the laser's housing hangs to the left of the
-    /// arch's top left corner, at about the height of its top: beside it, never on it, inside the picture.
-    func testTheLaserHangsLeftOfTheArchsTopLeftCorner() throws {
+    /// On the stage the rope is the arch of “Rope only”, and the laser's housing hangs inside it, tucked
+    /// into its top left corner: clear of the rope and of the corner's curve, and small next to the arch.
+    func testTheLaserHangsInsideTheArchsTopLeftCorner() throws {
         for size in stageSizes + [CGSize(width: 900, height: 600), CGSize(width: 420, height: 160)] {
             let layout = try stage(RopeRig.laserAndRopePatch(), size: size)
             XCTAssertEqual(layout.fixtures.map(\.kind), [.laser, .arch])
             let laser = layout.fixtures[0], rope = layout.fixtures[1]
             XCTAssertEqual(rope, try stage(RopeRig.ropeOnlyPatch(), size: size).fixtures[0], "the same arch as alone at \(size)")
 
-            let housing = bounds(laser.outline), arch = bounds(rope.outline)
-            // Beside the arch: a gap, smaller than the housing is wide.
-            XCTAssertLessThan(housing.maxX, arch.minX, "left of the arch at \(size)")
-            XCTAssertLessThan(arch.minX - housing.maxX, housing.width, "and close to it at \(size)")
-            XCTAssertGreaterThan(arch.minX - housing.maxX, 2, "\(size)")
-            // At about the height of the arch's top: the housing ends just above it, so its light passes over.
-            XCTAssertLessThanOrEqual(housing.maxY, arch.minY, "not below the top of the arch at \(size)")
-            XCTAssertLessThan(arch.minY - housing.maxY, housing.height, "and right above it at \(size)")
-            XCTAssertLessThan(arch.minY - laser.center.y, arch.height * 0.2, "\(size)")
-            // A small box beside a wall-high arch, inside the picture.
-            XCTAssertLessThan(housing.width, arch.width * 0.5, "\(size)")
-            XCTAssertGreaterThanOrEqual(housing.minX, 0, "\(size)")
-            XCTAssertGreaterThan(housing.minY, 0, "\(size)")
+            let housing = bounds(laser.outline), arch = bounds(rope.outline), inside = wall(inside: rope)
+            // On the wall inside the arch, and clear of the rope all the way round the corner: no point
+            // of the housing's edge comes nearer to the rope than half the housing's height.
+            XCTAssertTrue(inside.contains(housing), "inside the arch at \(size)")
+            let clear = try XCTUnwrap(edge(of: housing).map { distance($0, toLine: rope.tube) - rope.tubeWidth / 2 }.min())
+            XCTAssertGreaterThanOrEqual(clear, housing.height / 2, "clear of the rope at \(size)")
+            XCTAssertGreaterThanOrEqual(clear, 6, "\(size)")
+            // Tucked into the top left corner: nearer to the leg and to the top than the housing is high,
+            // in the left third and the top quarter of the arch.
+            XCTAssertLessThan(housing.minX - inside.minX, housing.height, "next to the left leg at \(size)")
+            XCTAssertLessThan(housing.minY - inside.minY, housing.height, "right under the top at \(size)")
+            XCTAssertLessThan(housing.maxX, arch.minX + arch.width / 3, "\(size)")
+            XCTAssertLessThan(housing.maxY, arch.minY + arch.height / 4, "\(size)")
+            // Small next to the arch, a sixth to a fifth of its width, and still a housing with an
+            // aperture on the smallest stage.
+            XCTAssertGreaterThanOrEqual(housing.width, arch.width / 6, "\(size)")
+            XCTAssertLessThanOrEqual(housing.width, arch.width / 5, "\(size)")
+            XCTAssertGreaterThanOrEqual(housing.width, 20, "\(size)")
+            XCTAssertGreaterThanOrEqual(housing.height, 11, "\(size)")
+            XCTAssertEqual(laser.facets.count, 1, "its aperture")
+            XCTAssertGreaterThanOrEqual(bounds(laser.facets[0].points).width, 6, "\(size)")
             let alone = try stage(LaserRig.laserOnlyPatch(), size: size).fixtures[0]
             XCTAssertEqual(laser.width, alone.width * RopeRig.laserScale, accuracy: 0.001)
             XCTAssertEqual(laser.height, alone.height * RopeRig.laserScale, accuracy: 0.001)
 
-            // Both labels are readable: the laser's under its housing and beside the arch's leg, the
-            // rope's under the floor line.
-            XCTAssertGreaterThan(laser.labelCenter.y, housing.maxY)
-            XCTAssertLessThan(laser.labelCenter.x + 17, arch.minX, "the laser's label clears the arch at \(size)")
-            XCTAssertLessThan(laser.labelCenter.y + 7, layout.floor, "\(size)")
-            XCTAssertGreaterThan(rope.labelCenter.y - 7, arch.maxY, "the rope's label is under the arch at \(size)")
-            XCTAssertLessThanOrEqual(rope.labelCenter.y + 7, size.height, "the rope's label fits at \(size)")
+            // Both labels are readable. The laser's is under its housing on the wall inside the arch,
+            // off the rope; the rope's is under the floor line, well below it. (A label is about 34 by
+            // 14 points.)
+            let laserLabel = CGRect(x: laser.labelCenter.x - 17, y: laser.labelCenter.y - 7, width: 34, height: 14)
+            let ropeLabel = CGRect(x: rope.labelCenter.x - 17, y: rope.labelCenter.y - 7, width: 34, height: 14)
+            XCTAssertGreaterThan(laserLabel.minY, housing.maxY, "under the housing at \(size)")
+            XCTAssertTrue(inside.insetBy(dx: 2, dy: 2).contains(laserLabel), "the laser's label is inside the arch at \(size)")
+            let labelClear = try XCTUnwrap(edge(of: laserLabel).map { distance($0, toLine: rope.tube) - rope.tubeWidth / 2 }.min())
+            XCTAssertGreaterThanOrEqual(labelClear, 2, "the laser's label clears the rope at \(size)")
+            XCTAssertLessThan(laserLabel.maxY, layout.floor, "\(size)")
+            XCTAssertGreaterThan(ropeLabel.minY, arch.maxY, "the rope's label is under the arch at \(size)")
+            XCTAssertGreaterThan(ropeLabel.minY, laserLabel.maxY, "the two labels are apart at \(size)")
+            XCTAssertLessThanOrEqual(ropeLabel.maxY, size.height, "the rope's label fits at \(size)")
             XCTAssertEqual(rope.labelCenter.x, size.width / 2, accuracy: 0.5)
 
+            // Each is selected by its own body and label, also where they are closest.
             XCTAssertEqual(layout.fixtureIndex(at: laser.center), 0)
+            XCTAssertEqual(layout.fixtureIndex(at: CGPoint(x: housing.minX, y: housing.minY)), 0)
             XCTAssertEqual(layout.fixtureIndex(at: laser.labelCenter), 0)
             XCTAssertEqual(layout.fixtureIndex(at: rope.tube[0]), 1)
             XCTAssertEqual(layout.fixtureIndex(at: rope.tube[rope.tube.count / 2]), 1)
+            let beside = CGPoint(x: rope.tube[0].x, y: housing.midY), above = CGPoint(x: housing.midX, y: arch.minY + rope.tubeWidth / 2)
+            XCTAssertEqual(layout.fixtureIndex(at: beside), 1, "the leg next to the housing at \(size)")
+            XCTAssertEqual(layout.fixtureIndex(at: above), 1, "the top over the housing at \(size)")
             XCTAssertEqual(layout.fixtureIndex(at: rope.labelCenter), 1)
         }
     }
 
-    /// The laser's light leaves from there towards the upper right, over the arch, and may cross the
-    /// whole stage on its way out of the picture.
-    func testTheLasersBeamsFanOverTheArchTowardsTheUpperRight() throws {
-        for size in stageSizes {
+    /// The laser's light leaves from there towards the upper right: out of the arch across its top and
+    /// its upper right corner, and on across the stage until it leaves the picture.
+    func testTheLasersBeamsFanOutOfTheArchTowardsTheUpperRight() throws {
+        for size in stageSizes + [CGSize(width: 900, height: 600), CGSize(width: 420, height: 160)] {
             let layout = try stage(RopeRig.laserAndRopePatch(), size: size)
             let slot = try XCTUnwrap(layout.laserSlot(at: 0))
             XCTAssertEqual(slot.rect, CGRect(origin: .zero, size: size), "not clipped to the band above the housing at \(size)")
             XCTAssertEqual(slot.aperture, layout.fixtures[0].center)
             XCTAssertEqual(slot.aim, RopeRig.laserAim * .pi / 180, accuracy: 1e-12)
 
-            let arch = bounds(layout.fixtures[1].outline)
-            XCTAssertLessThan(slot.aperture.x, arch.minX)
-            XCTAssertLessThan(slot.aperture.y, arch.minY, "level light passes over the arch at \(size)")
+            let rope = layout.fixtures[1]
+            let arch = bounds(rope.outline), inside = wall(inside: rope), housing = bounds(layout.fixtures[0].outline)
+            XCTAssertTrue(inside.contains(slot.aperture), "the light starts inside the arch at \(size)")
 
             // A layer as the laser's defaults throw it: its middle goes up and to the right, and so does
-            // every one of its rays; none of them comes down on the arch.
+            // every one of its rays, out of the picture at the top or the right.
             let state = LaserLayerState(
                 on: true, group: 0, pattern: 0, color: nil, size: 64.0 / 127, sizeSpeed: 0, angle: 0, spin: 0, x: 0, y: 0, driftX: 0,
                 driftY: 0)
             let beam = LaserBeam(slot, LaserPlacement(state: state, motion: LaserMotion(), layer: 0))
             XCTAssertEqual(try XCTUnwrap(beam.angle(of: .zero)), slot.aim, accuracy: 1e-12)
+            var lowest = 0.0
             for i in 0..<36 {
                 let q = CGPoint(x: cos(Double(i) / 36 * 2 * .pi), y: sin(Double(i) / 36 * 2 * .pi))
                 let angle = try XCTUnwrap(beam.angle(of: q))
@@ -356,13 +407,55 @@ final class RopeRigTests: XCTestCase {
                 let end = beam.point(at: angle, distance: beam.reach)
                 XCTAssertFalse(slot.rect.contains(end), "out of the picture at \(size)")
                 XCTAssertTrue(end.x > size.width || end.y < 0, "at the right or the top at \(size)")
+                lowest = max(lowest, angle)
             }
+
+            // The middle of the fan crosses the top of the arch right of the housing and left of the
+            // arch's middle, steeply: the light is never drawn along the rope.
+            let crossing = slot.aperture.x + (slot.aperture.y - arch.minY) * CGFloat(tan(slot.aim))
+            XCTAssertGreaterThan(crossing, housing.maxX, "\(size)")
+            XCTAssertLessThan(crossing, arch.midX, "\(size)")
+            XCTAssertGreaterThan(.pi / 2 - slot.aim, .pi / 6, "at least 30° off the top of the arch")
+            // Its lowest ray, nearly level, stays under the straight top of the arch by more than half
+            // the housing's height: it leaves through the upper right corner.
+            let cornerStart = arch.maxX - arch.width * 0.12 - rope.tubeWidth / 2
+            let rise = (cornerStart - slot.aperture.x) / CGFloat(tan(lowest))
+            XCTAssertGreaterThan(slot.aperture.y - rise - inside.minY, housing.height / 2, "\(size)")
+            // The light does not leave the picture at once: the middle of the fan runs more than a
+            // quarter of the stage's height before it reaches the top of the picture.
+            XCTAssertGreaterThan(slot.aperture.y / CGFloat(cos(slot.aim)), size.height * 0.25, "\(size)")
         }
         // “Laser only” is not turned: its light still opens towards the viewer, above its housing.
         let alone = try stage(LaserRig.laserOnlyPatch(), size: stageSizes[0])
         let slot = try XCTUnwrap(alone.laserSlot(at: 0))
         XCTAssertEqual(slot.aim, 0)
         XCTAssertEqual(slot.rect.maxY, alone.fixtures[0].center.y)
+    }
+
+    /// The rigs without an arch are drawn exactly as before: “Laser only” in the middle of the floor line
+    /// at its full size, the classic row of mirrors in its thirds.
+    func testTheRigsWithoutAnArchAreDrawnAsBefore() throws {
+        for size in stageSizes + [CGSize(width: 900, height: 600), CGSize(width: 420, height: 160)] {
+            let floor = size.height * 0.79
+            let slot = min(size.width * 0.82, floor)
+            let laser = try stage(LaserRig.laserOnlyPatch(), size: size).fixtures[0]
+            let box = bounds(laser.outline)
+            XCTAssertEqual(box.width, slot * 0.4, accuracy: 1e-9, "\(size)")
+            XCTAssertEqual(box.height, slot * 0.4 * 0.55, accuracy: 1e-9, "\(size)")
+            XCTAssertEqual(box.midX, size.width / 2, accuracy: 1e-9, "\(size)")
+            XCTAssertEqual(box.maxY, floor, accuracy: 1e-9, "\(size)")
+            XCTAssertEqual(laser.labelCenter, CGPoint(x: size.width / 2, y: floor + 23))
+
+            let row = StageLayout(size: size, large: [true, false, true])
+            let third = min(size.width / 3 * 0.82, floor)
+            for (index, mirror) in row.fixtures.enumerated() {
+                let width = third * (index == 1 ? 0.65 : 1)
+                XCTAssertEqual(mirror.width, width, accuracy: 1e-9, "\(size)")
+                XCTAssertEqual(mirror.height, width * 0.866, accuracy: 1e-9, "\(size)")
+                XCTAssertEqual(mirror.center.x, size.width * CGFloat(index * 2 + 1) / 6, accuracy: 1e-9, "\(size)")
+                XCTAssertEqual(mirror.left.y, floor, accuracy: 1e-9, "\(size)")
+            }
+        }
     }
 
     /// The engine draws exactly the patched lights, the rope with its three bytes and its arch, and
@@ -517,6 +610,96 @@ final class RopeRigTests: XCTestCase {
             XCTAssertEqual(laser, alone.fixtures[0])
             XCTAssertEqual(layout.laserSlot(at: 0), alone.laserSlot(at: 0))
             XCTAssertGreaterThan(ropeTop, try XCTUnwrap(layout.laserSlot(at: 0)).rect.maxY, "below the beams at \(size)")
+        }
+    }
+
+    // MARK: Patches saved while the laser was drawn beside the arch
+
+    /// “Laser + rope” as the version before saved it: the laser's offset and size hint of then, which
+    /// put it to the left of the top left corner of a smaller arch.
+    private let savedWithTheLaserBesideTheArch = #"""
+        {
+          "customProfiles" : [],
+          "fixtures" : [
+            {
+              "address" : 1,
+              "group" : "laser",
+              "id" : "5A1C0A8E-4A53-4E0B-9C0D-0D7C1E6B2A11",
+              "label" : "Laser",
+              "offset" : { "x" : -0.46, "y" : -1.19 },
+              "profileID" : "ehaho.l2600-34ch",
+              "universe" : 1
+            },
+            {
+              "address" : 35,
+              "group" : "rope",
+              "id" : "C2B7F0D4-6E1A-4B7F-8F65-3B9E5D2A7C42",
+              "label" : "Rope",
+              "profileID" : "community.generic.rope-arch-rgb-3ch",
+              "universe" : 1
+            }
+          ],
+          "layout" : {
+            "groups" : [
+              {
+                "id" : "laser",
+                "labelColor" : { "b" : 0.6, "g" : 1, "r" : 0.45 },
+                "master" : 1,
+                "name" : "Laser",
+                "position" : { "x" : 0.5, "y" : 0.5 },
+                "roles" : [ "center" ],
+                "rotation" : 55,
+                "scale" : 0.5,
+                "shape" : "laser"
+              },
+              {
+                "id" : "rope",
+                "labelColor" : { "b" : 0.85, "g" : 0.5, "r" : 1 },
+                "master" : 1,
+                "name" : "Rope",
+                "position" : { "x" : 0.5, "y" : 0.5 },
+                "roles" : [ "center" ],
+                "rotation" : 0,
+                "scale" : 1,
+                "shape" : "arch"
+              }
+            ]
+          }
+        }
+        """#
+
+    /// It still loads with what it says, and is the same rig for the scenes and on the wire: only the
+    /// two drawing values differ from the rig of today, so a patch that was confirmed stays confirmed.
+    /// Its laser is drawn where the file puts it until “Laser + rope” is chosen again.
+    func testAPatchSavedWithTheLaserBesideTheArchStillLoads() throws {
+        var patch = try JSONDecoder().decode(Patch.self, from: Data(savedWithTheLaserBesideTheArch.utf8))
+        XCTAssertEqual(patch.fixtures.map(\.offset), [StagePoint(x: -0.46, y: -1.19), nil])
+        XCTAssertEqual(patch.layout?.groups.map(\.rotation), [55, 0])
+        XCTAssertEqual(patch.layout?.groups.map(\.scale), [0.5, 1])
+        XCTAssertEqual(patch.layout?.groups.map(\.shape), [.laser, .arch])
+        XCTAssertEqual(patch.validate(library: library), [])
+        XCTAssertEqual(try JSONDecoder().decode(Patch.self, from: JSONEncoder().encode(patch)), patch)
+
+        var today = RopeRig.laserAndRopePatch()
+        for index in today.fixtures.indices { today.fixtures[index].id = patch.fixtures[index].id }
+        XCTAssertEqual(patch.fingerprint(library: library), today.fingerprint(library: library))
+        XCTAssertEqual(PatchRig(patch: patch, library: library).spatial, PatchRig(patch: today, library: library).spatial)
+        patch.setConfirmed(true, library: library)
+        XCTAssertTrue(patch.isConfirmed(library: library))
+
+        // With the two drawing values of today it is the rig of today, light for light.
+        var redrawn = patch
+        redrawn.fixtures[0].offset = RopeRig.laserOffset
+        redrawn.layout?.groups[0].scale = RopeRig.laserScale
+        XCTAssertTrue(redrawn.isConfirmed(library: library), "the drawing is not part of what was confirmed")
+        XCTAssertEqual(redrawn.layout, today.layout)
+        XCTAssertEqual(redrawn.fixtures.map(\.offset), today.fixtures.map(\.offset))
+        for size in stageSizes {
+            XCTAssertEqual(try stage(redrawn, size: size).fixtures, try stage(today, size: size).fixtures, "\(size)")
+            // As saved, both lights are still drawn, inside the picture.
+            let saved = try stage(patch, size: size)
+            XCTAssertEqual(saved.fixtures.map(\.kind), [.laser, .arch])
+            XCTAssertTrue(CGRect(origin: .zero, size: size).contains(bounds(saved.fixtures[0].outline)), "\(size)")
         }
     }
 

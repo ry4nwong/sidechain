@@ -5,8 +5,8 @@ import Foundation
 ///
 /// Two ready-made rigs patch it: "Rope only", and "Laser + rope" next to the L2600 of `LaserRig`. Both
 /// show the room they are made for: the rope run up one side of the wall behind the booth, across the
-/// top and down the other side, and the laser to the left of the top left corner of that arch, throwing
-/// its light across the wall towards the upper right.
+/// top and down the other side, an arch as large as the stage allows, and the laser inside the top left
+/// corner of that arch, throwing its light out of it towards the upper right.
 public enum RopeRig {
     /// The bundled profile the rope is patched with (`Profiles/community.generic.rope-arch-rgb-3ch.json`):
     /// three colour channels, drawn as an arch. A straight rope takes `community.generic.strip-rgb-3ch`.
@@ -41,28 +41,33 @@ public enum RopeRig {
 
     // MARK: Where the laser is drawn next to the rope
 
-    /// Where the laser of "Laser + rope" is drawn, from its group's place in the middle of the stage: to
-    /// the left of the arch's top left corner. Only the drawing moves (`PatchedFixture.offset`); the group
-    /// stays where scenes find it.
+    /// Where the laser of "Laser + rope" is drawn, from its group's place in the middle of the stage:
+    /// inside the arch, tucked into its top left corner. Only the drawing moves (`PatchedFixture.offset`);
+    /// the group stays where scenes find it.
     ///
     /// The offset takes the laser behind the back of the stage, which `StageLayout` draws as hung on the
-    /// back wall, in slots (the room a light has in the row; an arch is 0.58 of one wide and 0.744 high):
-    /// - x: 0.46 slots left of the middle. The arch reaches 0.29 slots to the left and the laser's housing
-    ///   at `laserScale` is 0.2 slots wide, so 0.07 slots stay free between the two, and the laser's
-    ///   label under the housing clears the arch's leg.
-    /// - y: the group's 0.5 and this make −0.69: the housing stands 0.69 slots above the floor line of
+    /// back wall, in slots (the room a light has in the row; an arch is 0.91 of one wide and high, its
+    /// rope 0.02 thick, and the laser's housing at `laserScale` is 0.18 wide and 0.1 high):
+    /// - x: 0.27 slots left of the middle. The inside of the arch's left leg is 0.435 slots to the left
+    ///   and the housing reaches 0.36, so 0.075 slots of wall stay free between the two. The laser's
+    ///   label, centred under the housing, then clears the leg on the smallest stage the app shows
+    ///   (420 × 160 points, a slot of 126: the label ends 4 points from the rope).
+    /// - y: the group's 0.5 and this make −0.615: the housing stands 0.615 slots above the floor line of
     ///   the back of the stage, which is itself about 0.1 slots above the arch's (8 % of the stage
-    ///   height). That is just above the top of the arch, so level light passes over it.
-    public static let laserOffset = StagePoint(x: -0.46, y: -1.19)
+    ///   height). Its top is then 0.815 slots up, 0.075 under the inside of the arch's top: the same gap
+    ///   as at the side, which also keeps its corner 0.065 slots clear of the curve of the arch's corner.
+    public static let laserOffset = StagePoint(x: -0.27, y: -1.115)
     /// Degrees the laser's beams are turned clockwise from "towards the viewer" (`RigGroup.rotation`):
     /// towards the upper right of the picture. At 55° the fan of the laser's default size (32° to either
-    /// side) reaches from well above the arch down to just short of level, so it runs over the top of the
-    /// arch and out of the picture at the top and the right. The widest figures (58° to either side) also
-    /// come down across the arch's upper right corner.
+    /// side) reaches from well above the housing down to just short of level: its middle crosses the top
+    /// of the arch right of the housing, its lowest rays pass under the top and leave through the arch's
+    /// upper right corner, and all of it runs on out of the picture at the top and the right. The widest
+    /// figures (58° to either side) also come down across the arch's right leg.
     public static let laserAim = 55.0
-    /// The laser's drawn size next to the rope: half its size alone, a small box beside a wall-high arch
-    /// (`RigGroup.scale`).
-    public static let laserScale = 0.5
+    /// The laser's drawn size next to the rope: 0.45 of its size alone, a small box in the corner of a
+    /// wall-high arch, just under a fifth as wide as the arch (`RigGroup.scale`). On the smallest stage
+    /// the app shows it is still 23 by 12.5 points, enough for the housing and its aperture.
+    public static let laserScale = 0.45
 
     /// The rope alone: one RGB light at address 35 in its own centred group, drawn as an arch. The layout
     /// is not the classic one, so no stand-in triangles appear next to it. Returned unconfirmed, like the

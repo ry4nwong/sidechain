@@ -442,10 +442,15 @@ public struct StageLayout: Equatable, Sendable {
 
     // MARK: Arch
 
-    /// Width of an arch as a share of its slot, and its width over its height: taller than wide, between
-    /// 3:4 and 4:5, like a rope run around a wall behind a booth.
-    static let archWidth: CGFloat = 0.58
-    static let archAspect: CGFloat = 0.78
+    /// Width of an arch as a share of its slot, and its width over its height: as wide as it is high, like
+    /// a rope run around the wall behind a booth.
+    ///
+    /// An arch is the wall itself, so it is as large as a light may be. Alone on a stage wider than it is
+    /// high its slot is 79 % of the height, which makes the arch 0.91 × 0.79 = 71.9 % of the height: right
+    /// under the 72 % any light is limited to, its top 7 % of the height below the top of the picture. On
+    /// a stage too narrow for that it takes 0.91 × 0.82 = 75 % of the width.
+    static let archWidth: CGFloat = 0.91
+    static let archAspect: CGFloat = 1
 
     /// Thickness of the rope of an arch `width` wide: thin, but never too thin to see.
     static func tubeWidth(archWidth width: CGFloat) -> CGFloat { max(2.5, width * 0.022) }

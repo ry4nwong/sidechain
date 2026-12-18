@@ -65,7 +65,7 @@ public struct StagePoint: Codable, Hashable, Sendable {
 /// How a fixture is drawn in the preview.
 public enum FixtureShape: String, Codable, CaseIterable, Sendable {
     case triangle, par, bar, wash, spot, movingHead, strip, blinder, generic, laser
-    /// A rope or strip laid up one side, across the top and down the other: a tall upside-down U.
+    /// A rope or strip laid up one side, across the top and down the other: a wall-high upside-down U.
     case arch
 
     /// Unknown kinds (e.g. from a newer version) decode as `generic` instead of failing the profile.
