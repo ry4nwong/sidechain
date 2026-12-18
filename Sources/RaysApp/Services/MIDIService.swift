@@ -219,7 +219,7 @@ final class MIDIService: ObservableObject {
 
     func feedback(
         _ snapshot: EngineSnapshot, sceneInBank: Bool = true,
-        selectedBank: SceneBank = .house, playingBank: SceneBank? = nil
+        selectedBank: SceneBank = .house, playingBank: SceneBank? = nil, autoScenes: Bool = false
     ) {
         guard !destinations.isEmpty || !profileLEDs.isEmpty, outPort != 0 else { return }
         var state = K2FeedbackState(scene: snapshot.scene)
@@ -230,6 +230,7 @@ final class MIDIService: ObservableObject {
         state.stopped = snapshot.stopped; state.stopFading = snapshot.stopFading
         state.live = snapshot.isLive; state.armed = snapshot.armed
         state.subdivision = snapshot.subdivision; state.accent = snapshot.accentActive
+        state.autoScenes = autoScenes
         state.blackout = snapshot.blackout; state.blinkOn = snapshot.tempo.phase.truncatingRemainder(dividingBy: 1) < 0.5
         profileFeedback(state)
         guard !destinations.isEmpty else { return }
