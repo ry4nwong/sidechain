@@ -159,6 +159,59 @@ final class EDMVariantsTests: XCTestCase {
         XCTAssertTrue(seq.pendingIsDownbeat)
     }
 
+    /// The factory Drop is queued for its downbeat and a look is chosen before it starts: the queued
+    /// launch was timed for the factory scene, so it is made again and the look plays at once. The
+    /// other way round, a look that is replaced by the factory Drop waits for the downbeat again.
+    func testALookChosenWhileTheFactoryDropIsQueuedDoesNotWaitForTheDownbeat() throws {
+        let variant = SceneLook(try XCTUnwrap(EDMVariants.variants(for: .respiro).first))
+        let other = SceneLook(try XCTUnwrap(EDMVariants.variants(for: .respiro).last))
+        let factory = SceneLook(ClubSceneBank.scene(for: .respiro))
+        var seq = SceneSequencer(scene: .ambra, rate: 1)
+        seq.request(.respiro, look: factory, beat: 102.6, now: 0, gridTrusted: true, rateOverride: 1)
+        XCTAssertEqual(seq.pendingScene, .respiro)
+        XCTAssertTrue(seq.pendingIsDownbeat)
+
+        seq.request(.respiro, look: variant, beat: 102.8, now: 0.1, gridTrusted: true, rateOverride: 1)
+        XCTAssertNil(seq.pendingScene, "nothing waits for beat 104 any more")
+        XCTAssertFalse(seq.pendingIsDownbeat)
+        seq.advance(beat: 103.1, bpm: 140, now: 0.25, gridTrusted: true)
+        XCTAssertEqual(
+            seq.render(beat: 103.1, energy: 0.7, now: 0.25),
+            variant.render(.respiro, SceneContext(beat: 103.1, phrase: 0, energy: 0.7, minAttack: 0.06)),
+            "the look is playing a quarter of a beat after it was chosen")
+
+        // Another look of the same kind while this one plays: swapped in place, nothing queued.
+        seq.request(.respiro, look: other, beat: 103.2, now: 0.3, gridTrusted: true, rateOverride: 1)
+        XCTAssertNil(seq.pendingScene)
+        XCTAssertEqual(
+            seq.render(beat: 103.2, energy: 0.7, now: 0.3),
+            other.render(.respiro, SceneContext(beat: 103.2, phrase: 0, energy: 0.7, minAttack: 0.06)))
+
+        // Back to the factory Drop in the second half of a bar: it waits for its downbeat, as it always has.
+        seq.request(.respiro, look: factory, beat: 106.6, now: 2, gridTrusted: true, rateOverride: 1)
+        XCTAssertEqual(seq.pendingScene, .respiro)
+        XCTAssertTrue(seq.pendingIsDownbeat)
+    }
+
+    /// A queued launch whose look changes without changing how it lines up with the grid keeps its
+    /// time: an edit of the factory Drop made while it waits still starts on the downbeat.
+    func testAQueuedLaunchKeepsItsTimeWhenTheNewLookWaitsTheSameWay() {
+        let factory = ClubSceneBank.scene(for: .respiro)
+        var edited = factory
+        edited.name = "Edited"
+        var seq = SceneSequencer(scene: .ambra, rate: 1)
+        seq.request(.respiro, look: SceneLook(factory), beat: 102.6, now: 0, gridTrusted: true, rateOverride: 1)
+        seq.request(.respiro, look: SceneLook(edited), beat: 102.9, now: 0.2, gridTrusted: true, rateOverride: 1)
+        XCTAssertEqual(seq.pendingScene, .respiro)
+        XCTAssertTrue(seq.pendingIsDownbeat)
+        XCTAssertEqual(seq.look?.source.name, "Edited")
+        // Still waiting just before the fade into beat 104, started once it is reached.
+        seq.advance(beat: 103.7, bpm: 140, now: 0.55, gridTrusted: true)
+        XCTAssertEqual(seq.pendingScene, .respiro)
+        seq.advance(beat: 104, bpm: 140, now: 0.7, gridTrusted: true)
+        XCTAssertNil(seq.pendingScene)
+    }
+
     /// Pressing the pad of a running variant again changes nothing: it has no phrase to start again.
     func testPressingARunningVariantAgainDoesNotRestartIt() throws {
         let variant = SceneLook(try XCTUnwrap(EDMVariants.variants(for: .aurora).first))

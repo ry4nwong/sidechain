@@ -122,9 +122,17 @@ public struct SceneSequencer: Sendable {
         rateOverride: Double? = nil, forceRestart: Bool = false
     ) {
         let changedBank = (look?.source.presetBank ?? .house) != (newLook?.source.presetBank ?? .house)
+        // A launch of this scene is queued and the new look lines up with the grid in another way
+        // (one waits for a downbeat, the other plays on any beat): the queued launch was timed for
+        // the old look, so it is made again for the new one.
+        let retimed =
+            pendingLayer.map { pending in
+                pending.scene == scene && Self.transition(scene, look: pending.look).start != Self.transition(scene, look: newLook).start
+            } ?? false
         look = newLook
         if !startLayer(
-            scene, beat: rawBeat, now: now, gridTrusted: gridTrusted, rateOverride: rateOverride, forceRestart: forceRestart || changedBank)
+            scene, beat: rawBeat, now: now, gridTrusted: gridTrusted, rateOverride: rateOverride,
+            forceRestart: forceRestart || changedBank || retimed)
         {
             setLook(newLook)
         }
