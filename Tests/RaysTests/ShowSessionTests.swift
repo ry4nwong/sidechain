@@ -463,6 +463,182 @@ final class ShowSessionTests: XCTestCase {
         XCTAssertTrue(copy.name.hasPrefix("Saved "))
     }
 
+    // MARK: Variants of the EDM pads
+
+    func testAVariantGoesOnItsPadAndTakesOverWhenThatPadPlays() throws {
+        let session = makeSession(defaults: makeDefaults(bank: "club"))
+        XCTAssertEqual(session.sceneBank, .club)
+        XCTAssertEqual(session.variants(for: .ambra).count, 5)
+        XCTAssertEqual(session.variants(for: .aurora).count, 5)
+        let drops = session.variants(for: .respiro)
+        XCTAssertEqual(drops, EDMVariants.variants(for: .respiro))
+        XCTAssertEqual(session.variants(for: .chase), [], "Drop 2 has none")
+
+        // The pad is not playing: the variant is saved for it, and the show is left alone.
+        session.selectScene(.ambra)
+        engine.calls = []
+        session.useVariant(drops[1])
+        XCTAssertEqual(presets.scenes, [drops[1]])
+        XCTAssertTrue(engine.calls.isEmpty)
+        XCTAssertEqual(session.presetScene(.respiro), drops[1])
+        XCTAssertEqual(session.sceneTitle(.respiro), drops[1].name)
+
+        // The pad plays its variant from now on.
+        session.selectScene(.respiro)
+        XCTAssertEqual(session.activeCustomSceneID, drops[1].id)
+
+        // Another variant while it plays: it replaces the saved one and takes over.
+        engine.calls = []
+        session.useVariant(drops[3])
+        XCTAssertEqual(presets.scenes, [drops[3]], "one scene per pad")
+        XCTAssertEqual(session.activeCustomSceneID, drops[3].id)
+        XCTAssertFalse(engine.calls.isEmpty)
+        XCTAssertEqual(session.prefs.scene, .respiro)
+
+        // A variant of another pad while Drop plays: saved, the show untouched.
+        let build = try XCTUnwrap(session.variants(for: .aurora).first)
+        engine.calls = []
+        session.useVariant(build)
+        XCTAssertEqual(Set(presets.scenes.map(\.id)), [drops[3].id, build.id])
+        XCTAssertTrue(engine.calls.isEmpty)
+        XCTAssertEqual(session.activeCustomSceneID, drops[3].id)
+
+        // "Restore original preset" brings the factory Drop back.
+        session.resetPreset(.respiro)
+        XCTAssertEqual(presets.scenes.map(\.id), [build.id])
+        XCTAssertEqual(session.activeCustomSceneID, ClubSceneBank.scene(for: .respiro).id)
+    }
+
+    /// The show is stopped on Drop and another look is chosen: nothing starts, and Play brings back
+    /// the look chosen, not the one that was playing at the stop.
+    func testALookChosenWhileStoppedOnItsPadIsWhatPlayBringsBack() throws {
+        let session = makeSession(defaults: makeDefaults(bank: "club"))
+        let drops = session.variants(for: .respiro)
+        session.selectScene(.respiro)
+        let factory = ClubSceneBank.scene(for: .respiro)
+        XCTAssertEqual(session.activeCustomSceneID, factory.id)
+        // Stop, and the engine's snapshot has not caught up yet: it still reads as playing.
+        session.snapshot = playing(.respiro, look: factory)
+        session.stopShow()
+        XCTAssertFalse(session.snapshot.stopped, "the snapshot is a frame behind")
+
+        engine.calls = []
+        session.useVariant(drops[2])
+        XCTAssertEqual(presets.scenes, [drops[2]])
+        XCTAssertTrue(engine.calls.isEmpty, "a stopped show stays stopped, whatever the late snapshot says")
+        XCTAssertEqual(session.activeCustomSceneID, drops[2].id)
+
+        // The snapshot arrives; another look, still stopped.
+        var stopped = playing(.respiro, look: factory)
+        stopped.stopped = true
+        session.snapshot = stopped
+        session.useVariant(drops[4])
+        XCTAssertTrue(engine.calls.isEmpty)
+        XCTAssertEqual(session.activeCustomSceneID, drops[4].id)
+        session.useVariant(drops[2])
+
+        session.play()
+        XCTAssertEqual(engine.calls.count, 1)
+        XCTAssertTrue(engine.calls[0].contains(drops[2].name), "Play starts the look chosen: \(engine.calls)")
+
+        // Right after Play the snapshot still reads as stopped: a look chosen now goes to the engine,
+        // where the start is on its way.
+        XCTAssertTrue(session.snapshot.stopped)
+        engine.calls = []
+        session.useVariant(drops[3])
+        XCTAssertFalse(engine.calls.isEmpty, "the look reaches the start in flight")
+        XCTAssertEqual(session.activeCustomSceneID, drops[3].id)
+        session.stopShow()
+        session.useVariant(drops[2])
+        engine.calls = []
+        session.play()
+
+        // Stopped on Drop, a look for another pad: saved for it, and Play still brings Drop back.
+        engine.calls = []
+        let build = try XCTUnwrap(session.variants(for: .aurora).first)
+        session.useVariant(build)
+        XCTAssertTrue(engine.calls.isEmpty)
+        XCTAssertEqual(session.activeCustomSceneID, drops[2].id)
+        session.play()
+        XCTAssertTrue(engine.calls[0].contains(drops[2].name))
+    }
+
+    /// Going back to the original look while the show is stopped on the pad does not start the show
+    /// either: Play brings back the factory scene. The same holds for an edited House pad.
+    func testRestoringTheOriginalWhileStoppedOnThePadKeepsTheShowStopped() throws {
+        let session = makeSession(defaults: makeDefaults(bank: "club"))
+        let drop = try XCTUnwrap(session.variants(for: .respiro).first)
+        let factory = ClubSceneBank.scene(for: .respiro)
+        session.useVariant(drop)
+        session.selectScene(.respiro)
+        XCTAssertEqual(session.activeCustomSceneID, drop.id)
+        session.stopShow()
+
+        engine.calls = []
+        session.resetPreset(.respiro)
+        XCTAssertTrue(presets.scenes.isEmpty)
+        XCTAssertTrue(engine.calls.isEmpty, "a stopped show stays stopped")
+        XCTAssertEqual(session.activeCustomSceneID, factory.id)
+        // The engine's snapshot arrives: stopped. Play starts the factory Drop.
+        var stopped = playing(.respiro, look: drop)
+        stopped.stopped = true
+        session.snapshot = stopped
+        session.play()
+        XCTAssertEqual(engine.calls.count, 1)
+        XCTAssertTrue(engine.calls.first?.contains("look=\(factory.name) ") == true, "Play starts the factory Drop: \(engine.calls)")
+        session.snapshot = playing(.respiro, look: factory)
+
+        // While it plays, restoring starts the plain pad at once, as it always has.
+        session.useVariant(drop)
+        engine.calls = []
+        session.resetPreset(.respiro)
+        XCTAssertFalse(engine.calls.isEmpty)
+        XCTAssertEqual(session.activeCustomSceneID, factory.id)
+
+        // House: an edited pad, stopped, restored. Play starts the plain scene, with no look.
+        let house = makeSession()
+        let saved = CustomScene(name: "Saved", presetSlot: .chase, base: .chase)
+        presets.scenes = [saved]
+        house.selectScene(.chase)
+        XCTAssertEqual(house.activeCustomSceneID, saved.id)
+        house.stopShow()
+        engine.calls = []
+        house.resetPreset(.chase)
+        XCTAssertTrue(engine.calls.isEmpty)
+        XCTAssertNil(house.activeCustomSceneID)
+        XCTAssertEqual(house.prefs.scene, .chase)
+        var dark = playing(.chase, look: saved)
+        dark.stopped = true
+        house.snapshot = dark
+        house.play()
+        XCTAssertFalse(engine.calls.isEmpty, "Play starts the pad")
+        XCTAssertFalse(engine.calls.contains { $0.contains("Saved") }, "the edit is gone: \(engine.calls)")
+    }
+
+    func testAVariantIsOnlyTakenInTheEDMBankAndOnlyIfItIsOne() throws {
+        let drop = try XCTUnwrap(EDMVariants.variants(for: .respiro).first)
+        // In House the pads have no variants, and one handed over all the same is refused.
+        let house = makeSession()
+        XCTAssertEqual(house.variants(for: .respiro), [])
+        house.useVariant(drop)
+        XCTAssertTrue(presets.scenes.isEmpty)
+
+        let session = makeSession(defaults: makeDefaults(bank: "club"))
+        // Not a variant: a scene of the user's, even one dressed up as a pad of the bank.
+        session.useVariant(CustomScene(name: "Mine", presetSlot: .respiro, presetBank: .club, base: .respiro))
+        XCTAssertTrue(presets.scenes.isEmpty)
+        // A variant changed on the way is taken as it was written.
+        var renamed = drop
+        renamed.name = "Something else"
+        session.useVariant(renamed)
+        XCTAssertEqual(presets.scenes, [drop])
+        // Not while the editor is open: the draft is what plays.
+        presets.scenes = []
+        XCTAssertTrue(session.beginEditing())
+        session.useVariant(drop)
+        XCTAssertTrue(presets.scenes.isEmpty)
+    }
+
     func testResettingThePlayingPresetFallsBackToThePlainPad() {
         let session = makeSession()
         let saved = CustomScene(name: "Saved", presetSlot: .chase, base: .chase)

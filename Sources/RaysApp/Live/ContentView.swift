@@ -706,6 +706,23 @@ struct SceneGrid: View {
                     .contextMenu {
                         Button("Edit scene…") { model.editPreset(scene) }
                         Button("Make a personal copy…") { model.copyPreset(scene) }
+                        // Ready-made variants of the pad: choosing one saves it as the pad's scene.
+                        let variants = model.variants(for: scene)
+                        if !variants.isEmpty {
+                            Menu("Variants") {
+                                ForEach(variants) { variant in
+                                    Button {
+                                        model.useVariant(variant)
+                                    } label: {
+                                        if saved?.id == variant.id {
+                                            Label(variant.name, systemImage: "checkmark")
+                                        } else {
+                                            Text(verbatim: variant.name)
+                                        }
+                                    }
+                                }
+                            }
+                        }
                         if saved != nil {
                             Divider()
                             Button("Restore original preset…", role: .destructive) {
@@ -716,6 +733,38 @@ struct SceneGrid: View {
                 }
             }
             .frame(height: 112)
+            // Under each pad that has ready-made variants (Breakdown, Build and Drop of the EDM bank):
+            // which one the pad plays, in plain sight.
+            if bank.pads.contains(where: { !model.variants(for: $0).isEmpty }) {
+                HStack(spacing: 12) {
+                    ForEach(bank.pads, id: \.self) { scene in
+                        let variants = model.variants(for: scene)
+                        if variants.isEmpty {
+                            Color.clear.frame(maxWidth: .infinity).frame(height: 1)
+                        } else {
+                            let saved = store.preset(scene, bank: model.sceneBank)
+                            PadVariantPicker(
+                                pad: FactoryScenes.scene(for: scene, in: bank).name, variants: variants, saved: saved?.id
+                            ) { look in
+                                switch look {
+                                case let .variant(id):
+                                    if let variant = variants.first(where: { $0.id == id }) { model.useVariant(variant) }
+                                case .original:
+                                    if EDMVariants.current(variants, saved: saved?.id) == .own {
+                                        // The user's own edit of the pad would be lost: ask first, as the menu does.
+                                        presetToReset = scene; showResetConfirmation = true
+                                    } else {
+                                        // Back from a variant: nothing of the user's is lost.
+                                        model.resetPreset(scene)
+                                    }
+                                case .own: break
+                                }
+                            }
+                            .frame(maxWidth: .infinity)
+                        }
+                    }
+                }
+            }
         }
         .confirmationDialog("Restore the original preset?", isPresented: $showResetConfirmation) {
             Button("Restore original", role: .destructive) {
@@ -896,5 +945,40 @@ private struct ControlBarContent: View {
             onMaster: model.setMaster, onWhite: model.setWhiteLevel, onEnergy: model.setEnergy,
             onLevel: { model.setLevel(group: $0, $1) }, onOutput: model.toggleOutput,
             onBuild: model.setBuildDropHeld, onFlash: model.engine.setAccent)
+    }
+}
+
+/// Which look a pad plays, under the pad: the factory scene, one of its ready-made variants
+/// (`EDMVariants`) or the user's own edit. Choosing a variant puts it on the pad at once.
+struct PadVariantPicker: View {
+    /// The pad's factory name ("Drop"), cut from the front of the variants' names.
+    let pad: String
+    let variants: [CustomScene]
+    /// The scene saved for the pad, if any: a variant, or an edit of the user's.
+    let saved: UUID?
+    /// Called with what was chosen. Never with `.own`: that entry only says what plays.
+    let choose: (EDMVariants.Look) -> Void
+
+    var body: some View {
+        let current = EDMVariants.current(variants, saved: saved)
+        Dropdown(
+            options: EDMVariants.looks(variants, saved: saved),
+            selection: Binding(get: { current }, set: { look in if look != .own && look != current { choose(look) } }),
+            label: name,
+            title: String(localized: "Look of \(pad)")
+        )
+        .help("Try another look for this pad. The one you choose plays at once if the pad is playing, and Auto uses it too.")
+    }
+
+    private func name(_ look: EDMVariants.Look) -> String {
+        switch look {
+        case .original: return String(localized: "Original look")
+        case .own: return String(localized: "Your own edit")
+        case let .variant(id):
+            guard let variant = variants.first(where: { $0.id == id }) else { return "" }
+            // "Drop · Rainbow" under the Drop pad reads "Rainbow".
+            let prefix = pad + " · "
+            return variant.name.hasPrefix(prefix) ? String(variant.name.dropFirst(prefix.count)) : variant.name
+        }
     }
 }

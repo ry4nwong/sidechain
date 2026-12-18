@@ -571,11 +571,16 @@ public struct SceneProgram: Codable, Equatable, Sendable {
     /// How much of the original choreography stays under the tracks (0 = only the tracks).
     public var baseLevel: Double
     public var tracks: [ProgramTrack]
+    /// The scene reads right on any beat. Its tracks count from the beat grid and never from a bar
+    /// or from the press, and on a pad that waits for a downbeat (Drop) it starts at once instead.
+    /// Off in every program saved before this existed.
+    public var anyBeat: Bool
 
-    public init(baseLevel: Double = 0, tracks: [ProgramTrack] = []) {
+    public init(baseLevel: Double = 0, tracks: [ProgramTrack] = [], anyBeat: Bool = false) {
         version = Self.currentVersion
         self.baseLevel = baseLevel
         self.tracks = tracks
+        self.anyBeat = anyBeat
     }
 
     public var sanitized: SceneProgram {
@@ -603,11 +608,12 @@ public struct SceneProgram: Codable, Equatable, Sendable {
             }
         }
         tracks = list
+        anyBeat = (try? c.decodeIfPresent(Bool.self, forKey: .anyBeat)) ?? false
         self = sanitized
     }
 
     private struct Skip: Decodable {}
-    private enum CodingKeys: String, CodingKey { case version, baseLevel, tracks }
+    private enum CodingKeys: String, CodingKey { case version, baseLevel, tracks, anyBeat }
 }
 
 // MARK: - Musical starting points

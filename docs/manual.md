@@ -223,6 +223,13 @@ shows one color at a time, such as an LED rope. On a controller with six pads, t
 has no scene for play its nearest one: pads 1–2 Breakdown, pads 3 and 5 Build, pad 4 Drop 2, pad 6
 Drop.
 
+**Variants.** Right-click Breakdown, Build or Drop and choose one of five under **Variants** (Ocean,
+Sunset, Aurora, Candy and Spectrum for the Breakdown; Ladder, Heat, Runner, Pull and Sirens for the
+Build; Rainbow, Inferno, Acid, Storm and Half-time for the Drop). They use many more colors than the
+factory scenes and read right on any beat: nothing counts from a bar, and a Drop variant starts at once
+instead of waiting for a downbeat. The one you choose becomes the pad's scene, for you and for Auto, and
+takes over at once if the pad is playing; **Restore original preset** brings the factory scene back.
+
 Pick the bank above the scene buttons. The **+** next to them adds a bank of your own that starts from
 the House or EDM scenes; edit its pads like any other, and right-click it to rename or delete it.
 Changing bank doesn't start a scene or change the tempo. A new

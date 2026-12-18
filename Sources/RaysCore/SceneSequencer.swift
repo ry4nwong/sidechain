@@ -63,7 +63,8 @@ public struct SceneSequencer: Sendable {
     public var isRateLocked: Bool { pendingLayer?.lockedRate ?? layers.last?.lockedRate ?? false }
     /// Pending start waits for a downbeat (anchored scene) rather than the next beat.
     public var pendingIsDownbeat: Bool {
-        if case .downbeat = pendingLayer?.scene?.transition.start { return true }
+        guard let pending = pendingLayer, let scene = pending.scene else { return false }
+        if case .downbeat = Self.transition(scene, look: pending.look).start { return true }
         return false
     }
     public var isStopped: Bool { pendingLayer == nil && layers.last?.scene == nil }
@@ -121,9 +122,17 @@ public struct SceneSequencer: Sendable {
         rateOverride: Double? = nil, forceRestart: Bool = false
     ) {
         let changedBank = (look?.source.presetBank ?? .house) != (newLook?.source.presetBank ?? .house)
+        // A launch of this scene is queued and the new look lines up with the grid in another way
+        // (one waits for a downbeat, the other plays on any beat): the queued launch was timed for
+        // the old look, so it is made again for the new one.
+        let retimed =
+            pendingLayer.map { pending in
+                pending.scene == scene && Self.transition(scene, look: pending.look).start != Self.transition(scene, look: newLook).start
+            } ?? false
         look = newLook
         if !startLayer(
-            scene, beat: rawBeat, now: now, gridTrusted: gridTrusted, rateOverride: rateOverride, forceRestart: forceRestart || changedBank)
+            scene, beat: rawBeat, now: now, gridTrusted: gridTrusted, rateOverride: rateOverride,
+            forceRestart: forceRestart || changedBank || retimed)
         {
             setLook(newLook)
         }
@@ -289,7 +298,7 @@ public struct SceneSequencer: Sendable {
     public func patternBeat(beat rawBeat: Double) -> Double? {
         guard let layer = layers.last, let scene = layer.scene else { return nil }
         let beat = rawBeat.isFinite ? rawBeat : (lastBeat ?? 0)
-        return SceneLook.patternTime(scene, context(layer, beat: beat, energy: 0))
+        return SceneLook.patternTime(scene, context(layer, beat: beat, energy: 0), anyBeat: layer.look?.playsOnAnyBeat ?? false)
     }
 
     // MARK: Internals
@@ -298,12 +307,23 @@ public struct SceneSequencer: Sendable {
     /// for the next one: half a bar.
     public static let lateDropBeats = 2.0
 
+    /// Build and Drop count from where they were started, so pressing one again starts it again.
+    /// Not with a look that plays on any beat: it has nothing to count from.
     func isAnchored(_ scene: SceneID) -> Bool {
-        scene == .aurora || scene == .respiro
+        (scene == .aurora || scene == .respiro) && !(look?.playsOnAnyBeat ?? false)
+    }
+
+    /// How a change to `scene` lines up with the beat grid when it plays `look`. A look that plays
+    /// on any beat does not wait for a downbeat: on a pad that would, it starts on the press with the
+    /// same short fade.
+    static func transition(_ scene: SceneID, look: SceneLook?) -> SceneTransition {
+        let own = scene.transition
+        guard look?.playsOnAnyBeat == true, case .downbeat = own.start else { return own }
+        return SceneTransition(start: .immediate, fadeBeats: own.fadeBeats)
     }
 
     private func makeLayer(_ scene: SceneID, beat: Double, now: TimeInterval, gridTrusted: Bool, rateOverride: Double? = nil) -> Layer {
-        let tr = scene.transition
+        let tr = Self.transition(scene, look: look)
         var fadeStart = beat, anchor = beat + tr.fadeBeats
         if gridTrusted {
             switch tr.start {

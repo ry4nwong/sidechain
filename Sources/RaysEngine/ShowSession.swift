@@ -374,11 +374,66 @@ public final class ShowSession {
         return draft
     }
 
-    /// Deletes the bank's edit of a pad. If it was playing, the plain pad takes over.
+    /// The ready-made variants of a pad of the bank on screen (`EDMVariants`): only the EDM bank
+    /// itself has any.
+    public func variants(for slot: SceneID) -> [CustomScene] {
+        sceneBank == .club ? EDMVariants.variants(for: pad(for: slot)) : []
+    }
+
+    /// Puts a ready-made variant on its pad of the EDM bank, as that pad's saved scene: the same as
+    /// editing the pad into it and saving. If the pad is playing, the variant takes over without a new
+    /// start; if the show is stopped on that pad, the variant is what Play brings back, and nothing
+    /// starts here; otherwise it plays the next time the pad does, by hand or by Auto, which stays as
+    /// it is. Nothing happens in another bank, with a scene that is not a variant, or while the editor
+    /// is open.
+    public func useVariant(_ variant: CustomScene) {
+        guard editorBackup == nil, sceneBank == .club, let slot = variant.presetSlot,
+            let scene = EDMVariants.scene(id: variant.id), scene.presetSlot == slot
+        else { return }
+        // The pads of the EDM bank always play a look, the factory's or a saved one, under an id no
+        // other bank shares: this pad is the one the show is on when that look is the active one.
+        let current = activeCustomSceneID != nil && activeCustomSceneID == presetLook(slot)?.id
+        let saved = presets.upsert(scene)
+        guard current else { return }
+        // `showHeld` is the session's own record of Stop, Pause and the hold at launch, and every
+        // way to stop the engine goes through it. The engine's snapshot says the same only a frame
+        // later: right after Stop it still reads as playing, and applying the look then would start
+        // the show again; right after Play it still reads as stopped, and the look must reach the
+        // start that is on its way.
+        guard showHeld else {
+            applyCustomScene(saved)
+            return
+        }
+        // Stopped on this pad: the show stays stopped, and Play brings back the look chosen now
+        // instead of the one that was playing at the stop.
+        previewedCustom = saved
+        activeCustomSceneID = saved.id
+        defaults.set(saved.id.uuidString, forKey: DefaultsKey.customScene)
+        scheduleSave()
+    }
+
+    /// Deletes the bank's edit of a pad. If it was playing, the plain pad takes over. If the show is
+    /// stopped on it, the show stays stopped and Play brings back the plain pad.
     public func resetPreset(_ slot: SceneID) {
         guard let saved = presets.preset(pad(for: slot), bank: sceneBank) else { return }
         presets.delete(id: saved.id)
-        if activeCustomSceneID == saved.id { startPad(slot) }
+        guard activeCustomSceneID == saved.id else { return }
+        // `showHeld`, not the snapshot: see `useVariant`.
+        guard showHeld else {
+            startPad(slot)
+            return
+        }
+        // The pad's look now that the edit is gone: the factory's, or none for a plain House pad.
+        let original = presetLook(slot)
+        previewedCustom = original
+        activeCustomSceneID = original?.id
+        prefs.scene = pad(for: slot)
+        if let original {
+            defaults.set(original.id.uuidString, forKey: DefaultsKey.customScene)
+        } else {
+            defaults.removeObject(forKey: DefaultsKey.customScene)
+        }
+        scheduleSave()
     }
 
     public func deleteCustomScene(_ scene: CustomScene) {
