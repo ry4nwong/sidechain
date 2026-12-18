@@ -395,7 +395,12 @@ public final class ShowSession {
         let current = activeCustomSceneID != nil && activeCustomSceneID == presetLook(slot)?.id
         let saved = presets.upsert(scene)
         guard current else { return }
-        guard snapshot.stopped else {
+        // `showHeld` is the session's own record of Stop, Pause and the hold at launch, and every
+        // way to stop the engine goes through it. The engine's snapshot says the same only a frame
+        // later: right after Stop it still reads as playing, and applying the look then would start
+        // the show again; right after Play it still reads as stopped, and the look must reach the
+        // start that is on its way.
+        guard showHeld else {
             applyCustomScene(saved)
             return
         }

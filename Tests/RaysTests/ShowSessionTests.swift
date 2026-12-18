@@ -517,19 +517,41 @@ final class ShowSessionTests: XCTestCase {
         session.selectScene(.respiro)
         let factory = ClubSceneBank.scene(for: .respiro)
         XCTAssertEqual(session.activeCustomSceneID, factory.id)
-        var stopped = playing(.respiro, look: factory)
-        stopped.stopped = true
-        session.snapshot = stopped
+        // Stop, and the engine's snapshot has not caught up yet: it still reads as playing.
+        session.snapshot = playing(.respiro, look: factory)
+        session.stopShow()
+        XCTAssertFalse(session.snapshot.stopped, "the snapshot is a frame behind")
 
         engine.calls = []
         session.useVariant(drops[2])
         XCTAssertEqual(presets.scenes, [drops[2]])
-        XCTAssertTrue(engine.calls.isEmpty, "a stopped show stays stopped")
+        XCTAssertTrue(engine.calls.isEmpty, "a stopped show stays stopped, whatever the late snapshot says")
         XCTAssertEqual(session.activeCustomSceneID, drops[2].id)
+
+        // The snapshot arrives; another look, still stopped.
+        var stopped = playing(.respiro, look: factory)
+        stopped.stopped = true
+        session.snapshot = stopped
+        session.useVariant(drops[4])
+        XCTAssertTrue(engine.calls.isEmpty)
+        XCTAssertEqual(session.activeCustomSceneID, drops[4].id)
+        session.useVariant(drops[2])
 
         session.play()
         XCTAssertEqual(engine.calls.count, 1)
         XCTAssertTrue(engine.calls[0].contains(drops[2].name), "Play starts the look chosen: \(engine.calls)")
+
+        // Right after Play the snapshot still reads as stopped: a look chosen now goes to the engine,
+        // where the start is on its way.
+        XCTAssertTrue(session.snapshot.stopped)
+        engine.calls = []
+        session.useVariant(drops[3])
+        XCTAssertFalse(engine.calls.isEmpty, "the look reaches the start in flight")
+        XCTAssertEqual(session.activeCustomSceneID, drops[3].id)
+        session.stopShow()
+        session.useVariant(drops[2])
+        engine.calls = []
+        session.play()
 
         // Stopped on Drop, a look for another pad: saved for it, and Play still brings Drop back.
         engine.calls = []
