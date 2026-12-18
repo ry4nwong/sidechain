@@ -524,6 +524,22 @@ final class StillnessEngineTests: XCTestCase {
         }
     }
 
+    func testALookThatFollowsTheSceneIsNotLitByTheGlow() {
+        // A scene that is dark between its hits, and silence that begins in one of those dark moments.
+        let rig = makeRig(patch: laserPatch(), scene: hits([red, red, red]))
+        rig.engine.setLaserLook(LaserLook(name: "Follow", gate: .followScene, controls: [4: .fixed(12)]))
+        var lit: [UInt8] = []
+        for _ in 0..<7 { lit.append(laserBytes(frame(rig)).first ?? 255) }
+        XCTAssertTrue(lit.contains(225), "the look is lit on the hit")
+        XCTAssertEqual(lit.last, 0, "and dark with the scene, where the silence begins")
+
+        rig.engine.setStillInSilence(true)
+        rig.engine.setSilence(true)
+        var gates: [UInt8] = []
+        for _ in 0..<12 { gates.append(laserBytes(frame(rig)).first ?? 255) }
+        XCTAssertEqual(gates, Array(repeating: 0, count: 12), "the glow fading in does not open the laser")
+    }
+
     func testTheBenchAndASetupTestStillDriveTheLaser() {
         let rig = makeRig(patch: laserPatch(), scene: steady(red), node: true)
         rig.engine.setLaserLook(LaserLook(name: "Test", gate: .always, controls: [4: .fixed(12)]))

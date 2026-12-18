@@ -848,6 +848,9 @@ public final class LightEngine: @unchecked Sendable {
         guard cache.hasControls, showsRealPatch else { return [] }
         let playing = diagnostic || sequencer.targetScene != nil
         let heldStill = !diagnostic && stillness >= Self.stillLaserCutoff
+        // What the still glow adds to a group's brightness on its way in: a look that follows the
+        // scene must follow the scene, not the glow that silence fades in over a dark moment.
+        let glow = diagnostic || sequencer.targetScene == nil ? 0 : stillness * min(Self.stillLevel, stillPeak)
         for i in cache.controlProfiles.indices {
             guard let profile = cache.controlProfiles[i] else { continue }
             if let bench = laserBench {
@@ -875,7 +878,8 @@ public final class LightEngine: @unchecked Sendable {
             let scale = outputScale(group: cache.groups[i], diagnostic: diagnostic)
             let follows = diagnostic || look.gate == .followScene
             let lit =
-                playing && !heldStill && scale > 0 && !gate.blackout && (!follows || brightness > Self.laserFollowThreshold)
+                playing && !heldStill && scale > 0 && !gate.blackout
+                && (!follows || brightness - glow > Self.laserFollowThreshold)
             laserControls[i] = look.bytes(
                 profile: profile, beat: beat, energy: smoothedEnergy, sceneColor: laserColors[i], lit: lit)
         }
