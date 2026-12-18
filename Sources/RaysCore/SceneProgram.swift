@@ -425,6 +425,9 @@ public struct ProgramTrack: Codable, Equatable, Identifiable, Sendable {
     public var softFollowsEnergy: Bool
     /// Rise from 25 % to full over this many beats from the scene start (0 = off, Build-style).
     public var riseBeats: Int
+    /// When on, the track rests on its floor before the scene's anchored downbeat (Drop) instead of being
+    /// dark until it; its hits still start on the downbeat. No effect on a scene that is not anchored.
+    public var floorBeforeDownbeat: Bool
 
     public init(
         id: UUID = UUID(), name: String? = nil, sound: TrackSound = .free, enabled: Bool = true,
@@ -432,7 +435,7 @@ public struct ProgramTrack: Codable, Equatable, Identifiable, Sendable {
         target: TrackTarget = .all, motion: TrackMotion = .together, direction: TrackDirection = .forward,
         spread: Double = 0, attack: Double = 0.05, hold: Double = 0.05, release: Double = 0.45,
         floor: Double = 0, peak: Double = 1, color: TrackColor = .first, blend: TrackBlend = .max,
-        softFollowsEnergy: Bool = true, riseBeats: Int = 0
+        softFollowsEnergy: Bool = true, riseBeats: Int = 0, floorBeforeDownbeat: Bool = false
     ) {
         self.id = id
         self.name = name ?? sound.title
@@ -456,6 +459,7 @@ public struct ProgramTrack: Codable, Equatable, Identifiable, Sendable {
         self.blend = blend
         self.softFollowsEnergy = softFollowsEnergy
         self.riseBeats = riseBeats
+        self.floorBeforeDownbeat = floorBeforeDownbeat
     }
 
     public var stepCount: Int { stepsPerBeat * lengthBeats }
@@ -547,12 +551,13 @@ public struct ProgramTrack: Codable, Equatable, Identifiable, Sendable {
         blend = (try? c.decodeIfPresent(String.self, forKey: .blend)).flatMap(TrackBlend.init(rawValue:)) ?? d.blend
         softFollowsEnergy = (try? c.decodeIfPresent(Bool.self, forKey: .softFollowsEnergy)) ?? d.softFollowsEnergy
         riseBeats = (try? c.decodeIfPresent(Int.self, forKey: .riseBeats)) ?? 0
+        floorBeforeDownbeat = (try? c.decodeIfPresent(Bool.self, forKey: .floorBeforeDownbeat)) ?? false
         self = sanitized
     }
 
     private enum CodingKeys: String, CodingKey {
         case id, name, sound, enabled, stepsPerBeat, lengthBeats, steps, offset, target, motion, direction, spread
-        case attack, hold, release, floor, peak, color, blend, softFollowsEnergy, riseBeats
+        case attack, hold, release, floor, peak, color, blend, softFollowsEnergy, riseBeats, floorBeforeDownbeat
     }
 }
 

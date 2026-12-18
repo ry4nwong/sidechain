@@ -321,6 +321,104 @@ final class SceneProgramTests: XCTestCase {
         XCTAssertEqual(SceneLook.patternTime(.pulse, SceneContext(beat: 103, phrase: 0, energy: 0)), 103)
     }
 
+    /// A track that rests on its floor before the downbeat (`floorBeforeDownbeat`) shows that floor from
+    /// the moment Drop is started; its hits still wait for the anchored downbeat. Other tracks of the
+    /// same scene stay dark until it, and scenes that are not anchored do not change.
+    func testATrackCanRestOnItsFloorBeforeTheAnchoredDownbeat() {
+        func track(_ rests: Bool, steps: [Double] = [1, 0, 0, 1], floor: Double = 0.3, color: TrackColor = .first) -> ProgramTrack {
+            ProgramTrack(
+                stepsPerBeat: 1, lengthBeats: 4, steps: steps, target: .all, attack: 0, hold: 0, release: 0.5,
+                floor: floor, color: color, floorBeforeDownbeat: rests)
+        }
+        let dark = scene([track(false)], base: .respiro, slot: .respiro)
+        let glow = scene([track(true)], base: .respiro, slot: .respiro)
+        for phrase in [-64.0, -3.9, -1, -0.75, -0.2] {
+            XCTAssertEqual(peak(render(dark, beat: 103 + phrase, phrase: phrase).center), 0, "\(phrase): dark as before")
+            let f = render(glow, beat: 103 + phrase, phrase: phrase)
+            // Also at −1, where the pattern has a step: only the floor, the hits wait for the downbeat.
+            for c in f.left.rgb + f.center.rgb + f.right.rgb {
+                XCTAssertEqual(c.r, 0.3, accuracy: 1e-9, "\(phrase): the floor, in the track's colour")
+                XCTAssertEqual(c.g, 0); XCTAssertEqual(c.b, 0)
+            }
+            XCTAssertTrue((f.left.cob + f.center.cob + f.right.cob).allSatisfy { $0 == 0 })
+        }
+        // The hit rises out of the floor over the shortest attack and lands on the downbeat.
+        let edge = peak(render(glow, beat: 102.97, phrase: -0.03).center)
+        XCTAssertGreaterThan(edge, 0.3); XCTAssertLessThan(edge, 1)
+        XCTAssertLessThan(peak(render(dark, beat: 102.97, phrase: -0.03).center), edge)
+        // From the downbeat on the two play the same.
+        for phrase in [0.0, 0.1, 0.4, 1, 2.7, 3, 4, 11.25] {
+            XCTAssertEqual(render(glow, beat: 103 + phrase, phrase: phrase), render(dark, beat: 103 + phrase, phrase: phrase), "\(phrase)")
+        }
+        XCTAssertEqual(peak(render(glow, beat: 103, phrase: 0).center), 1, accuracy: 1e-9)
+
+        // Track by track: the one that rests glows, the other one is dark until the downbeat.
+        let both = scene([track(true, floor: 0.2, color: .first), track(false, floor: 0.5, color: .third)], base: .respiro, slot: .respiro)
+        let before = render(both, beat: 100, phrase: -3).center.rgb[0]
+        XCTAssertEqual(before.r, 0.2, accuracy: 1e-9); XCTAssertEqual(before.b, 0)
+        XCTAssertEqual(render(both, beat: 104.5, phrase: 1.5).center.rgb[0].b, 0.5, accuracy: 1e-9)
+
+        // No floor, nothing to rest on: dark, as a track without the switch.
+        let bare = scene([track(true, floor: 0)], base: .respiro, slot: .respiro)
+        XCTAssertEqual(peak(render(bare, beat: 102, phrase: -1).center), 0)
+
+        // A scene that does not count from a downbeat plays the same with or without it.
+        for base in SceneID.allCases where base != .respiro {
+            for beat in stride(from: -6.0, to: 9, by: 0.37) {
+                XCTAssertEqual(
+                    render(scene([track(true)], base: base), beat: beat, phrase: beat - 20),
+                    render(scene([track(false)], base: base), beat: beat, phrase: beat - 20), "\(base.rawValue) at \(beat)")
+            }
+        }
+    }
+
+    /// Scenes saved before `floorBeforeDownbeat` existed have no such key: they decode with it off and
+    /// keep the dark dip before the drop. The key round-trips, and a value that is not a Bool reads as off.
+    func testTracksSavedBeforeTheFloorCouldRestStillDecodeAndStayDarkBeforeTheDrop() throws {
+        let old = Data(
+            """
+            {"version":1,"scenes":[{"id":"6F1C2C0E-4C55-4E4B-9E43-2B7C1B8E2A12","name":"Drop mio","presetSlot":"respiro",
+              "base":"respiro","colors":[{"r":1,"g":0,"b":0},{"r":0,"g":1,"b":0},{"r":0,"g":0,"b":1}],"energy":0.7,
+              "subdivision":1,"warmth":1,"leftLevel":1,"centerLevel":1,"rightLevel":1,
+              "program":{"version":1,"baseLevel":0,"tracks":[
+                {"id":"0B4AF1E8-55B5-4C59-9A0B-7E0E0C2F7B11","name":"Floor","sound":"free","enabled":true,"stepsPerBeat":1,
+                 "lengthBeats":4,"steps":[0,0,0,0],"offset":0,
+                 "target":{"left":true,"center":true,"right":true,"color":true,"warm":false,
+                           "segments":[true,true,true,true,true,true],"cobs":[true,true,true]},
+                 "motion":"together","direction":"forward","spread":0,"attack":0.05,"hold":0.05,"release":0.45,
+                 "floor":0.12,"peak":1,"color":"second","blend":"max","softFollowsEnergy":true,"riseBeats":0},
+                {"id":"0B4AF1E8-55B5-4C59-9A0B-7E0E0C2F7B12","name":"Hits","sound":"kick","enabled":true,"stepsPerBeat":1,
+                 "lengthBeats":4,"steps":[1,0.5,1,0.5],"offset":0,
+                 "target":{"left":true,"center":true,"right":true,"color":true,"warm":false,
+                           "segments":[true,true,true,true,true,true],"cobs":[true,true,true]},
+                 "motion":"together","direction":"center","spread":0.04,"attack":0.04,"hold":0.12,"release":0.8,
+                 "floor":0,"peak":1,"color":"first","blend":"max","softFollowsEnergy":true,"riseBeats":0}]}}]}
+            """.utf8)
+        let saved = try XCTUnwrap(CustomSceneDocument.decode(old).first)
+        let tracks = try XCTUnwrap(saved.program?.tracks)
+        XCTAssertEqual(tracks.map(\.name), ["Floor", "Hits"])
+        XCTAssertEqual(tracks.map(\.floorBeforeDownbeat), [false, false])
+        XCTAssertEqual(tracks[0].floor, 0.12); XCTAssertEqual(tracks[1].steps, [1, 0.5, 1, 0.5])
+        XCTAssertEqual(peak(render(saved, beat: 102.5, phrase: -0.5).center), 0, "dark before its downbeat, as it was saved")
+        XCTAssertEqual(peak(render(saved, beat: 103, phrase: 0).center), 1, accuracy: 1e-9)
+        XCTAssertEqual(peak(render(saved, beat: 106.95, phrase: 3.95).center), 0.12, accuracy: 1e-9)
+
+        // Switched on, it is saved and read back, and the saved scene glows before its downbeat.
+        var edited = saved
+        edited.program?.tracks[0].floorBeforeDownbeat = true
+        let again = try XCTUnwrap(CustomSceneDocument.decode(CustomSceneDocument.encode([edited])).first)
+        XCTAssertEqual(again, edited.sanitized)
+        XCTAssertEqual(again.program?.tracks.map(\.floorBeforeDownbeat), [true, false])
+        XCTAssertEqual(peak(render(again, beat: 102.5, phrase: -0.5).center), 0.12, accuracy: 1e-9)
+
+        // A value that is not a Bool does not drop the track.
+        let odd = Data(
+            #"[{"name":"X","base":"respiro","program":{"tracks":[{"sound":"kick","floorBeforeDownbeat":"yes"}]}}]"#.utf8)
+        XCTAssertEqual(try XCTUnwrap(CustomSceneDocument.decode(odd).first).program?.tracks.map(\.floorBeforeDownbeat), [false])
+        XCTAssertFalse(ProgramTrack().floorBeforeDownbeat, "off unless asked for")
+        XCTAssertTrue(SceneID.allCases.allSatisfy { SceneProgram.starter(for: $0).tracks.allSatisfy { !$0.floorBeforeDownbeat } })
+    }
+
     // MARK: Editing helpers and starters
 
     func testResizeRotateAndQuickFillsKeepMusicalTimes() {

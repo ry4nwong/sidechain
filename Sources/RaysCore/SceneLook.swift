@@ -111,10 +111,14 @@ struct CompiledProgram: Sendable {
         var add: Bool
         var softFollowsEnergy: Bool
         var rise: Double
+        /// The floor stays lit before the anchored downbeat (`ProgramTrack.floorBeforeDownbeat`).
+        var restsOnFloor: Bool
     }
 
     let baseLevel: Double
     let tracks: [Track]
+    /// Some track rests on its floor before the anchored downbeat.
+    let restsOnFloor: Bool
 
     /// Emitter positions come from `rig` (`SpatialRig`), computed once per layout.
     init(_ program: SceneProgram, palette: [LightColor], rig: SpatialRig) {
@@ -122,6 +126,7 @@ struct CompiledProgram: Sendable {
         baseLevel = p.baseLevel
         let pal = palette.count >= 3 ? palette : palette + Array(repeating: LightColor(1, 1, 1), count: 3 - palette.count)
         tracks = p.tracks.compactMap { Self.compile($0, palette: pal, rig: rig) }
+        restsOnFloor = tracks.contains { $0.restsOnFloor }
     }
 
     private static func compile(_ t: ProgramTrack, palette: [LightColor], rig: SpatialRig) -> Track? {
@@ -177,7 +182,8 @@ struct CompiledProgram: Sendable {
             bounce: t.direction == .bounce, motion: t.motion, offset: t.offset,
             attack: t.attack, hold: t.hold, release: max(0.02, t.release),
             floor: t.floor, peak: t.peak, colors: colors, add: t.blend == .add,
-            softFollowsEnergy: t.softFollowsEnergy, rise: Double(t.riseBeats))
+            softFollowsEnergy: t.softFollowsEnergy, rise: Double(t.riseBeats),
+            restsOnFloor: t.floorBeforeDownbeat && t.floor > 0)
     }
 
     /// Envelope of one hit at relative time x (beats, 0 = the hit): attack ends on the hit, then hold and release.
@@ -194,19 +200,23 @@ struct CompiledProgram: Sendable {
         let minAttack = max(0.02, ctx.minAttack.isFinite ? ctx.minAttack : 0.06)
         let phrase = ctx.phrase.isFinite ? ctx.phrase : 0
         // Drop keeps its identity: dark dip before the anchored downbeat, tracks from the impact on.
+        // A track that rests on its floor shows that floor through the dip; only its hits wait.
         var gate = 1.0
         if scene == .respiro && phrase < 0 {
             let a = max(0.06, minAttack)
             gate = phrase < -a ? 0 : Choreography.s((phrase + a) / a)
         }
-        guard gate > 0 else { return }
+        guard gate > 0 || restsOnFloor else { return }
         for track in tracks {
+            let resting = gate < 1 && track.restsOnFloor
+            guard gate > 0 || resting else { continue }
             let a = max(track.attack, minAttack)
-            var gain = gate
+            var gain = resting ? 1 : gate
             if track.rise > 0 { gain *= 0.25 + 0.75 * Choreography.s(max(0, phrase) / track.rise) }
+            let hits = resting ? gate : 1
             for unit in track.units {
                 let (level, colorIndex) = Self.level(track, unit, time: time, attack: a, energy: energy)
-                let value = (track.floor + (track.peak - track.floor) * level) * gain
+                let value = (track.floor + (track.peak - track.floor) * level * hits) * gain
                 guard value > 0 else { continue }
                 // Element paths mutate in place; a frame in another group order is matched by id.
                 if unit.group < frame.groups.count && frame.groups[unit.group].id == unit.id {
