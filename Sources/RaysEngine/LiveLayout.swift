@@ -3,6 +3,9 @@ import Foundation
 /// A panel of the Live window. The raw values are stored in the saved layout: never rename them.
 public enum LivePanel: String, Codable, CaseIterable, Identifiable, Sendable {
     case tempo, stage, scenes, customScenes, performance
+    /// The laser's look, its readout and the door to the laser bench. In no preset: it starts hidden and
+    /// is added in Layout mode.
+    case laser
     public var id: String { rawValue }
 
     /// The performance panel holds the output switch, Build → Drop, Flash and Stop, so it can never be hidden.

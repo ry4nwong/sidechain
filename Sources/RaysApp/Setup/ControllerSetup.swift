@@ -103,11 +103,13 @@ struct ControllerSetup: View {
                 }
             }
 
+            StreamDeckSetup()
+
             Panel {
                 VStack(alignment: .leading, spacing: 10) {
                     SectionLabel("Beat source")
                     SegmentedChoice(
-                        options: [BeatSource.auto, .link, .xdj, .midiClock],
+                        options: [BeatSource.auto, .link, .xdj, .midiClock, .audio],
                         selection: Binding(get: { model.prefs.beatSource }, set: { model.setBeatSource($0) })
                     ) { source in
                         switch source {
@@ -115,9 +117,10 @@ struct ControllerSetup: View {
                         case .link: return String(localized: "Link only")
                         case .xdj: return String(localized: "Console")
                         case .midiClock: return String(localized: "MIDI Clock")
+                        case .audio: return String(localized: "Listen")
                         }
                     }
-                    .frame(width: 360)
+                    .frame(width: 450)
                     .help(
                         String(
                             localized:
@@ -126,6 +129,8 @@ struct ControllerSetup: View {
                     )
                     if model.prefs.beatSource == .midiClock {
                         MIDIClockStatus()
+                    } else if model.prefs.beatSource == .audio {
+                        AudioListenStatus()
                     } else if model.prefs.beatSource != .link {
                         HStack(spacing: 14) {
                             SegmentedChoice(
@@ -169,6 +174,207 @@ private struct XDJStatusText: View {
         let others = xdj.seenDecks.keys.sorted().map { "deck \($0)" }
         return others.isEmpty
             ? String(localized: "Waiting") : String(localized: "Waiting · seen: \(String(describing: others.joined(separator: ", ")))")
+    }
+}
+
+// MARK: - Listen (music played by this Mac)
+
+struct AudioListenStatus: View {
+    @EnvironmentObject private var model: AppModel
+
+    var body: some View {
+        AudioListenStatusBody(tap: model.audioTap)
+    }
+}
+
+/// Output and channel choice, level meter, the tempo heard and the two Listen settings. Observes
+/// the listener itself: its values change about ten times a second, and only this block should
+/// redraw then.
+private struct AudioListenStatusBody: View {
+    @EnvironmentObject private var model: AppModel
+    @ObservedObject var tap: AudioTapListener
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            pickers
+            HStack(spacing: 10) {
+                AudioLevelMeter(level: tap.level).frame(width: 260, height: 8)
+                Text(statusText).font(small).foregroundStyle(statusColor).lineLimit(1)
+            }
+            tempoLine
+            if let error = tap.error {
+                Text(error).font(note).foregroundStyle(Theme.warn).fixedSize(horizontal: false, vertical: true)
+            }
+            offsetSetting
+            energySetting
+            AutoScenesSetup(tap: tap)
+            Text(
+                String(
+                    localized:
+                        "RAYS hears what this Mac plays to the chosen output: no microphone and no cable. It finds the tempo and the beats in the music and keeps the lights on them, also when you move the tempo fader. Press R on the first beat of a bar so the lights count the bar with you. macOS asks once for permission to capture audio. If the meter stays empty while music plays, allow RAYS in System Settings › Privacy & Security › Screen & System Audio Recording, then choose Listen again."
+                )
+            )
+            .font(note).foregroundStyle(Theme.tertiary).fixedSize(horizontal: false, vertical: true)
+        }
+        .onAppear { tap.refreshDevices() }
+    }
+
+    private var pickers: some View {
+        HStack(spacing: 14) {
+            Picker(
+                "Audio output",
+                selection: Binding(
+                    get: { model.prefs.audioDeviceUID ?? "" }, set: { model.setAudioDevice($0.isEmpty ? nil : $0) })
+            ) {
+                Text("System output").tag("")
+                ForEach(tap.devices, id: \.uid) { device in Text(device.name).tag(device.uid) }
+                if let saved = model.prefs.audioDeviceUID, !tap.devices.contains(where: { $0.uid == saved }) {
+                    Text("Saved output · disconnected").tag(saved)
+                }
+            }
+            .labelsHidden().frame(width: 260)
+            Picker(
+                "Channels",
+                selection: Binding(get: { model.prefs.audioChannel }, set: { model.setAudioChannel($0) })
+            ) {
+                ForEach(pairs, id: \.self) { pair in
+                    Text("Channels \(String(describing: AudioTapListener.channelLabel(pair: pair)))").tag(pair)
+                }
+            }
+            .labelsHidden().frame(width: 150)
+            .help(
+                String(
+                    localized:
+                        "On a DJ controller, channels 1–2 are usually the master output and 3–4 the headphone cue."
+                )
+            )
+        }
+    }
+
+    /// "140.0 BPM · Locked".
+    private var tempoLine: some View {
+        HStack(spacing: 8) {
+            Text(tempoText).font(.system(size: 15, weight: .semibold)).monospacedDigit()
+                .foregroundStyle(tap.bpm == nil ? Theme.tertiary : Theme.text)
+            Text(lockText).font(small).foregroundStyle(lockColor)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private var offsetSetting: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            HStack(spacing: 10) {
+                Text("Lights earlier / later").font(small).frame(width: 150, alignment: .leading)
+                Slider(
+                    value: Binding(
+                        get: { model.prefs.audioOffsetMs }, set: { model.setAudioOffset(Self.snapped($0, to: 5)) }),
+                    in: Preferences.audioOffsetRange
+                )
+                .frame(width: 220)
+                .accessibilityLabel("Lights earlier or later")
+                .accessibilityValue(offsetText)
+                Text(offsetText).font(small).monospacedDigit().foregroundStyle(Theme.secondary)
+            }
+            Text("If the lights hit after the beat you hear, move this left. If they hit before it, move it right.")
+                .font(note).foregroundStyle(Theme.tertiary).fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private var energySetting: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            HStack(spacing: 10) {
+                Text("Music drives Energy").font(small).frame(width: 150, alignment: .leading)
+                Slider(
+                    value: Binding(
+                        get: { model.prefs.audioEnergyAmount }, set: { model.setAudioEnergyAmount(Self.snapped($0, to: 0.05)) }),
+                    in: 0...1
+                )
+                .frame(width: 220)
+                .accessibilityLabel("Music drives Energy")
+                .accessibilityValue(energyText)
+                Text(energyText).font(small).monospacedDigit().foregroundStyle(Theme.secondary)
+            }
+            Text(
+                "Loud bass pushes Energy up by itself, so a drop gets more intense and a breakdown calms down. Your Energy fader stays where you put it. Off: only the fader counts."
+            )
+            .font(note).foregroundStyle(Theme.tertiary).fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    /// Sliders move in steps without drawing a tick mark for each one.
+    private static func snapped(_ value: Double, to step: Double) -> Double { (value / step).rounded() * step }
+
+    /// Pairs of the output in use, and the saved pair even when that output does not have it.
+    private var pairs: [Int] {
+        let offered = tap.source?.pairs ?? 1
+        let count = max(1, offered, model.prefs.audioChannel + 1)
+        return Array(0..<count)
+    }
+
+    private var statusText: String {
+        guard tap.isRunning, let source = tap.source else { return String(localized: "Not listening") }
+        let channels = AudioTapListener.channelLabel(pair: source.pair)
+        let place = String(localized: "\(String(describing: source.deviceName)) · channels \(String(describing: channels))")
+        if !tap.isReceiving { return String(localized: "No audio arriving · \(String(describing: place))") }
+        if tap.level <= 0 { return String(localized: "Silence · \(String(describing: place))") }
+        return place
+    }
+
+    private var statusColor: Color {
+        guard tap.isRunning else { return Theme.secondary }
+        if !tap.isReceiving { return Theme.warn }
+        return tap.level > 0 ? Theme.good : Theme.secondary
+    }
+
+    private var tempoText: String {
+        guard let bpm = tap.bpm else { return String(localized: "— BPM") }
+        return String(format: String(localized: "%.1f BPM"), bpm)
+    }
+
+    private var lockText: String {
+        if tap.locked { return String(localized: "Locked") }
+        return tap.hearsSound ? String(localized: "Searching") : String(localized: "No signal")
+    }
+
+    private var lockColor: Color {
+        if tap.locked { return Theme.good }
+        return tap.hearsSound ? Theme.amber : Theme.secondary
+    }
+
+    private var offsetText: String {
+        let ms = Int(model.prefs.audioOffsetMs.rounded())
+        if ms == 0 { return String(localized: "On the beat") }
+        let size = String(abs(ms))
+        return ms < 0 ? String(localized: "\(size) ms earlier") : String(localized: "\(size) ms later")
+    }
+
+    /// "40 %", and how strong the music's bass is right now while the beat is locked.
+    private var energyText: String {
+        let percent = Int((model.prefs.audioEnergyAmount * 100).rounded())
+        if percent == 0 { return String(localized: "Off") }
+        // The percent sign stays out of the localized text: there it would be a format character.
+        let amount = "\(percent) %"
+        guard tap.locked else { return amount }
+        let now = "\(Int((tap.energy * 100).rounded())) %"
+        return String(localized: "\(amount) · music now \(now)")
+    }
+}
+
+/// Horizontal bar, 0…1.
+private struct AudioLevelMeter: View {
+    let level: Double
+
+    var body: some View {
+        GeometryReader { geo in
+            let filled = geo.size.width * CGFloat(min(1, max(0, level)))
+            ZStack(alignment: .leading) {
+                Capsule().fill(Color.white.opacity(0.08))
+                Capsule().fill(level > 0.95 ? Theme.warn : Theme.good).frame(width: filled)
+            }
+        }
+        .animation(.linear(duration: 0.1), value: level)
+        .accessibilityLabel("Audio level")
+        .accessibilityValue("\(String(describing: Int((level * 100).rounded()))) percent")
     }
 }
 

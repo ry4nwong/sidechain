@@ -1,7 +1,8 @@
 name: Lint
 
+# Manual only in this fork: start it from the Actions tab or with `gh workflow run lint.yml`.
 on:
-  pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -16,7 +17,7 @@ jobs:
           fetch-depth: 0
       - name: Lint changed Swift files
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha || 'origin/main' }}
         run: |
           files=$(git diff --name-only --diff-filter=AM "$BASE_SHA"...HEAD -- '*.swift')
           if [ -z "$files" ]; then echo "No Swift files changed."; exit 0; fi

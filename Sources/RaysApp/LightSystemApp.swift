@@ -19,6 +19,18 @@ struct LightSystemApp: App {
         .commands {
             CommandGroup(replacing: .newItem) {}
         }
+
+        // The laser bench: a second window, so the stage stays in view while a look is built. Opened
+        // from the Laser panel. Same model as the main window; the change-only snapshot is enough here.
+        Window("Laser bench", id: LaserBenchWindow.sceneID) {
+            LaserBenchWindow()
+                .environmentObject(delegate.model)
+                .environmentObject(delegate.model.controls)
+                .frame(minWidth: 780, minHeight: 520)
+                .preferredColorScheme(.dark)
+        }
+        .defaultSize(width: 860, height: 860)
+        .windowResizability(.contentMinSize)
     }
 }
 

@@ -166,7 +166,7 @@ final class RigLayoutTests: XCTestCase {
 
         let minimal = try JSONDecoder().decode(RigGroup.self, from: Data(#"{ "id" : "x" }"#.utf8))
         XCTAssertEqual(minimal, RigGroup(id: RigGroupID("x"), name: "x"))
-        let odd = #"{ "id" : "y", "shape" : "laser", "position" : { "x" : 0.2 }, "scale" : "big", "labelColor" : { "r" : 2 } }"#
+        let odd = #"{ "id" : "y", "shape" : "hologram", "position" : { "x" : 0.2 }, "scale" : "big", "labelColor" : { "r" : 2 } }"#
         let decoded = try JSONDecoder().decode(RigGroup.self, from: Data(odd.utf8))
         XCTAssertEqual(decoded.shape, .generic)
         XCTAssertEqual(decoded.position, StagePoint(x: 0.2, y: 0))
@@ -186,7 +186,7 @@ final class RigLayoutTests: XCTestCase {
         XCTAssertEqual(try decode(#"{ "kind" : "wash", "zones" : "grid", "columns" : 4 }"#).zones, .grid(columns: 4))
         XCTAssertNil(try decode(#"{ "kind" : "wash", "zones" : "grid" }"#).zones, "a grid needs columns")
         XCTAssertNil(try decode(#"{ "kind" : "bar", "zones" : "spiral" }"#).zones)
-        XCTAssertEqual(try decode(#"{ "kind" : "laser" }"#).kind, .generic, "unknown kinds from newer versions")
+        XCTAssertEqual(try decode(#"{ "kind" : "hologram" }"#).kind, .generic, "unknown kinds from newer versions")
         XCTAssertEqual(try decode("{}").kind, .generic)
 
         let grid = try encodedObject(FixtureAppearance(kind: .wash, zones: .grid(columns: 3)))

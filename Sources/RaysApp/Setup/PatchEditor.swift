@@ -35,7 +35,7 @@ struct PatchEditor: View {
         let nodeUniverses = Set(live.snapshot.network.target?.universes.map { Int($0.rawValue) } ?? [])
         VStack(alignment: .leading, spacing: 18) {
             if model.usingDefaultPatch {
-                Label("Test preset loaded at startup: confirm and save to use it.", systemImage: "exclamationmark.circle")
+                Label("Starting rig loaded at startup, not saved yet: confirm and save to use it.", systemImage: "exclamationmark.circle")
                     .font(small).foregroundStyle(Theme.warn)
             }
 
@@ -129,6 +129,12 @@ struct PatchEditor: View {
                     }
                     PresetRow(title: VarytecRig.fullRigTitle, lines: VarytecRig.fullRigInstructions) {
                         draft = VarytecRig.referenceRig(universe: nodeUniverse)
+                    }
+                    // Offered only when the laser's profile is installed (it ships in Profiles/).
+                    if library.profile(id: LaserRig.profileID) != nil {
+                        PresetRow(title: LaserRig.laserOnlyTitle, lines: LaserRig.laserOnlyInstructions) {
+                            draft = LaserRig.laserOnlyPatch(universe: nodeUniverse)
+                        }
                     }
                 }
                 .padding(.top, 8)

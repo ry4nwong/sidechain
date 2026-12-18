@@ -19,10 +19,11 @@ public struct FixtureLevels: Equatable, Sendable {
     /// Adapts to a profile's segment counts: averages when the fixture has fewer groups than the
     /// frame (e.g. a TRI 180 in the centre role), repeats when it has more.
     public func resampled(rgbCount: Int, cobCount: Int) -> FixtureLevels {
-        FixtureLevels(rgb: Self.resample(rgb, rgbCount, zero: .black) { list in
-            let n = Double(list.count)
-            return LightColor(list.map(\.r).reduce(0, +) / n, list.map(\.g).reduce(0, +) / n, list.map(\.b).reduce(0, +) / n)
-        }, cob: Self.resample(cob, cobCount, zero: 0) { $0.reduce(0, +) / Double($0.count) })
+        FixtureLevels(
+            rgb: Self.resample(rgb, rgbCount, zero: .black) { list in
+                let n = Double(list.count)
+                return LightColor(list.map(\.r).reduce(0, +) / n, list.map(\.g).reduce(0, +) / n, list.map(\.b).reduce(0, +) / n)
+            }, cob: Self.resample(cob, cobCount, zero: 0) { $0.reduce(0, +) / Double($0.count) })
     }
 
     static func resample<T>(_ src: [T], _ n: Int, zero: T, average: ([T]) -> T) -> [T] {
@@ -46,20 +47,29 @@ public struct FixtureLevels: Equatable, Sendable {
 ///   zeroes every light channel, white/COB included, whatever the fixture's internal dimmer curve.
 /// - `.blinder` and `.white` channels carry the COB level × scale; they are never boosted by RGB.
 /// - Strobe/program channels are `.ignore` and always 0. Channels a profile does not describe stay 0.
-/// - Blackout zeroes everything, constants included. Unknown profiles produce nothing.
+/// - `.control` channels (lasers) carry the fixture's control byte, or the channel's default `value`
+///   without one. They are never dimmed, but a `gate` control channel is 0 while the fixture's output
+///   scale is 0, so master = 0 (or a group fader at 0) switches the laser off.
+/// - Blackout zeroes everything, constants and controls included. Unknown profiles produce nothing.
 public enum DMXComposer {
-    public static func compose(patch: Patch, library: ProfileLibrary, levels: [FixtureLevels],
-                               scales: [Double], blackout: Bool) -> [PortAddress: [UInt8]] {
+    /// `controls` is index-aligned with `patch.fixtures`: one byte per channel of the fixture's profile
+    /// (see `LaserLook.bytes`), nil or missing for fixtures without control values.
+    public static func compose(
+        patch: Patch, library: ProfileLibrary, levels: [FixtureLevels],
+        scales: [Double], controls: [[UInt8]?] = [], blackout: Bool
+    ) -> [PortAddress: [UInt8]] {
         var universes: [PortAddress: [UInt8]] = [:]
         for u in patch.universes { universes[u] = [UInt8](repeating: 0, count: ArtNet.dmxSlots) }
         guard !blackout else { return universes }
         let lib = patch.library(base: library)
         for (index, fixture) in patch.fixtures.enumerated() {
             guard let profile = lib.profile(id: fixture.profileID), let pa = PortAddress(fixture.universe),
-                  (1...512).contains(fixture.address), fixture.address + profile.footprint - 1 <= 512,
-                  index < levels.count else { continue }
+                (1...512).contains(fixture.address), fixture.address + profile.footprint - 1 <= 512,
+                index < levels.count
+            else { continue }
             let scale = index < scales.count ? scales[index] : 0
-            let values = channelValues(profile: profile, levels: levels[index], scale: scale)
+            let fixtureControls = index < controls.count ? controls[index] : nil
+            let values = channelValues(profile: profile, levels: levels[index], scale: scale, controls: fixtureControls)
             for (offset, value) in values.enumerated() {
                 universes[pa]?[fixture.address - 1 + offset] = value
             }
@@ -68,17 +78,24 @@ public enum DMXComposer {
     }
 
     /// Convenience: one uniform colour per fixture, every fixture at `master`.
-    public static func compose(patch: Patch, library: ProfileLibrary, colors: [LightColor],
-                               master: Double, blackout: Bool) -> [PortAddress: [UInt8]] {
-        compose(patch: patch, library: library, levels: colors.map(FixtureLevels.init(uniform:)),
-                scales: Array(repeating: master, count: colors.count), blackout: blackout)
+    public static func compose(
+        patch: Patch, library: ProfileLibrary, colors: [LightColor],
+        master: Double, blackout: Bool
+    ) -> [PortAddress: [UInt8]] {
+        compose(
+            patch: patch, library: library, levels: colors.map(FixtureLevels.init(uniform:)),
+            scales: Array(repeating: master, count: colors.count), blackout: blackout)
     }
 
     public static func channelValues(profile: FixtureProfile, color: LightColor, master: Double) -> [UInt8] {
         channelValues(profile: profile, levels: FixtureLevels(uniform: color), scale: master)
     }
 
-    public static func channelValues(profile: FixtureProfile, levels raw: FixtureLevels, scale rawScale: Double) -> [UInt8] {
+    /// `controls`: one byte per profile channel, read only for `.control` channels; a missing byte (nil or
+    /// a shorter list) means the channel's default `value`.
+    public static func channelValues(
+        profile: FixtureProfile, levels raw: FixtureLevels, scale rawScale: Double, controls: [UInt8]? = nil
+    ) -> [UInt8] {
         let scale = clamp01(rawScale)
         let levels = raw.isFinite ? raw : .off
         let segments = profile.channelSegments
@@ -96,7 +113,8 @@ public enum DMXComposer {
             return clamp01(lv.cob[seg])
         }
         func byte(_ x: Double) -> UInt8 { UInt8((clamp01(x) * scale * 255).rounded()) }
-        return zip(profile.channels, segments).map { ch, seg in
+        return zip(profile.channels, segments).enumerated().map { index, pair in
+            let (ch, seg) = pair
             switch ch.kind {
             case .dimmer: return scale > 0 ? 255 : 0
             case .red: return byte(color(seg).r)
@@ -106,6 +124,10 @@ public enum DMXComposer {
             case .white, .blinder: return byte(cob(seg))
             case .constant: return ch.value
             case .ignore: return 0
+            case .control:
+                if ch.gate == true, scale <= 0 { return 0 }
+                if let controls, index < controls.count { return controls[index] }
+                return ch.value
             }
         }
     }

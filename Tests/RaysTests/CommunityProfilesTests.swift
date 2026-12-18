@@ -78,6 +78,8 @@ final class CommunityProfilesTests: XCTestCase {
             "varytec.event-par-ip65-4ch": par, "varytec.event-par-ip65-7ch": par, "varytec.event-par-ip65-9ch": par,
             "varytec.pad7-rgbwa-5ch": par, "varytec.pad7-rgbwa-6ch": par, "varytec.pad7-rgbwa-9ch": par,
             "varytec.pad7-rgbwauv-10ch": par, "varytec.pad7-rgbwauv-6ch": par, "varytec.pad7-rgbwauv-7ch": par,
+            "ehaho.l2600-6ch": FixtureAppearance(kind: .spot),
+            "ehaho.l2600-34ch": FixtureAppearance(kind: .laser),
         ]
         let all = ProfileLibrary.builtIn + ProfileLibrary.loadProfiles(in: profilesDirectory).profiles
         let listed = all.filter { !$0.id.hasPrefix("ofl.") }
@@ -100,6 +102,8 @@ final class CommunityProfilesTests: XCTestCase {
             XCTAssertEqual(full.count, profile.footprint, profile.id)
             for (i, ch) in profile.channels.enumerated() {
                 if ch.kind == .ignore { XCTAssertEqual(full[i], 0, "\(profile.id) ch \(i + 1)") }
+                // A control channel sends its default, whatever the scene asks for.
+                if ch.kind == .control { XCTAssertEqual(full[i], ch.value, "\(profile.id) ch \(i + 1)") }
                 if [.dimmer, .red, .green, .blue, .white].contains(ch.kind) {
                     XCTAssertGreaterThan(full[i], 0, "\(profile.id) ch \(i + 1) \(ch.kind)")
                 }

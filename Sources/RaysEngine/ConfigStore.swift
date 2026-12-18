@@ -1,18 +1,29 @@
 import Foundation
 import RaysOutput
+import RaysTempo
 import RaysCore
 import RaysControl
 
-/// Which output driver the engine uses and each driver's settings. Old preferences
-/// (no `output` key) keep Art-Net.
+/// Which output driver the engine uses and each driver's settings.
+///
+/// A fresh install starts on the Open DMX cable (`startingDriverID`). Saved preferences keep the
+/// driver they name, Art-Net included: the id is always written. Preferences without a driver id
+/// (no `output` key, written before drivers could be chosen) get the starting driver as well.
+/// `OutputDriverRegistry.defaultDriverID` is something else: the driver built for an id nobody knows.
 public struct OutputSettings: Codable, Equatable, Sendable {
-    public var driverID = OutputDriverRegistry.defaultDriverID
+    /// The driver of a fresh install: the USB-to-DMX cable (FTDI) this fork is used with.
+    public static let startingDriverID = OpenDMXDriver.driverID
+
+    public var driverID = OutputSettings.startingDriverID
     public var sacn = SACNDriver.Configuration()
     public var dmxUSBPro = DMXUSBProDriver.Configuration()
+    /// Open DMX cable (FTDI). Only written to the file once it differs from the defaults, so
+    /// settings that never used the cable keep the keys they had.
+    public var openDMX = OpenDMXDriver.Configuration()
 
     public init() {}
 
-    enum CodingKeys: String, CodingKey { case driverID, sacn, dmxUSBPro }
+    enum CodingKeys: String, CodingKey { case driverID, sacn, dmxUSBPro, openDMX }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -20,22 +31,34 @@ public struct OutputSettings: Codable, Equatable, Sendable {
         driverID = (try? c.decodeIfPresent(String.self, forKey: .driverID)) ?? d.driverID
         sacn = (try? c.decodeIfPresent(SACNDriver.Configuration.self, forKey: .sacn)) ?? d.sacn
         dmxUSBPro = (try? c.decodeIfPresent(DMXUSBProDriver.Configuration.self, forKey: .dmxUSBPro)) ?? d.dmxUSBPro
+        openDMX = (try? c.decodeIfPresent(OpenDMXDriver.Configuration.self, forKey: .openDMX)) ?? d.openDMX
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(driverID, forKey: .driverID)
+        try c.encode(sacn, forKey: .sacn)
+        try c.encode(dmxUSBPro, forKey: .dmxUSBPro)
+        if openDMX != OpenDMXDriver.Configuration() { try c.encode(openDMX, forKey: .openDMX) }
     }
 
     /// Registry with every driver the app offers, configured from these settings.
     public var registry: OutputDriverRegistry {
         var r = OutputDriverRegistry.builtIn
-        let sacn = self.sacn, usb = self.dmxUSBPro
+        let sacn = self.sacn, usb = self.dmxUSBPro, cable = self.openDMX
         r.register(.init(id: SACNDriver.driverID, name: "sACN (E1.31)") { SACNDriver(transport: $0, interfaces: $1, configuration: sacn) })
         r.register(.init(id: DMXUSBProDriver.driverID, name: "ENTTEC DMX USB Pro") { _, _ in DMXUSBProDriver(configuration: usb) })
+        r.register(.init(id: OpenDMXDriver.driverID, name: "Open DMX cable (FTDI)") { _, _ in OpenDMXDriver(configuration: cable) })
         return r
     }
 }
 
 /// Ableton Link is always active. Auto/xdj adds the bundled Beat Link master follower;
-/// midiClock follows MIDI beat clock from any MIDI input (off unless chosen).
+/// midiClock follows MIDI beat clock from any MIDI input (off unless chosen);
+/// audio ("Listen") follows the music this Mac plays to an audio output: the beat source of a
+/// fresh install (`Preferences.beatSource`), and what a missing or unknown saved value becomes.
 public enum BeatSource: String, Codable, CaseIterable, Sendable {
-    case auto, link, xdj, midiClock
+    case auto, link, xdj, midiClock, audio
 
     /// Sources that run the Pro DJ Link (Beat Link) listener.
     public var usesProDJLink: Bool { self == .auto || self == .xdj }
@@ -51,14 +74,108 @@ public struct Preferences: Codable, Equatable, Sendable {
     public var preferredNodeIdentity: String?
     public var manualIP: String?
     public var startStopSync = false
-    public var beatSource: BeatSource = .auto
+    /// Fresh installs listen to the music (rekordbox with a controller sends no tempo). A saved
+    /// source is kept, "auto" included: the value is always written.
+    public var beatSource: BeatSource = .audio
     public var xdjDeck = 0
     /// Restore output after discovery on launch. Old preferences remain preview-only until enabled.
     public var outputEnabled = false
     public var blackout = false
     public var output = OutputSettings()
+    /// "Listen": UID of the audio output whose music is followed. Nil follows the system output.
+    public var audioDeviceUID: String?
+    /// "Listen": which channel pair of that output is heard. 0 = channels 1–2 (the master output
+    /// of a DJ controller), 1 = channels 3–4 (usually the headphone cue), and so on.
+    public var audioChannel: Int {
+        get { storedAudioChannel ?? 0 }
+        set { storedAudioChannel = Self.audioChannels.contains(newValue) && newValue != 0 ? newValue : nil }
+    }
+    /// Nil for channels 1–2, so preferences that never used another pair are written without the key.
+    private var storedAudioChannel: Int?
+    /// Channel pairs that can be saved (up to 64 channels).
+    public static let audioChannels = 0...31
+    /// "Listen": moves the lights against the beats heard, in milliseconds. Positive = lights later,
+    /// negative = lights earlier (for the delay of the DMX output, or of the speakers). 0 by default.
+    public var audioOffsetMs: Double {
+        get { storedAudioOffsetMs ?? 0 }
+        set {
+            let limited = newValue.isFinite ? min(max(newValue, Self.audioOffsetRange.lowerBound), Self.audioOffsetRange.upperBound) : 0
+            storedAudioOffsetMs = limited == 0 ? nil : limited
+        }
+    }
+    /// Nil at 0, so preferences that never moved the offset are written without the key.
+    private var storedAudioOffsetMs: Double?
+    public static let audioOffsetRange = AudioBeatFollower.offsetRange
+    /// "Listen": how far the music's bass energy pushes Energy above the fader, 0…1. 0 = off.
+    public var audioEnergyAmount: Double {
+        get { storedAudioEnergyAmount ?? Self.defaultAudioEnergyAmount }
+        set {
+            let limited = newValue.isFinite ? min(max(newValue, 0), 1) : Self.defaultAudioEnergyAmount
+            storedAudioEnergyAmount = limited == Self.defaultAudioEnergyAmount ? nil : limited
+        }
+    }
+    /// Nil at the default, so the key is only written once the user chose another amount.
+    private var storedAudioEnergyAmount: Double?
+    public static let defaultAudioEnergyAmount = 0.4
+    /// Auto: the music picks the scene (see `AutoScenes`). Off until the user turns it on.
+    public var autoScenes: Bool {
+        get { storedAutoScenes ?? false }
+        set { storedAutoScenes = newValue ? true : nil }
+    }
+    /// Nil while off, so preferences that never used Auto are written without the key.
+    private var storedAutoScenes: Bool?
+    /// Auto: the pad of the selected bank that each level plays.
+    public var autoScenePads: AutoScenePads {
+        get { storedAutoScenePads ?? AutoScenePads() }
+        set { storedAutoScenePads = newValue == AutoScenePads() ? nil : newValue }
+    }
+    /// Nil at the default pads (1, 3 and 6), so the key is only written once another pad was chosen.
+    private var storedAutoScenePads: AutoScenePads?
+    /// Auto: where "Medium" and "Drop" begin on the scale of the music's bass energy.
+    public var autoThresholds: AutoThresholds {
+        get { storedAutoThresholds ?? AutoThresholds() }
+        set { storedAutoThresholds = newValue == AutoThresholds() ? nil : newValue }
+    }
+    /// Nil at the default thresholds, so the key is only written once one was moved.
+    private var storedAutoThresholds: AutoThresholds?
+    /// Stream Deck: use a connected Stream Deck MK.2. On unless the user turns it off.
+    public var streamDeckEnabled: Bool {
+        get { storedStreamDeckEnabled ?? true }
+        set { storedStreamDeckEnabled = newValue ? nil : false }
+    }
+    /// Nil while on, so preferences that never turned the deck off are written without the key.
+    private var storedStreamDeckEnabled: Bool?
+    /// Stream Deck: brightness of the keys in percent, 10…100.
+    public var streamDeckBrightness: Int {
+        get { storedStreamDeckBrightness ?? Self.defaultStreamDeckBrightness }
+        set {
+            let range = Self.streamDeckBrightnessRange
+            let limited = min(max(newValue, range.lowerBound), range.upperBound)
+            storedStreamDeckBrightness = limited == Self.defaultStreamDeckBrightness ? nil : limited
+        }
+    }
+    /// Nil at the default, so the key is only written once the user chose another brightness.
+    private var storedStreamDeckBrightness: Int?
+    public static let defaultStreamDeckBrightness = 70
+    /// Never below 10 %: darker keys cannot be read and look like a deck that is off.
+    public static let streamDeckBrightnessRange = 10...100
 
     public init() {}
+
+    /// Listed by hand because the `stored…` values are saved under the names of their public
+    /// properties. A value without a case here would be neither saved nor loaded.
+    enum CodingKeys: String, CodingKey {
+        case scene, master, energy, subdivision, preferredNodeIdentity, manualIP, startStopSync, beatSource, xdjDeck
+        case outputEnabled, blackout, output, audioDeviceUID
+        case storedAudioChannel = "audioChannel"
+        case storedAudioOffsetMs = "audioOffsetMs"
+        case storedAudioEnergyAmount = "audioEnergyAmount"
+        case storedAutoScenes = "autoScenes"
+        case storedAutoScenePads = "autoScenePads"
+        case storedAutoThresholds = "autoThresholds"
+        case storedStreamDeckEnabled = "streamDeckEnabled"
+        case storedStreamDeckBrightness = "streamDeckBrightness"
+    }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -76,6 +193,16 @@ public struct Preferences: Codable, Equatable, Sendable {
         outputEnabled = (try? c.decodeIfPresent(Bool.self, forKey: .outputEnabled)) ?? d.outputEnabled
         blackout = (try? c.decodeIfPresent(Bool.self, forKey: .blackout)) ?? d.blackout
         output = (try? c.decodeIfPresent(OutputSettings.self, forKey: .output)) ?? d.output
+        let device = try? c.decodeIfPresent(String.self, forKey: .audioDeviceUID)
+        audioDeviceUID = device?.isEmpty == false ? device : nil
+        audioChannel = (try? c.decodeIfPresent(Int.self, forKey: .storedAudioChannel)) ?? d.audioChannel
+        audioOffsetMs = (try? c.decodeIfPresent(Double.self, forKey: .storedAudioOffsetMs)) ?? d.audioOffsetMs
+        audioEnergyAmount = (try? c.decodeIfPresent(Double.self, forKey: .storedAudioEnergyAmount)) ?? d.audioEnergyAmount
+        autoScenes = (try? c.decodeIfPresent(Bool.self, forKey: .storedAutoScenes)) ?? d.autoScenes
+        autoScenePads = (try? c.decodeIfPresent(AutoScenePads.self, forKey: .storedAutoScenePads)) ?? d.autoScenePads
+        autoThresholds = (try? c.decodeIfPresent(AutoThresholds.self, forKey: .storedAutoThresholds)) ?? d.autoThresholds
+        streamDeckEnabled = (try? c.decodeIfPresent(Bool.self, forKey: .storedStreamDeckEnabled)) ?? d.streamDeckEnabled
+        streamDeckBrightness = (try? c.decodeIfPresent(Int.self, forKey: .storedStreamDeckBrightness)) ?? d.streamDeckBrightness
     }
 }
 
@@ -126,7 +253,7 @@ public struct ConfigStore: Sendable {
     public var controllersDirectory: URL { directory.appendingPathComponent("Controllers", isDirectory: true) }
     public var midiURL: URL { directory.appendingPathComponent("midi.json") }
 
-    /// False on a fresh machine: the app then shows the unconfirmed TRI 180 test preset without saving it.
+    /// False on a fresh machine: `launchPatch(library:)` then saves the starting rig, unconfirmed.
     public var hasSavedPatch: Bool { FileManager.default.fileExists(atPath: patchURL.path) }
 
     public func loadMIDIMap() -> MIDIMap {
@@ -162,6 +289,22 @@ public struct ConfigStore: Sendable {
     }
 
     public func savePreferences(_ prefs: Preferences) throws { try write(prefs, to: preferencesURL) }
+
+    /// Laser looks and their pad assignments, next to `show.json`.
+    public var laserURL: URL { directory.appendingPathComponent("laser.json") }
+
+    public func loadLaserSettings() -> LaserSettings {
+        var issue: String?
+        return loadLaserSettings(issue: &issue)
+    }
+
+    /// A missing `laser.json` gives the starter looks. One that exists and cannot be decoded is copied
+    /// aside first and reported through `issue`, so the next save cannot silently destroy the user's looks.
+    public func loadLaserSettings(issue: inout String?) -> LaserSettings {
+        decodeKeepingUnreadable(LaserSettings.self, from: laserURL, issue: &issue) ?? LaserSettings()
+    }
+
+    public func saveLaserSettings(_ settings: LaserSettings) throws { try write(settings, to: laserURL) }
 
     /// Decodes `url`. A missing file returns nil quietly; a file that exists but does not decode is
     /// preserved with `preserveUnreadable(_:)` and described in `issue`, then nil is returned.

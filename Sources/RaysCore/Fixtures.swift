@@ -4,6 +4,9 @@ import RaysOutput
 /// Meaning of one DMX channel of a fixture profile.
 public enum ChannelKind: String, Codable, CaseIterable, Sendable {
     case dimmer, red, green, blue, white, blinder, amber, constant, ignore
+    /// A channel RAYS does not compute from the scene's light (a laser's pattern, zoom, rotation…): its
+    /// byte comes from the fixture's control values (a `LaserLook`), or `value` when there are none.
+    case control
 
     public var label: String {
         switch self {
@@ -16,24 +19,102 @@ public enum ChannelKind: String, Codable, CaseIterable, Sendable {
         case .amber: return String(localized: "Amber")
         case .constant: return String(localized: "Fixed value")
         case .ignore: return String(localized: "Unused (0)")
+        case .control: return String(localized: "Control")
         }
     }
 }
 
+/// A span of values of one channel and what it does ("192–223: Clockwise, slow to fast"), for the labels
+/// of the laser bench. Never read when composing DMX.
+public struct ChannelRange: Codable, Hashable, Sendable {
+    public var from: UInt8
+    public var to: UInt8
+    public var label: String
+
+    public init(from: UInt8, to: UInt8, label: String) {
+        self.from = from
+        self.to = to
+        self.label = label
+    }
+}
+
 /// One DMX channel of a fixture profile.
+///
+/// `name`, `ranges` and `gate` are optional and omitted from JSON when nil (synthesized `Codable`), so
+/// profiles written before they existed encode exactly as before and their patch fingerprints stay identical.
 public struct ChannelDefinition: Codable, Hashable, Sendable {
     public var kind: ChannelKind
-    /// Only used by `.constant` (e.g. shutter open). Everything else is computed.
+    /// The byte of a `.constant` channel (e.g. shutter open) and the default byte of a `.control` channel.
+    /// Everything else is computed.
     public var value: UInt8
     /// Optional explicit pixel/COB index. When nil (the default, omitted from JSON so existing
     /// fingerprints stay identical) the index is the channel's occurrence order for its kind:
     /// the 2nd red channel belongs to RGB segment 1, the 3rd blinder channel is COB 2.
     public var segment: Int?
+    /// What the channel does ("Rotation"), for the laser bench. A label only.
+    public var name: String?
+    /// What each span of values does, for the laser bench. Labels only.
+    public var ranges: [ChannelRange]?
+    /// true for a `.control` channel that switches the fixture's output on and off: it is forced to 0
+    /// whenever the fixture is dark (output scale 0, laser look not lit).
+    public var gate: Bool?
 
-    public init(_ kind: ChannelKind, value: UInt8 = 0, segment: Int? = nil) {
+    public init(
+        _ kind: ChannelKind, value: UInt8 = 0, segment: Int? = nil, name: String? = nil, ranges: [ChannelRange]? = nil,
+        gate: Bool? = nil
+    ) {
         self.kind = kind
         self.value = value
         self.segment = segment
+        self.name = name
+        self.ranges = ranges
+        self.gate = gate
+    }
+}
+
+/// The channels of one layer of a laser, as 1-based channel numbers of the profile.
+public struct LaserLayerMap: Codable, Hashable, Sendable {
+    public var power: Int
+    public var group: Int?
+    public var pattern: Int
+    public var zoom: Int?
+    public var rotation: Int?
+    public var moveX: Int?
+    public var moveY: Int?
+    public var color: Int?
+
+    public init(
+        power: Int, group: Int? = nil, pattern: Int, zoom: Int? = nil, rotation: Int? = nil, moveX: Int? = nil,
+        moveY: Int? = nil, color: Int? = nil
+    ) {
+        self.power = power; self.group = group; self.pattern = pattern; self.zoom = zoom
+        self.rotation = rotation; self.moveX = moveX; self.moveY = moveY; self.color = color
+    }
+}
+
+/// One fixed colour of a laser's colour channel: the value that selects it and how it looks.
+public struct LaserColorOption: Codable, Hashable, Sendable {
+    public var value: UInt8
+    public var name: String
+    public var r: Double
+    public var g: Double
+    public var b: Double
+
+    public init(value: UInt8, name: String, r: Double, g: Double, b: Double) {
+        self.value = value; self.name = name; self.r = r; self.g = g; self.b = b
+    }
+}
+
+/// Which channels of a laser profile mean what (the optional `"laser"` key): one entry per layer plus
+/// the table of fixed colours. Used to follow the scene's colour (`ControlSetting.sceneColor`) and to
+/// draw a stand-in on the stage (`states(bytes:)`). Never changes a DMX value by itself.
+public struct LaserMap: Codable, Hashable, Sendable {
+    public var layers: [LaserLayerMap]
+    public var colors: [LaserColorOption]
+
+    public init(layers: [LaserLayerMap], colors: [LaserColorOption]) {
+        self.layers = layers
+        self.colors = colors
     }
 }
 
@@ -66,18 +147,22 @@ public struct FixtureProfile: Codable, Hashable, Identifiable, Sendable {
     /// Optional drawing appearance (`"visual"` key); nil = inferred from the channels, see `appearance`.
     /// Not part of the patch fingerprint: it never changes which DMX channel means what.
     public var visual: FixtureAppearance?
+    /// Optional laser channel map (`"laser"` key), see `LaserMap`. Not part of the patch fingerprint.
+    public var laser: LaserMap?
 
     public init(
         id: String, name: String, manufacturer: String = "Generico", mode: String = "", isGeneric: Bool = true,
-        isVerified: Bool = false, notes: String = "", channels: [ChannelDefinition], visual: FixtureAppearance? = nil
+        isVerified: Bool = false, notes: String = "", channels: [ChannelDefinition], visual: FixtureAppearance? = nil,
+        laser: LaserMap? = nil
     ) {
         self.id = id; self.name = name; self.manufacturer = manufacturer; self.mode = mode
         self.isGeneric = isGeneric; self.isVerified = isVerified; self.notes = notes; self.channels = channels
         self.visual = visual
+        self.laser = laser
     }
 
-    /// Same required keys as before `visual` existed; a malformed `visual` is dropped instead of
-    /// failing the profile (and a patch that embeds it).
+    /// Same required keys as before `visual` and `laser` existed; a malformed `visual` or `laser` is
+    /// dropped instead of failing the profile (and a patch that embeds it).
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         id = try c.decode(String.self, forKey: .id)
@@ -89,19 +174,23 @@ public struct FixtureProfile: Codable, Hashable, Identifiable, Sendable {
         notes = try c.decode(String.self, forKey: .notes)
         channels = try c.decode([ChannelDefinition].self, forKey: .channels)
         visual = (try? c.decodeIfPresent(FixtureAppearance.self, forKey: .visual)) ?? nil
+        laser = (try? c.decodeIfPresent(LaserMap.self, forKey: .laser)) ?? nil
     }
 
     private enum CodingKeys: String, CodingKey {
-        case id, name, manufacturer, mode, isGeneric, isVerified, notes, channels, visual
+        case id, name, manufacturer, mode, isGeneric, isVerified, notes, channels, visual, laser
     }
 
     public var footprint: Int { channels.count }
+
+    /// true when some channel is a `.control`: the engine renders control bytes for this fixture.
+    public var hasControls: Bool { channels.contains { $0.kind == .control } }
 
     public var problems: [String] {
         var p: [String] = []
         if channels.isEmpty { p.append(String(localized: "Profile “\(String(describing: name))” has no channels.")) }
         if channels.count > 512 { p.append(String(localized: "Profile “\(String(describing: name))” exceeds 512 channels.")) }
-        let light: Set<ChannelKind> = [.dimmer, .red, .green, .blue, .white, .blinder, .amber]
+        let light: Set<ChannelKind> = [.dimmer, .red, .green, .blue, .white, .blinder, .amber, .control]
         if !channels.contains(where: { light.contains($0.kind) }) {
             p.append(String(localized: "Profile “\(String(describing: name))” has no light channels."))
         }
@@ -316,8 +405,8 @@ public struct Patch: Codable, Equatable, Sendable {
                     id: $0.id, label: $0.label, profileID: $0.profileID,
                     universe: $0.universe, address: $0.address)
             },
-            // Without `visual`: the drawing appearance never changes which DMX channel means what.
-            profiles: fixtures.map { lib.profile(id: $0.profileID)?.withoutVisual })
+            // Without `visual` and `laser`: drawing data never changes which DMX channel means what.
+            profiles: fixtures.map { lib.profile(id: $0.profileID)?.fingerprinted })
         let data = (try? encoder.encode(canon)) ?? Data()
         var hash: UInt64 = 0xcbf29ce484222325
         for byte in data { hash = (hash ^ UInt64(byte)) &* 0x100000001b3 }

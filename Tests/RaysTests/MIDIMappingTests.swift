@@ -6,8 +6,12 @@ import XCTest
 final class MIDIMappingTests: XCTestCase {
     func testDecodesNotesCCsRunningStatusAndSkipsSysEx() {
         let events = MIDIDecoder.decode([0xF8, 0x92, 36, 100, 36, 0, 0xF0, 1, 2, 0xF7, 0xB1, 4, 127, 0x80, 5, 64])
-        XCTAssertEqual(events.map(\.control), [.init(.note, channel: 2, number: 36), .init(.note, channel: 2, number: 36),
-                                              .init(.cc, channel: 1, number: 4), .init(.note, channel: 0, number: 5)])
+        XCTAssertEqual(
+            events.map(\.control),
+            [
+                .init(.note, channel: 2, number: 36), .init(.note, channel: 2, number: 36),
+                .init(.cc, channel: 1, number: 4), .init(.note, channel: 0, number: 5),
+            ])
         XCTAssertEqual(events.map(\.isNoteOn), [true, false, false, false])
     }
 
@@ -63,7 +67,8 @@ final class MIDIMappingTests: XCTestCase {
         XCTAssertEqual(Preferences().master, 0.25)
         let saved = try JSONDecoder().decode(Preferences.self, from: Data(#"{"master":0.1,"scene":"aurora"}"#.utf8))
         XCTAssertEqual(saved.master, 0.1, accuracy: 1e-9)
-        XCTAssertEqual(saved.beatSource, .auto)
+        XCTAssertEqual(saved.beatSource, Preferences().beatSource, "a value the file does not have is the default")
+        XCTAssertEqual(saved.beatSource, .audio)
     }
 
     func testTri180TestPresetMatchesConfirmedLight() {

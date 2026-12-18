@@ -63,6 +63,7 @@ struct ContentView: View {
                 case .scenes: SceneGrid(store: model.customScenes)
                 case .customScenes: CustomSceneBar(store: model.customScenes)
                 case .performance: ControlBar()
+                case .laser: LaserPanel()
                 }
             }
             if !layoutStore.layout.contains(.stage) && stageHeight == nil { Spacer(minLength: 0) }
@@ -103,9 +104,14 @@ struct TopBar: View {
             }
             StatusPill(title: "ENTTEC", value: enttecText(s), color: enttecColor(s))
                 .help(s.network.target.map { "\($0.name) · \($0.displayAddress)" } ?? cable.status)
-            StatusPill(
-                title: String(localized: "Tempo"), value: TempoWording.status(s.tempo, source: model.prefs.beatSource, xdj: xdj),
-                color: tempoColor(s.tempo))
+            if model.prefs.beatSource == .audio {
+                ListenTempoPill(tap: model.audioTap)
+            } else {
+                StatusPill(
+                    title: String(localized: "Tempo"),
+                    value: TempoWording.status(s.tempo, source: model.prefs.beatSource, xdj: xdj, listen: model.audioTap),
+                    color: tempoColor(s.tempo))
+            }
             StatusPill(title: String(localized: "Lights"), value: dmxText(s), color: dmxColor(s))
                 .help(s.readiness.message)
             Button {
@@ -132,8 +138,9 @@ struct TopBar: View {
             .keyboardShortcut("k", modifiers: .command)
             .help("Search scenes and actions · ⌘K")
             .accessibilityLabel("Search scenes and actions")
+            AutoScenesButton()
             Button {
-                s.stopped ? model.play() : model.stopShow()
+                s.stopped ? model.play() : model.pauseShow()
             } label: {
                 Label(
                     s.stopped ? String(localized: "Play") : String(localized: "Pause"),
@@ -167,6 +174,7 @@ struct TopBar: View {
 
     private func tempoColor(_ t: TempoSnapshot) -> Color {
         if model.prefs.beatSource == .midiClock { return t.externalClock ? Theme.good : Theme.warn }
+        if model.prefs.beatSource == .audio { return TempoWording.listenColor(locked: model.audioTap.locked) }
         if model.prefs.beatSource != .link {
             if xdj.isLive || (model.prefs.beatSource == .auto && t.peers > 0) { return Theme.good }
             return model.prefs.beatSource == .auto ? Theme.secondary : Theme.warn
@@ -282,8 +290,12 @@ struct TempoPanel: View {
                 .environmentObject(model.live)
 
                 if !compact {
-                    Text(TempoWording.status(t, source: model.prefs.beatSource, xdj: xdj))
-                        .font(.system(size: 12)).foregroundStyle(Theme.secondary)
+                    if model.prefs.beatSource == .audio {
+                        ListenTempoLine(tap: model.audioTap)
+                    } else {
+                        Text(TempoWording.status(t, source: model.prefs.beatSource, xdj: xdj, listen: model.audioTap))
+                            .font(.system(size: 12)).foregroundStyle(Theme.secondary)
+                    }
                 }
 
                 HStack(spacing: 8) {
@@ -373,10 +385,11 @@ struct TempoReadout: View {
 
 enum TempoWording {
     @MainActor
-    static func status(_ t: TempoSnapshot, source: BeatSource, xdj: XDJBeatListener) -> String {
+    static func status(_ t: TempoSnapshot, source: BeatSource, xdj: XDJBeatListener, listen: AudioTapListener) -> String {
         if source == .midiClock {
             return t.externalClock ? String(format: "MIDI Clock · %.1f BPM", t.bpm) : String(localized: "MIDI Clock · waiting")
         }
+        if source == .audio { return Self.listen(bpm: listen.bpm, locked: listen.locked, hearing: listen.hearsSound) }
         if source != .link {
             if xdj.isLive, let b = xdj.lastBeat {
                 return String(format: String(localized: "Console · deck %d · %.1f BPM"), b.deck, b.bpm)
@@ -388,6 +401,38 @@ enum TempoWording {
             if xdj.error != nil && t.peers == 0 { return String(localized: "Internal tempo · console unavailable") }
         }
         return t.kind == .link && t.peers > 0 ? String(localized: "Ableton Link · connected") : String(localized: "Internal tempo")
+    }
+
+    /// "Listen": the tempo heard while the beat is locked, "searching" while there is sound but no
+    /// steady beat yet, "no signal" for silence or no audio at all.
+    static func listen(bpm: Double?, locked: Bool, hearing: Bool) -> String {
+        if locked, let bpm { return String(format: String(localized: "Listen · %.1f BPM"), bpm) }
+        return hearing ? String(localized: "Listen · searching") : String(localized: "Listen · no signal")
+    }
+
+    static func listenColor(locked: Bool) -> Color { locked ? Theme.good : Theme.warn }
+}
+
+/// The Tempo pill for "Listen". It observes the listener, which reports about ten times a second,
+/// so it does not depend on the 30 Hz lighting frames.
+private struct ListenTempoPill: View {
+    @ObservedObject var tap: AudioTapListener
+
+    var body: some View {
+        StatusPill(
+            title: String(localized: "Tempo"),
+            value: TempoWording.listen(bpm: tap.bpm, locked: tap.locked, hearing: tap.hearsSound),
+            color: TempoWording.listenColor(locked: tap.locked))
+    }
+}
+
+/// The status line of the Tempo panel for "Listen"; observes the listener like `ListenTempoPill`.
+private struct ListenTempoLine: View {
+    @ObservedObject var tap: AudioTapListener
+
+    var body: some View {
+        Text(TempoWording.listen(bpm: tap.bpm, locked: tap.locked, hearing: tap.hearsSound))
+            .font(.system(size: 12)).foregroundStyle(Theme.secondary)
     }
 }
 

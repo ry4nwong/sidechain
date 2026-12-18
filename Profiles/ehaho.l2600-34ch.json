@@ -1,0 +1,376 @@
+{
+  "id": "ehaho.l2600-34ch",
+  "name": "L2600 RGB animation laser",
+  "manufacturer": "Ehaho",
+  "mode": "34 CH (professional DMX)",
+  "isGeneric": false,
+  "isVerified": false,
+  "notes": "From the user manual, printed pages 6-9 (professional DMX mode). Layer A is CH1-17, layer B is CH18-34. Every channel is a control channel set by the laser look; without a look each sends its default. CH1 and CH18 switch the layers on and off and are forced to 0 whenever the laser is dark (master at 0, stop, blackout). Assumption: the manual labels values 200-254 of CH1 and CH18 'Saving'; this profile takes them to be the manual DMX mode in which the other channels apply (CH1 defaults to 225). CH18 defaults to 0, layer B off; the manual calls that value 'All OFF', so check on the unit that layer A stays lit. Misprinted in the manual and reconstructed here, marked '(unclear in manual)': the CH3 group ranges (16 values per group, as in the simple mode table), white on CH12 and CH29 (printed 65-63, taken as 56-63) and the CH17 and CH34 grating ranges (13 groups of 20 values). Class 3B laser: never aim it at people. Not verified on hardware.",
+  "visual": { "kind": "laser" },
+  "laser": {
+    "layers": [
+      { "power": 1, "group": 3, "pattern": 4, "zoom": 5, "rotation": 6, "moveX": 7, "moveY": 8, "color": 12 },
+      { "power": 18, "pattern": 21, "zoom": 22, "rotation": 23, "moveX": 24, "moveY": 25, "color": 29 }
+    ],
+    "colors": [
+      { "value": 8, "name": "Red", "r": 1, "g": 0, "b": 0 },
+      { "value": 16, "name": "Yellow", "r": 1, "g": 1, "b": 0 },
+      { "value": 24, "name": "Green", "r": 0, "g": 1, "b": 0 },
+      { "value": 32, "name": "Cyan", "r": 0, "g": 1, "b": 1 },
+      { "value": 40, "name": "Blue", "r": 0, "g": 0, "b": 1 },
+      { "value": 48, "name": "Pink", "r": 1, "g": 0, "b": 1 },
+      { "value": 56, "name": "White", "r": 1, "g": 1, "b": 1 }
+    ]
+  },
+  "channels": [
+    {
+      "kind": "control", "value": 225, "name": "Layer A on/off", "gate": true,
+      "ranges": [
+        { "from": 0, "to": 0, "label": "Off" },
+        { "from": 1, "to": 99, "label": "Auto program" },
+        { "from": 100, "to": 199, "label": "Sound active program" },
+        { "from": 200, "to": 254, "label": "Manual (assumed; manual says 'Saving')" },
+        { "from": 255, "to": 255, "label": "Layer A off (manual says 'Pattern A, OFF')" }
+      ]
+    },
+    {
+      "kind": "control", "value": 0, "name": "Layer A boundary and size",
+      "ranges": [
+        { "from": 0, "to": 49, "label": "Out of bounds: crossing" },
+        { "from": 50, "to": 99, "label": "Out of bounds: re-entry" },
+        { "from": 100, "to": 149, "label": "Out of bounds: blanking" },
+        { "from": 150, "to": 199, "label": "Pattern zoomed out, out of bounds: blanking" },
+        { "from": 200, "to": 255, "label": "Reserved (manual says 'Saving')" }
+      ]
+    },
+    {
+      "kind": "control", "value": 0, "name": "Layer A pattern group",
+      "ranges": [
+        { "from": 0, "to": 15, "label": "Group 1 (unclear in manual)" },
+        { "from": 16, "to": 31, "label": "Group 2 (unclear in manual)" },
+        { "from": 32, "to": 47, "label": "Group 3 (unclear in manual)" },
+        { "from": 48, "to": 63, "label": "Group 4 (unclear in manual)" },
+        { "from": 64, "to": 79, "label": "Group 5 (unclear in manual)" },
+        { "from": 80, "to": 95, "label": "Group 6 (unclear in manual)" },
+        { "from": 96, "to": 111, "label": "Group 7 (unclear in manual)" },
+        { "from": 112, "to": 127, "label": "Group 8 (unclear in manual)" },
+        { "from": 128, "to": 143, "label": "Group 9 (unclear in manual)" },
+        { "from": 144, "to": 159, "label": "Group 10 (unclear in manual)" },
+        { "from": 160, "to": 175, "label": "Group 11 (unclear in manual)" },
+        { "from": 176, "to": 191, "label": "Group 12 (unclear in manual)" },
+        { "from": 192, "to": 207, "label": "Group 13 (unclear in manual)" },
+        { "from": 208, "to": 223, "label": "Group 14 (unclear in manual)" },
+        { "from": 224, "to": 255, "label": "Group 0 (unclear in manual)" }
+      ]
+    },
+    {
+      "kind": "control", "value": 0, "name": "Layer A pattern",
+      "ranges": [
+        { "from": 0, "to": 255, "label": "One pattern per value" }
+      ]
+    },
+    {
+      "kind": "control", "value": 64, "name": "Layer A zoom",
+      "ranges": [
+        { "from": 0, "to": 127, "label": "Static size" },
+        { "from": 128, "to": 159, "label": "Zoom out, slow to fast" },
+        { "from": 160, "to": 191, "label": "Zoom in, slow to fast" },
+        { "from": 192, "to": 223, "label": "Zoom in and out, slow to fast" },
+        { "from": 224, "to": 255, "label": "Zoom with rotation, slow to fast" }
+      ]
+    },
+    {
+      "kind": "control", "value": 0, "name": "Layer A rotation",
+      "ranges": [
+        { "from": 0, "to": 127, "label": "Static angle" },
+        { "from": 128, "to": 159, "label": "Two turns clockwise then counter-clockwise, slow to fast" },
+        { "from": 160, "to": 191, "label": "One turn clockwise then counter-clockwise, slow to fast" },
+        { "from": 192, "to": 223, "label": "Clockwise, slow to fast" },
+        { "from": 224, "to": 255, "label": "Counter-clockwise, slow to fast" }
+      ]
+    },
+    {
+      "kind": "control", "value": 0, "name": "Layer A move X",
+      "ranges": [
+        { "from": 0, "to": 127, "label": "Static X position" },
+        { "from": 128, "to": 159, "label": "Wave moving up, slow to fast" },
+        { "from": 160, "to": 191, "label": "Wave moving down, slow to fast" },
+        { "from": 192, "to": 223, "label": "Moving left, slow to fast" },
+        { "from": 224, "to": 255, "label": "Moving right, slow to fast" }
+      ]
+    },
+    {
+      "kind": "control", "value": 0, "name": "Layer A move Y",
+      "ranges": [
+        { "from": 0, "to": 127, "label": "Static Y position" },
+        { "from": 128, "to": 159, "label": "Wave moving right, slow to fast" },
+        { "from": 160, "to": 191, "label": "Wave moving left, slow to fast" },
+        { "from": 192, "to": 223, "label": "Moving down, slow to fast" },
+        { "from": 224, "to": 255, "label": "Moving up, slow to fast" }
+      ]
+    },
+    {
+      "kind": "control", "value": 0, "name": "Layer A zoom X",
+      "ranges": [
+        { "from": 0, "to": 127, "label": "Static width" },
+        { "from": 128, "to": 159, "label": "Distortion moving up, slow to fast" },
+        { "from": 160, "to": 191, "label": "Distortion moving down, slow to fast" },
+        { "from": 192, "to": 223, "label": "Zoom in and out" },
+        { "from": 224, "to": 255, "label": "Zoom in and out with rotation, slow to fast" }
+      ]
+    },
+    {
+      "kind": "control", "value": 0, "name": "Layer A zoom Y",
+      "ranges": [
+        { "from": 0, "to": 127, "label": "Static height" },
+        { "from": 128, "to": 159, "label": "Distortion moving right, slow to fast" },
+        { "from": 160, "to": 191, "label": "Distortion moving left, slow to fast" },
+        { "from": 192, "to": 223, "label": "Zoom in and out" },
+        { "from": 224, "to": 255, "label": "Zoom in and out with rotation, slow to fast" }
+      ]
+    },
+    {
+      "kind": "control", "value": 0, "name": "Layer A colour per dot",
+      "ranges": [
+        { "from": 0, "to": 0, "label": "Original colour" },
+        { "from": 1, "to": 255, "label": "Colour changes every n dots" }
+      ]
+    },
+    {
+      "kind": "control", "value": 0, "name": "Layer A colour",
+      "ranges": [
+        { "from": 0, "to": 7, "label": "Original colour" },
+        { "from": 8, "to": 15, "label": "Red" },
+        { "from": 16, "to": 23, "label": "Yellow" },
+        { "from": 24, "to": 31, "label": "Green" },
+        { "from": 32, "to": 39, "label": "Cyan" },
+        { "from": 40, "to": 47, "label": "Blue" },
+        { "from": 48, "to": 55, "label": "Pink" },
+        { "from": 56, "to": 63, "label": "White (unclear in manual)" },
+        { "from": 64, "to": 95, "label": "Whole pattern cycles red, green, blue, slow to fast" },
+        { "from": 96, "to": 127, "label": "Whole pattern cycles yellow, cyan, pink, slow to fast" },
+        { "from": 128, "to": 159, "label": "Whole pattern cycles seven colours, slow to fast" },
+        { "from": 160, "to": 191, "label": "Seven colours across the pattern, slow to fast" },
+        { "from": 192, "to": 223, "label": "Sine colour chase" },
+        { "from": 224, "to": 255, "label": "Cosine colour chase" }
+      ]
+    },
+    {
+      "kind": "control", "value": 0, "name": "Layer A dots",
+      "ranges": [
+        { "from": 0, "to": 63, "label": "Original dots" },
+        { "from": 64, "to": 127, "label": "No dots, sweep line blanked" },
+        { "from": 128, "to": 159, "label": "No dots, sweep line not blanked" },
+        { "from": 160, "to": 255, "label": "Reserved (manual says 'Saving')" }
+      ]
+    },
+    {
+      "kind": "control", "value": 0, "name": "Layer A drawing amount",
+      "ranges": [
+        { "from": 0, "to": 255, "label": "Drawing 0-127: how much of the pattern is drawn; drawing 128-255: number of walking lines" }
+      ]
+    },
+    {
+      "kind": "control", "value": 0, "name": "Layer A drawing",
+      "ranges": [
+        { "from": 0, "to": 63, "label": "Manual drawing, sine" },
+        { "from": 64, "to": 127, "label": "Manual drawing, cosine" },
+        { "from": 128, "to": 159, "label": "Drawing effect A, slow to fast" },
+        { "from": 160, "to": 191, "label": "Drawing effect B, slow to fast" },
+        { "from": 192, "to": 223, "label": "Drawing effect C, slow to fast" },
+        { "from": 224, "to": 255, "label": "Drawing effect D, slow to fast" }
+      ]
+    },
+    {
+      "kind": "control", "value": 0, "name": "Layer A twist",
+      "ranges": [
+        { "from": 0, "to": 255, "label": "Twist: larger value, less twisting" }
+      ]
+    },
+    {
+      "kind": "control", "value": 0, "name": "Layer A grating",
+      "ranges": [
+        { "from": 0, "to": 19, "label": "Grating group 1 (unclear in manual)" },
+        { "from": 20, "to": 39, "label": "Grating group 2 (unclear in manual)" },
+        { "from": 40, "to": 59, "label": "Grating group 3 (unclear in manual)" },
+        { "from": 60, "to": 79, "label": "Grating group 4 (unclear in manual)" },
+        { "from": 80, "to": 99, "label": "Grating group 5 (unclear in manual)" },
+        { "from": 100, "to": 119, "label": "Grating group 6 (unclear in manual)" },
+        { "from": 120, "to": 139, "label": "Grating group 7 (unclear in manual)" },
+        { "from": 140, "to": 159, "label": "Grating group 8 (unclear in manual)" },
+        { "from": 160, "to": 179, "label": "Grating group 9 (unclear in manual)" },
+        { "from": 180, "to": 199, "label": "Grating group 10 (unclear in manual)" },
+        { "from": 200, "to": 219, "label": "Grating group 11 (unclear in manual)" },
+        { "from": 220, "to": 239, "label": "Grating group 12 (unclear in manual)" },
+        { "from": 240, "to": 255, "label": "Grating group 13 (unclear in manual)" }
+      ]
+    },
+    {
+      "kind": "control", "value": 0, "name": "Layer B on/off", "gate": true,
+      "ranges": [
+        { "from": 0, "to": 0, "label": "Off (manual says 'All OFF')" },
+        { "from": 1, "to": 99, "label": "Auto program" },
+        { "from": 100, "to": 199, "label": "Sound active program" },
+        { "from": 200, "to": 254, "label": "Manual (assumed; manual says 'Saving')" },
+        { "from": 255, "to": 255, "label": "Layer A off, layer B on" }
+      ]
+    },
+    {
+      "kind": "control", "value": 0, "name": "Layer B boundary and size",
+      "ranges": [
+        { "from": 0, "to": 49, "label": "Out of bounds: crossing (larger value, smaller pattern)" },
+        { "from": 50, "to": 99, "label": "Out of bounds: re-entry" },
+        { "from": 100, "to": 149, "label": "Out of bounds: blanking" },
+        { "from": 150, "to": 255, "label": "Reserved (manual says 'Saving')" }
+      ]
+    },
+    {
+      "kind": "control", "value": 0, "name": "No function",
+      "ranges": [
+        { "from": 0, "to": 255, "label": "No function" }
+      ]
+    },
+    {
+      "kind": "control", "value": 0, "name": "Layer B pattern",
+      "ranges": [
+        { "from": 0, "to": 255, "label": "One pattern per value" }
+      ]
+    },
+    {
+      "kind": "control", "value": 64, "name": "Layer B zoom",
+      "ranges": [
+        { "from": 0, "to": 127, "label": "Static size" },
+        { "from": 128, "to": 159, "label": "Zoom out, slow to fast" },
+        { "from": 160, "to": 191, "label": "Zoom in, slow to fast" },
+        { "from": 192, "to": 223, "label": "Zoom in and out, slow to fast" },
+        { "from": 224, "to": 255, "label": "Zoom with rotation, slow to fast" }
+      ]
+    },
+    {
+      "kind": "control", "value": 0, "name": "Layer B rotation",
+      "ranges": [
+        { "from": 0, "to": 127, "label": "Static angle" },
+        { "from": 128, "to": 159, "label": "Two turns clockwise then counter-clockwise, slow to fast" },
+        { "from": 160, "to": 191, "label": "One turn clockwise then counter-clockwise, slow to fast" },
+        { "from": 192, "to": 223, "label": "Clockwise, slow to fast" },
+        { "from": 224, "to": 255, "label": "Counter-clockwise, slow to fast" }
+      ]
+    },
+    {
+      "kind": "control", "value": 0, "name": "Layer B move X",
+      "ranges": [
+        { "from": 0, "to": 127, "label": "Static X position" },
+        { "from": 128, "to": 159, "label": "Wave moving up, slow to fast" },
+        { "from": 160, "to": 191, "label": "Wave moving down, slow to fast" },
+        { "from": 192, "to": 223, "label": "Moving left, slow to fast" },
+        { "from": 224, "to": 255, "label": "Moving right, slow to fast" }
+      ]
+    },
+    {
+      "kind": "control", "value": 0, "name": "Layer B move Y",
+      "ranges": [
+        { "from": 0, "to": 127, "label": "Static Y position" },
+        { "from": 128, "to": 159, "label": "Wave moving right, slow to fast" },
+        { "from": 160, "to": 191, "label": "Wave moving left, slow to fast" },
+        { "from": 192, "to": 223, "label": "Moving down, slow to fast" },
+        { "from": 224, "to": 255, "label": "Moving up, slow to fast" }
+      ]
+    },
+    {
+      "kind": "control", "value": 0, "name": "Layer B zoom X",
+      "ranges": [
+        { "from": 0, "to": 127, "label": "Static width" },
+        { "from": 128, "to": 159, "label": "Distortion moving up, slow to fast" },
+        { "from": 160, "to": 191, "label": "Distortion moving down, slow to fast" },
+        { "from": 192, "to": 223, "label": "Zoom in and out" },
+        { "from": 224, "to": 255, "label": "Zoom in and out with rotation, slow to fast" }
+      ]
+    },
+    {
+      "kind": "control", "value": 0, "name": "Layer B zoom Y",
+      "ranges": [
+        { "from": 0, "to": 127, "label": "Static height" },
+        { "from": 128, "to": 159, "label": "Distortion moving right, slow to fast" },
+        { "from": 160, "to": 191, "label": "Distortion moving left, slow to fast" },
+        { "from": 192, "to": 223, "label": "Zoom in and out" },
+        { "from": 224, "to": 255, "label": "Zoom in and out with rotation, slow to fast" }
+      ]
+    },
+    {
+      "kind": "control", "value": 0, "name": "Layer B colour per dot",
+      "ranges": [
+        { "from": 0, "to": 0, "label": "Original colour" },
+        { "from": 1, "to": 255, "label": "Colour changes every n dots" }
+      ]
+    },
+    {
+      "kind": "control", "value": 0, "name": "Layer B colour",
+      "ranges": [
+        { "from": 0, "to": 7, "label": "Original colour" },
+        { "from": 8, "to": 15, "label": "Red" },
+        { "from": 16, "to": 23, "label": "Yellow" },
+        { "from": 24, "to": 31, "label": "Green" },
+        { "from": 32, "to": 39, "label": "Cyan" },
+        { "from": 40, "to": 47, "label": "Blue" },
+        { "from": 48, "to": 55, "label": "Pink" },
+        { "from": 56, "to": 63, "label": "White (unclear in manual)" },
+        { "from": 64, "to": 95, "label": "Whole pattern cycles red, green, blue, slow to fast" },
+        { "from": 96, "to": 127, "label": "Whole pattern cycles yellow, cyan, pink, slow to fast" },
+        { "from": 128, "to": 159, "label": "Whole pattern cycles seven colours, slow to fast" },
+        { "from": 160, "to": 191, "label": "Seven colours across the pattern, slow to fast" },
+        { "from": 192, "to": 223, "label": "Sine colour chase" },
+        { "from": 224, "to": 255, "label": "Cosine colour chase" }
+      ]
+    },
+    {
+      "kind": "control", "value": 0, "name": "Layer B dots",
+      "ranges": [
+        { "from": 0, "to": 63, "label": "Original dots" },
+        { "from": 64, "to": 127, "label": "No dots, sweep line blanked" },
+        { "from": 128, "to": 159, "label": "No dots, sweep line not blanked" },
+        { "from": 160, "to": 255, "label": "Reserved (manual says 'Saving')" }
+      ]
+    },
+    {
+      "kind": "control", "value": 0, "name": "Layer B drawing amount",
+      "ranges": [
+        { "from": 0, "to": 255, "label": "Drawing 0-127: how much of the pattern is drawn; drawing 128-255: number of walking lines" }
+      ]
+    },
+    {
+      "kind": "control", "value": 0, "name": "Layer B drawing",
+      "ranges": [
+        { "from": 0, "to": 63, "label": "Manual drawing, sine" },
+        { "from": 64, "to": 127, "label": "Manual drawing, cosine" },
+        { "from": 128, "to": 159, "label": "Drawing effect A, slow to fast" },
+        { "from": 160, "to": 191, "label": "Drawing effect B, slow to fast" },
+        { "from": 192, "to": 223, "label": "Drawing effect C, slow to fast" },
+        { "from": 224, "to": 255, "label": "Drawing effect D, slow to fast" }
+      ]
+    },
+    {
+      "kind": "control", "value": 0, "name": "Layer B twist",
+      "ranges": [
+        { "from": 0, "to": 255, "label": "Twist: larger value, less twisting" }
+      ]
+    },
+    {
+      "kind": "control", "value": 0, "name": "Layer B grating",
+      "ranges": [
+        { "from": 0, "to": 19, "label": "Grating group 1 (unclear in manual)" },
+        { "from": 20, "to": 39, "label": "Grating group 2 (unclear in manual)" },
+        { "from": 40, "to": 59, "label": "Grating group 3 (unclear in manual)" },
+        { "from": 60, "to": 79, "label": "Grating group 4 (unclear in manual)" },
+        { "from": 80, "to": 99, "label": "Grating group 5 (unclear in manual)" },
+        { "from": 100, "to": 119, "label": "Grating group 6 (unclear in manual)" },
+        { "from": 120, "to": 139, "label": "Grating group 7 (unclear in manual)" },
+        { "from": 140, "to": 159, "label": "Grating group 8 (unclear in manual)" },
+        { "from": 160, "to": 179, "label": "Grating group 9 (unclear in manual)" },
+        { "from": 180, "to": 199, "label": "Grating group 10 (unclear in manual)" },
+        { "from": 200, "to": 219, "label": "Grating group 11 (unclear in manual)" },
+        { "from": 220, "to": 239, "label": "Grating group 12 (unclear in manual)" },
+        { "from": 240, "to": 255, "label": "Grating group 13 (unclear in manual)" }
+      ]
+    }
+  ]
+}

@@ -35,6 +35,7 @@ extension LivePanel {
         case .scenes: return String(localized: "Scenes")
         case .customScenes: return String(localized: "My scenes")
         case .performance: return String(localized: "Performance")
+        case .laser: return String(localized: "Laser")
         }
     }
 }

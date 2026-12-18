@@ -262,11 +262,18 @@ final class OutputLifecycleTests: XCTestCase {
 }
 
 final class OutputSettingsTests: XCTestCase {
-    func testOldPreferencesKeepArtNetAndSettingsRoundTrip() throws {
+    /// Preferences without an `output` key (written before drivers could be chosen) get the
+    /// default settings. In this fork the default driver is the Open DMX cable, no longer Art-Net;
+    /// a file that names Art-Net keeps it.
+    func testOldPreferencesGetTheDefaultOutputAndSettingsRoundTrip() throws {
         let old = #"{"master":0.4,"outputEnabled":true}"#
         let prefs = try JSONDecoder().decode(Preferences.self, from: Data(old.utf8))
-        XCTAssertEqual(prefs.output.driverID, "artnet")
+        XCTAssertEqual(prefs.output.driverID, "opendmx")
         XCTAssertEqual(prefs.output, OutputSettings())
+        let artNet = #"{"master":0.4,"outputEnabled":true,"output":{"driverID":"artnet","sacn":{},"dmxUSBPro":{}}}"#
+        let kept = try JSONDecoder().decode(Preferences.self, from: Data(artNet.utf8))
+        XCTAssertEqual(kept.output.driverID, "artnet")
+        XCTAssertEqual(try JSONDecoder().decode(Preferences.self, from: JSONEncoder().encode(kept)).output.driverID, "artnet")
         XCTAssertEqual(Preferences(), Preferences(), "defaults must stay comparable (no random CID)")
 
         var s = OutputSettings()
@@ -289,10 +296,68 @@ final class OutputSettingsTests: XCTestCase {
 
     func testRegistryFromSettingsBuildsEveryDriverAndUnknownFallsBackToArtNet() {
         let r = OutputSettings().registry
-        XCTAssertEqual(Set(r.descriptors.map(\.id)), ["artnet", "sacn", "dmxusbpro"])
+        XCTAssertEqual(Set(r.descriptors.map(\.id)), ["artnet", "sacn", "dmxusbpro", "opendmx"])
         XCTAssertTrue(r.make(id: "sacn", transport: FakeTransport(), interfaces: { [] }) is SACNDriver)
         XCTAssertTrue(r.make(id: "dmxusbpro", transport: FakeTransport(), interfaces: { [] }) is DMXUSBProDriver)
+        XCTAssertTrue(r.make(id: "opendmx", transport: FakeTransport(), interfaces: { [] }) is OpenDMXDriver)
+        XCTAssertEqual(r.descriptor(id: "opendmx")?.name, "Open DMX cable (FTDI)")
         XCTAssertTrue(r.make(id: "nope", transport: FakeTransport(), interfaces: { [] }) is ArtNetController)
+    }
+
+    /// Preferences written before the Open DMX driver existed decode as before, and saving them
+    /// again adds no key: an older build reads the same file.
+    func testPreferencesFromBeforeOpenDMXDecodeAndReencodeUnchanged() throws {
+        let old =
+            #"{"output":{"driverID":"dmxusbpro","sacn":{"mode":"unicast","priority":120},"dmxUSBPro":{"devicePath":"/dev/cu.usbserial-X","universe":1}}}"#
+        let prefs = try JSONDecoder().decode(Preferences.self, from: Data(old.utf8))
+        XCTAssertEqual(prefs.output.driverID, "dmxusbpro")
+        XCTAssertEqual(prefs.output.sacn.mode, .unicast)
+        XCTAssertEqual(prefs.output.sacn.priority, 120)
+        XCTAssertEqual(prefs.output.dmxUSBPro.devicePath, "/dev/cu.usbserial-X")
+        XCTAssertEqual(prefs.output.dmxUSBPro.universe, 1)
+        XCTAssertEqual(prefs.output.openDMX, OpenDMXDriver.Configuration(), "no key: the cable settings are the defaults")
+
+        let saved = try JSONSerialization.jsonObject(with: JSONEncoder().encode(prefs.output)) as? [String: Any]
+        XCTAssertEqual(Set(try XCTUnwrap(saved).keys), ["driverID", "sacn", "dmxUSBPro"], "untouched settings gain no key")
+        let fresh = try JSONSerialization.jsonObject(with: JSONEncoder().encode(OutputSettings())) as? [String: Any]
+        XCTAssertEqual(Set(try XCTUnwrap(fresh).keys), ["driverID", "sacn", "dmxUSBPro"])
+        XCTAssertEqual(try JSONDecoder().decode(OutputSettings.self, from: JSONEncoder().encode(prefs.output)), prefs.output)
+    }
+
+    /// A driver id this build doesn't know (a newer or older build wrote it) is kept as it is
+    /// and the engine falls back to Art-Net; the rest of the file still decodes.
+    func testUnknownDriverIDStillDecodesAndFallsBackToArtNet() throws {
+        let unknown = #"{"master":0.4,"output":{"driverID":"laserlink","dmxUSBPro":{"universe":1},"openDMX":"nonsense"}}"#
+        let prefs = try JSONDecoder().decode(Preferences.self, from: Data(unknown.utf8))
+        XCTAssertEqual(prefs.master, 0.4)
+        XCTAssertEqual(prefs.output.driverID, "laserlink")
+        XCTAssertEqual(prefs.output.dmxUSBPro.universe, 1)
+        XCTAssertEqual(prefs.output.openDMX, OpenDMXDriver.Configuration(), "an unreadable value falls back to the defaults")
+        let driver = prefs.output.registry.make(id: prefs.output.driverID, transport: FakeTransport(), interfaces: { [] })
+        XCTAssertTrue(driver is ArtNetController)
+    }
+
+    func testOpenDMXSettingsRoundTripAndConfigureTheDriver() throws {
+        var s = OutputSettings()
+        s.driverID = OpenDMXDriver.driverID
+        s.openDMX.devicePath = "/dev/cu.usbserial-B"
+        s.openDMX.universe = 1
+        s.dmxUSBPro.devicePath = "/dev/cu.usbserial-A"
+        var p = Preferences(); p.output = s
+        let decoded = try JSONDecoder().decode(Preferences.self, from: JSONEncoder().encode(p))
+        XCTAssertEqual(decoded.output, s)
+        XCTAssertEqual(decoded.output.dmxUSBPro.devicePath, "/dev/cu.usbserial-A", "each driver keeps its own device")
+
+        let driver = s.registry.make(id: s.driverID, transport: FakeTransport(), interfaces: { [] })
+        let cable = try XCTUnwrap(driver as? OpenDMXDriver)
+        XCTAssertEqual(cable.configuration, s.openDMX)
+        XCTAssertFalse(cable.isOpen, "building a driver opens nothing")
+
+        let partial = #"{"output":{"driverID":"opendmx","openDMX":{"universe":0}}}"#
+        let q = try JSONDecoder().decode(Preferences.self, from: Data(partial.utf8))
+        XCTAssertEqual(q.output.driverID, "opendmx")
+        XCTAssertEqual(q.output.openDMX.universe, 0)
+        XCTAssertNil(q.output.openDMX.devicePath)
     }
 
     func testSwitchingDriverDisarmsAndSendsBlackOnTheOldDriver() throws {
