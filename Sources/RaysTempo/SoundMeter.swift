@@ -111,11 +111,14 @@ struct SoundMeter: Sendable {
     /// in the sound is read on both spans, short against short and long against long, and the larger
     /// share counts: a drop's bass is there with its first beat, and a snare between two kicks does
     /// not take it away. On steady music this is the RMS below 150 Hz of the last `bassSeconds`.
+    /// Never above `loudness`: the bass is a part of the sound.
     var bass: Double {
         guard let power = loudnessPower else { return AudioAnalysisStatus.noSound }
         func share(_ low: Double?, of full: Double?) -> Double {
             guard let low, let full, full > 0 else { return 0 }
-            return low / full
+            // The long span reads the bass on half the time of the loudness: right after a drop
+            // lands its bass alone can outweigh the whole second. A share is never more than all.
+            return min(1, low / full)
         }
         return Self.decibels(power * max(share(low.mean, of: full.mean), share(lowFast.mean, of: fullFast.mean)))
     }

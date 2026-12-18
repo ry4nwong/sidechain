@@ -175,6 +175,25 @@ final class SoundMeterTests: XCTestCase {
         XCTAssertLessThan(meter.loudness - meter.bass, 8, "still within the limit of a present bass")
     }
 
+    /// The long span reads the bass on half a second and the loudness on a whole one, so right after
+    /// a drop made of bass lands its bass alone would outweigh the whole second. A part is never
+    /// more than the whole: the bass never reads above the loudness.
+    func testTheBassNeverReadsAboveTheLoudness() {
+        var meter = SoundMeter(frameRate: 100)
+        // A quiet build without bass, then a drop that is all bass.
+        for _ in 0..<300 { meter.add(frame(0.001, low: 0)) }
+        for hop in 0..<200 {
+            meter.add(frame(0.2, low: 0.2))
+            XCTAssertLessThanOrEqual(meter.bass, meter.loudness + 1e-9, "hop \(hop)")
+        }
+        // Without the limit the long span, half a second in, would say 0.2 against a second's 0.1005.
+        var early = SoundMeter(frameRate: 100)
+        for _ in 0..<300 { early.add(frame(0.001, low: 0)) }
+        for _ in 0..<50 { early.add(frame(0.2, low: 0.2)) }
+        XCTAssertEqual(early.loudness, 10 * log10(0.2), accuracy: 1e-9)
+        XCTAssertEqual(early.bass, early.loudness, accuracy: 1e-9, "all of the sound, and no more")
+    }
+
     func testHopsUnderTheSilenceLimitAreNotWritten() {
         var meter = SoundMeter(frameRate: 100)
         for _ in 0..<100 { meter.add(frame(0.1, low: 0.05)) }
