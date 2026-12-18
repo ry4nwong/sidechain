@@ -138,8 +138,9 @@ struct TopBar: View {
             .keyboardShortcut("k", modifiers: .command)
             .help("Search scenes and actions · ⌘K")
             .accessibilityLabel("Search scenes and actions")
+            AutoScenesButton()
             Button {
-                s.stopped ? model.play() : model.stopShow()
+                s.stopped ? model.play() : model.pauseShow()
             } label: {
                 Label(
                     s.stopped ? String(localized: "Play") : String(localized: "Pause"),

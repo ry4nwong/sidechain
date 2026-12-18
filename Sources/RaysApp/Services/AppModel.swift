@@ -28,6 +28,8 @@ final class AppModel: ObservableObject {
     /// The laser looks and the pad whose look plays, republished from the session (see `AppModel+Laser.swift`).
     @Published private(set) var laserSettings = LaserSettings()
     @Published private(set) var laserPad: LaserPad?
+    /// The level Auto reads in the music, republished from the session (see `AppModel+Auto.swift`).
+    @Published private(set) var autoLevel = AutoLevel.quiet
     /// The laser bench window: its draft look and its Live switch.
     let laserBench = LaserBenchModel()
     let customScenes = CustomScenesStore()
@@ -189,13 +191,14 @@ final class AppModel: ObservableObject {
         if storageErrors != session.storageErrors { storageErrors = session.storageErrors }
         if laserSettings != session.laserSettings { laserSettings = session.laserSettings }
         if laserPad != session.laserPad { laserPad = session.laserPad }
+        if autoLevel != session.autoLevel { autoLevel = session.autoLevel }
         updateStreamDeck()
     }
 
     private func sendFeedback() {
         midi.feedback(
             snapshot, sceneInBank: session.currentSceneIsInBank, selectedBank: session.sceneBank,
-            playingBank: session.currentSceneBank)
+            playingBank: session.currentSceneBank, autoScenes: session.prefs.autoScenes)
     }
 
     private func receiveSnapshot(_ snapshot: EngineSnapshot) {
@@ -422,13 +425,14 @@ final class AppModel: ObservableObject {
     }
 
     /// The listener's report, about ten times a second and once when it stops: the music's bass
-    /// pushes Energy while the beat is locked, and a listener that stopped releases the Link
-    /// timeline (its beats were the external clock).
+    /// pushes Energy while the beat is locked, Auto reads its level, and a listener that stopped
+    /// releases the Link timeline (its beats were the external clock).
     private func listenUpdated() {
         let saved = session.prefs
         let listening = saved.beatSource == .audio && audioTap.isRunning
         if saved.beatSource == .audio, !audioTap.isRunning { link.clearExternalClock() }
         applyEnergyBoost(listening && audioTap.locked ? audioTap.energy * saved.audioEnergyAmount : 0)
+        feedAutoScenes()
         updateStreamDeck()
     }
 

@@ -142,6 +142,23 @@ another speed, RAYS needs about 4–5 seconds. While you ride the tempo fader th
 little and settle a few seconds after you stop. The tempo is looked for between 100 and 190 BPM, so slower
 or faster music reads as a multiple (85 BPM as 170). Half-time dubstep at 140 reads as 140.
 
+**Auto** lets the music pick the scene as well. It needs Listen. RAYS reads three levels from the bass:
+quiet, medium and drop. Each level starts one pad of the bank selected in the Live window: pad 1 for the
+quiet parts, pad 3 for the medium ones and pad 6 (Drop) for the drops, unless you choose others in
+*Setup › Controller*, below the Listen settings.
+
+- Turn it on with **AUTO** in the top bar of the Live window (or the switch in Setup, or a controller
+  button assigned to *Auto scenes* with Learn). The button shows the level it reads.
+- A drop starts with its first loud beat. Every other change waits until the new level has lasted two
+  beats, and at least eight beats after the previous change, so the lights do not flicker between scenes.
+- Pressing a scene pad, a personal scene, Stop or Build → Drop turns Auto off and you are in charge.
+  Press **AUTO** to hand the choice back. Blackout, Pause and the faders leave it on.
+- Without a locked beat or without sound, Auto leaves the scene as it is.
+- The meter in Setup shows how hard the bass is hitting compared with the loudest part heard recently,
+  with the two thresholds drawn on it. Move **Medium starts at** and **Drop starts at** so the quiet parts
+  of your music sit left of the first marker and the drops right of the second. It works with Auto off,
+  so you can watch a track first.
+
 ## Play a show
 
 The Live window holds everything you touch during a set.

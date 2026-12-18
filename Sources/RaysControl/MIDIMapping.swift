@@ -82,6 +82,8 @@ public enum ControlAction: String, Codable, CaseIterable, Identifiable, Sendable
     case accent, buildDrop, blackout, stop, output
     case rateQuarter, rateHalf, rateNormal, rateDouble
     case bankHouse, bankClub, sceneFirstBeat, cancelPending
+    /// Auto on / off: the music picks the scene, or the user does.
+    case autoScenes
     public var id: String { rawValue }
 
     /// Faders/pots: absolute 0...127 (soft takeover) or learned relative encoders.
@@ -141,6 +143,7 @@ public enum ControlAction: String, Codable, CaseIterable, Identifiable, Sendable
         case .bankClub: return String(localized: "Club bank")
         case .sceneFirstBeat: return String(localized: "Scene's first beat")
         case .cancelPending: return String(localized: "Cancel queued")
+        case .autoScenes: return String(localized: "Auto scenes")
         default: return rawValue
         }
     }
@@ -163,6 +166,8 @@ public enum MIDICommand: Equatable, Sendable {
     case bank(SceneBank)
     case sceneFirstBeat
     case cancelPending
+    /// Auto on / off (the music picks the scene).
+    case toggleAutoScenes
 
     static func continuous(_ action: ControlAction, _ v: Double) -> MIDICommand? {
         if let group = action.group { return .level(group, v) }
@@ -486,6 +491,7 @@ public struct MIDIRouter: Sendable {
         case .bankClub: return .command(.bank(.club))
         case .sceneFirstBeat: return .command(.sceneFirstBeat)
         case .cancelPending: return .command(.cancelPending)
+        case .autoScenes: return .command(.toggleAutoScenes)
         default: return .none
         }
     }
@@ -536,6 +542,8 @@ public struct K2FeedbackState: Equatable, Sendable {
     public var subdivision: Subdivision = .one
     public var accent = false
     public var blackout = false
+    /// Auto is on: the music picks the scene.
+    public var autoScenes = false
     /// Blink phase for pending scenes (on for the first half of each beat).
     public var blinkOn = false
 
@@ -588,6 +596,7 @@ public enum K2Feedback {
             if !s.stopped, s.playingBank == bank, s.live { return .green }
             return s.selectedBank == bank ? .amber : .off
         case .cancelPending: return s.pendingScene != nil ? .amber : .off
+        case .autoScenes: return s.autoScenes ? .green : .off
         default: return .off
         }
     }

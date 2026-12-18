@@ -22,7 +22,8 @@ public enum ControlGroup: String, CaseIterable, Identifiable, Sendable {
 extension ControlAction {
     public var setupGroup: ControlGroup {
         switch self {
-        case .scene1, .scene2, .scene3, .scene4, .scene5, .scene6, .bankHouse, .bankClub, .sceneFirstBeat, .cancelPending:
+        case .scene1, .scene2, .scene3, .scene4, .scene5, .scene6, .bankHouse, .bankClub, .sceneFirstBeat, .cancelPending,
+            .autoScenes:
             return .scenes
         case .master, .levelLeft, .levelCenter, .levelRight, .energy, .accentLevel:
             return .levels

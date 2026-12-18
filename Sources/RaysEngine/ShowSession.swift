@@ -58,6 +58,20 @@ public final class ShowSession {
     /// `laserSettings` changed since they were last written.
     private var laserDirty = false
 
+    /// Auto: the level the music is at, read from every report of the Listen beat source, also while
+    /// Auto is off (Setup shows it on its meter). Reported like the other published state.
+    public private(set) var autoLevel: AutoLevel = .quiet { didSet { if autoLevel != oldValue { onChange?() } } }
+    private var auto: AutoScenes
+    /// Auto is on and the pad of `autoLevel` has still to be started: Auto was switched on without
+    /// music, came on from the last run, or the level changed while the show was paused or edited.
+    private var autoWaiting: Bool
+    /// The music as last reported to `feedAutoScenes`.
+    private var autoEnergy = 0.0
+    private var autoHearing = false
+    /// Stop, Pause or the launch hold was the last show command. The engine's snapshot says the
+    /// same a frame later; until then Auto must not start a pad over it.
+    private var showHeld = false
+
     public init(
         engine: ShowEngine, store: ShowStateStore, presets: ScenePresetStore, defaults: UserDefaults,
         saveScheduler: SaveScheduling, preferences: Preferences, showSettings: ShowSettings, storageErrors: [String] = [],
@@ -72,6 +86,8 @@ public final class ShowSession {
         self.showSettings = showSettings
         self.storageErrors = storageErrors
         self.laserSettings = laserSettings.sanitized
+        self.auto = AutoScenes(thresholds: preferences.autoThresholds)
+        self.autoWaiting = preferences.autoScenes
         let saved = SceneBank(rawValue: defaults.string(forKey: DefaultsKey.sceneBank) ?? "")
         self.sceneBank = saved.flatMap { id in presets.sceneBanks.contains { $0.id == id } ? id : nil } ?? .club
     }
@@ -111,7 +127,7 @@ public final class ShowSession {
         guard let raw = defaults.string(forKey: DefaultsKey.customScene), let id = UUID(uuidString: raw),
             let saved = presets.scene(id: id) ?? FactoryScenes.scene(id: id, banks: presets.sceneBanks)
         else { return }
-        useCustomScene(saved, immediate: true)
+        applyCustomScene(saved, immediate: true)
     }
 
     // MARK: Banks and scenes
@@ -151,11 +167,20 @@ public final class ShowSession {
 
     public func sceneTitle(_ slot: SceneID) -> String { presetScene(slot).name }
 
+    /// The user starts a pad of the selected bank (screen, keyboard, MIDI, Stream Deck). Auto goes off.
     public func selectScene(_ s: SceneID) {
+        endAutoScenes()
+        startPad(s)
+    }
+
+    /// Starts a pad of the selected bank: its edited look, the bank's factory look or the plain House
+    /// scene, with the pad's laser look. Shared by the user's press and by Auto.
+    private func startPad(_ s: SceneID) {
         sceneCommandID = UUID()
         buildIsHeld = false
+        showHeld = false
         if let modified = presetLook(s) {
-            useCustomScene(modified)
+            applyCustomScene(modified)
             return
         }
         activeCustomSceneID = nil
@@ -172,8 +197,17 @@ public final class ShowSession {
         scheduleSave()
     }
 
+    /// The user starts a scene by its look (a personal scene). Auto goes off.
     public func useCustomScene(_ scene: CustomScene, immediate: Bool = false, persist: Bool = true) {
+        endAutoScenes()
+        applyCustomScene(scene, immediate: immediate, persist: persist)
+    }
+
+    /// Puts a look on the engine: a pad's look, a personal scene, an editor draft or the scene restored
+    /// at launch. Auto stays as it is.
+    private func applyCustomScene(_ scene: CustomScene, immediate: Bool = false, persist: Bool = true) {
         sceneCommandID = UUID()
+        showHeld = false
         let clean = scene.sanitized
         let changedBase = previewedCustom?.base != clean.base || previewedCustom?.id != clean.id
         // Editor previews call this every 100 ms during a gesture. Each published write invalidates every
@@ -210,25 +244,44 @@ public final class ShowSession {
     public func holdUntilPlay() {
         sceneCommandID = UUID()
         buildIsHeld = false
+        showHeld = true
         engine.stopNow()
     }
 
     /// Starts the current scene (with its look) again after launch or Stop, on the beat like a pad.
     /// Does nothing while a scene is playing or queued.
+    ///
+    /// With Auto on and music heard, the scene that starts is the pad of the music's level now.
     public func play() {
         guard snapshot.stopped, snapshot.pendingScene == nil else { return }
-        if let look = previewedCustom {
+        if prefs.autoScenes, autoHearing, editorBackup == nil {
+            autoWaiting = false
+            startPad(prefs.autoScenePads[autoLevel])
+        } else if let look = previewedCustom {
             sceneCommandID = UUID()
             buildIsHeld = false
+            showHeld = false
             engine.setScene(look.base, look: look, immediate: false)
         } else {
-            selectScene(prefs.scene)
+            startPad(prefs.scene)
         }
     }
 
+    /// Stop: fades to dark and turns Auto off, so Play brings back the scene that was playing.
     public func stopShow() {
+        if prefs.autoScenes {
+            endAutoScenes()
+            scheduleSave()
+        }
+        pauseShow()
+    }
+
+    /// Pause: fades to dark like Stop and leaves Auto as it is. Auto starts nothing while the show
+    /// is paused; Play goes on with the music.
+    public func pauseShow() {
         sceneCommandID = UUID()
         buildIsHeld = false
+        showHeld = true
         engine.stop()
     }
 
@@ -253,10 +306,13 @@ public final class ShowSession {
     }
 
     /// Held = Build (aurora), released = Drop (respiro), each with the bank's edited look if any.
+    /// The gesture is the user's choice of scene: Auto goes off.
     public func setBuildDropHeld(_ held: Bool) {
         guard held || buildIsHeld else { return }
+        endAutoScenes()
         sceneCommandID = UUID()
         buildIsHeld = held
+        showHeld = false
         let slot: SceneID = held ? .aurora : .respiro
         let modified = presetLook(slot)
         activeCustomSceneID = modified?.id
@@ -305,12 +361,12 @@ public final class ShowSession {
     public func resetPreset(_ slot: SceneID) {
         guard let saved = presets.preset(slot, bank: sceneBank) else { return }
         presets.delete(id: saved.id)
-        if activeCustomSceneID == saved.id { selectScene(slot) }
+        if activeCustomSceneID == saved.id { startPad(slot) }
     }
 
     public func deleteCustomScene(_ scene: CustomScene) {
         presets.delete(id: scene.id)
-        if activeCustomSceneID == scene.id { selectScene(scene.base) }
+        if activeCustomSceneID == scene.id { startPad(scene.base) }
     }
 
     // MARK: Scene editor
@@ -365,7 +421,7 @@ public final class ShowSession {
     /// Live preview of an editor draft. Nothing is persisted.
     public func previewCustomScene(_ draft: CustomScene) {
         guard editorBackup != nil else { return }
-        useCustomScene(draft, persist: false)
+        applyCustomScene(draft, persist: false)
     }
 
     /// Saves the draft and keeps it playing. False if the editor was not open.
@@ -375,7 +431,7 @@ public final class ShowSession {
         let saved = presets.upsert(draft)
         editorBackup = nil
         engine.finishScenePreview(restore: false)
-        useCustomScene(saved)
+        applyCustomScene(saved)
         return true
     }
 
@@ -642,6 +698,89 @@ public final class ShowSession {
         setLaserSettings(next)
     }
 
+    // MARK: Auto scenes
+
+    /// Auto on: the music picks the scene, starting at once with the pad of the level it is at now
+    /// (as soon as music is heard, if there is none yet). Auto off: the scene that plays stays.
+    /// A scene pad, a personal scene, Stop and Build → Drop turn it off by themselves.
+    public func setAutoScenes(_ on: Bool) {
+        guard on != prefs.autoScenes else { return }
+        guard on else {
+            endAutoScenes()
+            scheduleSave()
+            return
+        }
+        prefs.autoScenes = true
+        autoWaiting = true
+        scheduleSave()
+        // Like a pad press, switching Auto on starts a show that is stopped.
+        if autoHearing, editorBackup == nil { startAutoPad() }
+    }
+
+    /// The pad of the selected bank each level plays. The pad of the level that is playing changes at once.
+    public func setAutoScenePads(_ pads: AutoScenePads) {
+        guard pads != prefs.autoScenePads else { return }
+        let changesNow = pads[autoLevel] != prefs.autoScenePads[autoLevel]
+        prefs.autoScenePads = pads
+        scheduleSave()
+        guard prefs.autoScenes, changesNow else { return }
+        autoWaiting = true
+        startAutoPadIfPossible()
+    }
+
+    /// Where "Medium" and "Drop" begin. Nothing starts by itself: the next reports of the music are
+    /// judged with the new values.
+    public func setAutoThresholds(_ thresholds: AutoThresholds) {
+        guard thresholds != prefs.autoThresholds else { return }
+        prefs.autoThresholds = thresholds
+        auto.thresholds = thresholds
+        scheduleSave()
+    }
+
+    /// The music as the Listen beat source hears it, about ten times a second and once when it stops.
+    /// - Parameters:
+    ///   - energy: 0…1 bass energy.
+    ///   - beat: beat position of the timeline, for the holds.
+    ///   - active: Listen is the beat source, its beat is locked and sound is arriving. Without that
+    ///     the level stays and Auto leaves the scene alone.
+    public func feedAutoScenes(energy: Double, beat: Double, active: Bool) {
+        let wasHearing = autoHearing
+        autoEnergy = energy.isFinite ? energy : 0
+        autoHearing = active
+        // Music that was not being followed (first heard, or Auto still waiting for it) is judged
+        // afresh. After a short loss of the beat while Auto follows, the level and its holds stay.
+        let following = prefs.autoScenes && !autoWaiting
+        if active, !wasHearing, !following { auto.reset(to: autoEnergy) }
+        let decided = auto.update(energy: energy, beat: beat, active: active)
+        autoLevel = auto.level
+        guard prefs.autoScenes else { return }
+        if decided != nil { autoWaiting = true }
+        startAutoPadIfPossible()
+    }
+
+    /// Starts the pad Auto is waiting to start, unless the editor is open, the show is stopped or
+    /// paused, or no music is heard.
+    private func startAutoPadIfPossible() {
+        guard autoWaiting, autoHearing, editorBackup == nil, !showHeld, !snapshot.stopped else { return }
+        startAutoPad()
+    }
+
+    /// Starts the pad of the current level in the selected bank, through the path of a pad press.
+    /// A pad that is already the one playing is not started again.
+    private func startAutoPad() {
+        autoWaiting = false
+        let slot = prefs.autoScenePads[autoLevel]
+        let dark = showHeld || snapshot.stopped
+        if !dark, laserPad == LaserPad(bank: sceneBank, slot: slot) { return }
+        startPad(slot)
+    }
+
+    /// The user took over (or switched Auto off): the scene that plays stays.
+    private func endAutoScenes() {
+        autoWaiting = false
+        if prefs.autoScenes { prefs.autoScenes = false }
+    }
+
     // MARK: MIDI
 
     /// Runs a controller command. Values it sets are not "moved on screen", so they keep soft takeover.
@@ -670,6 +809,7 @@ public final class ShowSession {
         case let .bank(bank): setSceneBank(bank)
         case .sceneFirstBeat: onSceneFirstBeat?()
         case .cancelPending: cancelPendingLaunch()
+        case .toggleAutoScenes: setAutoScenes(!prefs.autoScenes)
         }
     }
 

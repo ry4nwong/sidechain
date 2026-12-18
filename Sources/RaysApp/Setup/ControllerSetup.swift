@@ -207,6 +207,7 @@ private struct AudioListenStatusBody: View {
             }
             offsetSetting
             energySetting
+            AutoScenesSetup(tap: tap)
             Text(
                 String(
                     localized:
