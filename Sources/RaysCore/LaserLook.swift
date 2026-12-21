@@ -189,12 +189,13 @@ public struct LaserLook: Codable, Equatable, Identifiable, Sendable {
                 6: .energy(low: 192, high: 223),
                 12: .sceneColor,
             ]),
-        // A new pattern every beat, seven colours cycling, zoom in/out and counter-clockwise rotation
-        // that speed up with the Energy. Always on while the show runs.
+        // A new pattern every bar, seven colours cycling, zoom in/out and counter-clockwise rotation
+        // that speed up with the Energy. Always on while the show runs. A pattern stays for a whole
+        // bar: at one a beat each was on the wall for under half a second and none could be seen.
         LaserLook(
             id: starterID(3), name: "Drop", gate: .always,
             controls: [
-                4: .steps(values: [1, 5, 9, 13, 17, 21, 25, 29], everyBeats: 1),
+                4: .steps(values: [1, 5, 9, 13, 17, 21, 25, 29], everyBeats: 4),
                 5: .energy(low: 192, high: 223),
                 6: .energy(low: 224, high: 255),
                 12: .fixed(176),

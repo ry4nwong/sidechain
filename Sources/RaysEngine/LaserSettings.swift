@@ -35,17 +35,31 @@ public struct LaserSettings: Codable, Equatable, Sendable {
     public var assignments: [String: UUID]
     /// The look of every pad without an assignment, and of personal scenes.
     public var defaultLook: UUID?
+    /// The user's names for what the channels of a laser show (`LaserNames`), by fixture profile id.
+    /// Empty until some are given on the bench.
+    public var names: [String: LaserNames]
 
     /// The starter looks, Calm as default, and the pads of the built-in banks as `starterAssignments` says.
     public init() {
         self.init(looks: LaserLook.starters, assignments: Self.starterAssignments, defaultLook: LaserLook.starters.first?.id)
     }
 
-    public init(looks: [LaserLook], assignments: [String: UUID], defaultLook: UUID?) {
+    public init(looks: [LaserLook], assignments: [String: UUID], defaultLook: UUID?, names: [String: LaserNames] = [:]) {
         self.looks = looks
         self.assignments = assignments
         self.defaultLook = defaultLook
+        self.names = names
         self = sanitized
+    }
+
+    /// The names given to the channels of the laser with this profile; empty without any.
+    public func names(profile id: String) -> LaserNames { names[id] ?? LaserNames() }
+
+    /// Replaces the names of one profile. No names at all removes the profile's entry.
+    public mutating func setNames(_ next: LaserNames, profile id: String) {
+        guard !id.isEmpty else { return }
+        let clean = next.sanitized
+        names[id] = clean.isEmpty ? nil : clean
     }
 
     /// House: Build (`aurora`) → Groove and Drop (`respiro`) → Drop. The EDM bank (`club`) keeps the
@@ -146,12 +160,17 @@ public struct LaserSettings: Codable, Equatable, Sendable {
         if s.looks.isEmpty { s.looks = LaserLook.starters }
         let known = s.defaultLook.map { id in s.looks.contains { $0.id == id } } ?? false
         if !known { s.defaultLook = s.looks.first?.id }
+        s.names = [:]
+        for (profile, list) in names where !profile.isEmpty {
+            let clean = list.sanitized
+            if !clean.isEmpty { s.names[profile] = clean }
+        }
         return s
     }
 
     // MARK: Codable
 
-    private enum CodingKeys: String, CodingKey { case looks, assignments, defaultLook }
+    private enum CodingKeys: String, CodingKey { case looks, assignments, defaultLook, names }
 
     private struct PadKey: CodingKey {
         var stringValue: String
@@ -180,7 +199,14 @@ public struct LaserSettings: Codable, Equatable, Sendable {
         }
         let defaultLook = try? c.decodeIfPresent(UUID.self, forKey: .defaultLook)
         Self.addEDMStarters(looks: &looks, assignments: &assignments)
-        self.init(looks: looks, assignments: assignments, defaultLook: defaultLook)
+        // Names are an addition: a file without them, or with something else under the key, has none.
+        var names: [String: LaserNames] = [:]
+        if let entries = try? c.nestedContainer(keyedBy: PadKey.self, forKey: .names) {
+            for key in entries.allKeys where !key.stringValue.isEmpty {
+                if let list = try? entries.decode(LaserNames.self, forKey: key) { names[key.stringValue] = list }
+            }
+        }
+        self.init(looks: looks, assignments: assignments, defaultLook: defaultLook, names: names)
     }
 
     /// A file saved while the Club bank still had six pads holds that bank's two starter assignments
@@ -209,5 +235,12 @@ public struct LaserSettings: Codable, Equatable, Sendable {
             if let id = assignments[key] { try entries.encode(id, forKey: PadKey(stringValue: key)) }
         }
         try c.encodeIfPresent(defaultLook, forKey: .defaultLook)
+        // Only once there are some: a file of a user who never named anything stays as it was.
+        if !names.isEmpty {
+            var entries = c.nestedContainer(keyedBy: PadKey.self, forKey: .names)
+            for key in names.keys.sorted() {
+                if let list = names[key] { try entries.encode(list, forKey: PadKey(stringValue: key)) }
+            }
+        }
     }
 }
