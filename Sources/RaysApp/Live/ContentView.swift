@@ -77,6 +77,9 @@ struct ContentView: View {
                     // nothing, and a panel on its way up dims into the bar instead of being cut off.
                     .padding(.top, gap)
                     .padding([.horizontal, .bottom], edge)
+                    // At least as tall as the room: the scroll view measures its content without a height,
+                    // but this frame then places it at the room's height, so the stage row (the one row
+                    // that stretches) takes what is left instead of resting at its minimum.
                     .frame(minHeight: room.size.height)
                 }
                 .overlay(alignment: .top) {
