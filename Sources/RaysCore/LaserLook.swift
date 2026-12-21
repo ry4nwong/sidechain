@@ -20,12 +20,16 @@ public enum ControlSetting: Codable, Equatable, Sendable {
     case fixed(UInt8)
     /// Steps through `values`, one every `everyBeats` beats (beam switching).
     case steps(values: [UInt8], everyBeats: Double)
+    /// Slides through `values`: at each one on the beat like `steps`, and on the way to the next one
+    /// in between, so a position moves instead of jumping. From the last value it slides back to the
+    /// first: two values are a movement there and back.
+    case glide(values: [UInt8], everyBeats: Double)
     /// `low` at Energy 0 up to `high` at Energy 1 (`low` may be above `high`).
     case energy(low: UInt8, high: UInt8)
     /// The profile's fixed colour nearest to the scene's colour.
     case sceneColor
 
-    private enum CodingKeys: String, CodingKey { case fixed, steps, energy, sceneColor }
+    private enum CodingKeys: String, CodingKey { case fixed, steps, glide, energy, sceneColor }
     private enum StepsKeys: String, CodingKey { case values, everyBeats }
     private enum EnergyKeys: String, CodingKey { case low, high }
 
@@ -39,6 +43,11 @@ public enum ControlSetting: Codable, Equatable, Sendable {
             let values = try s.decode([UInt8].self, forKey: .values)
             let every = (try? s.decodeIfPresent(Double.self, forKey: .everyBeats)) ?? 1
             self = .steps(values: values, everyBeats: every)
+        } else if c.contains(.glide) {
+            let s = try c.nestedContainer(keyedBy: StepsKeys.self, forKey: .glide)
+            let values = try s.decode([UInt8].self, forKey: .values)
+            let every = (try? s.decodeIfPresent(Double.self, forKey: .everyBeats)) ?? 1
+            self = .glide(values: values, everyBeats: every)
         } else if c.contains(.energy) {
             let e = try c.nestedContainer(keyedBy: EnergyKeys.self, forKey: .energy)
             self = .energy(low: try e.decode(UInt8.self, forKey: .low), high: try e.decode(UInt8.self, forKey: .high))
@@ -58,6 +67,10 @@ public enum ControlSetting: Codable, Equatable, Sendable {
             var s = c.nestedContainer(keyedBy: StepsKeys.self, forKey: .steps)
             try s.encode(values, forKey: .values)
             // JSON has no NaN or infinity: a broken length is written as one beat.
+            try s.encode(everyBeats.isFinite ? everyBeats : 1, forKey: .everyBeats)
+        case .glide(let values, let everyBeats):
+            var s = c.nestedContainer(keyedBy: StepsKeys.self, forKey: .glide)
+            try s.encode(values, forKey: .values)
             try s.encode(everyBeats.isFinite ? everyBeats : 1, forKey: .everyBeats)
         case .energy(let low, let high):
             var e = c.nestedContainer(keyedBy: EnergyKeys.self, forKey: .energy)
@@ -118,6 +131,8 @@ public struct LaserLook: Codable, Equatable, Identifiable, Sendable {
                     value = fixed
                 case .steps(let values, let everyBeats):
                     if !values.isEmpty { value = values[Self.stepIndex(beat: beat, everyBeats: everyBeats, count: values.count)] }
+                case .glide(let values, let everyBeats):
+                    if !values.isEmpty { value = Self.glideValue(values, beat: beat, everyBeats: everyBeats) }
                 case .energy(let low, let high):
                     let span = Double(high) - Double(low)
                     let mixed = (Double(low) + span * level).rounded()
@@ -133,6 +148,20 @@ public struct LaserLook: Codable, Equatable, Identifiable, Sendable {
             out[index] = value
         }
         return out
+    }
+
+    /// Where a slide through `values` is at `beat`: on `values[i]` when step i begins, and from there in a
+    /// straight line to the next value (the first after the last) by the time the next step begins.
+    /// The first value for a list of one, a length that is not positive, or numbers that are not finite.
+    static func glideValue(_ values: [UInt8], beat: Double, everyBeats: Double) -> UInt8 {
+        guard let first = values.first else { return 0 }
+        guard values.count > 1, beat.isFinite, everyBeats.isFinite, everyBeats > 0 else { return first }
+        let position = beat / everyBeats
+        let whole = position.rounded(.down)
+        guard whole.isFinite, abs(whole) < 9e15 else { return first }
+        let index = stepIndex(beat: beat, everyBeats: everyBeats, count: values.count)
+        let from = Double(values[index]), to = Double(values[(index + 1) % values.count])
+        return UInt8(min(255, max(0, (from + (to - from) * (position - whole)).rounded())))
     }
 
     /// Which of `count` steps is current: `floor(beat / everyBeats)` modulo `count`, counting backwards for

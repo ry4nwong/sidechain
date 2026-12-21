@@ -240,6 +240,191 @@ final class LaserNamesTests: XCTestCase {
             ["four times a beat", "twice a beat", "every beat", "every 2 beats", "every bar", "every 2 bars", "every 4 bars"])
     }
 
+    // MARK: Pattern libraries
+
+    /// On the real unit the group channel of the L2600 chooses between two libraries: animations at
+    /// 0 and shapes at 240, where patterns 0…127 are shapes.
+    func testTheLaserProfileListsItsTwoPatternLibraries() throws {
+        let layer = try XCTUnwrap(profile.laser?.layers.first)
+        XCTAssertEqual(layer.patternSets.map(\.name), ["Animations", "Shapes"])
+        XCTAssertEqual(layer.patternSets.map(\.value), [0, 240])
+        XCTAssertEqual(layer.patternSet(group: 0)?.name, "Animations")
+        XCTAssertEqual(layer.patternSet(group: 239)?.name, "Animations")
+        XCTAssertEqual(layer.patternSet(group: 240)?.name, "Shapes")
+        XCTAssertEqual(layer.patternSet(group: 255)?.name, "Shapes")
+        XCTAssertEqual(layer.patternSets[0].lastPattern, 255)
+        XCTAssertEqual(layer.patternSets[1].lastPattern, 127)
+        // The second layer has no group channel, and so no libraries.
+        XCTAssertEqual(profile.laser?.layers[1].patternSets, [])
+        XCTAssertNil(profile.laser?.layers[1].patternSet(group: 240))
+        // A layer map written before libraries existed reads as having none.
+        let old = try JSONDecoder().decode(LaserLayerMap.self, from: Data(#"{"power":1,"group":3,"pattern":4}"#.utf8))
+        XCTAssertNil(old.sets)
+        XCTAssertEqual(old.patternSets, [])
+    }
+
+    func testAPatternIsReadInTheLibraryItsGroupChannelHasChosen() throws {
+        let layer = try XCTUnwrap(profile.laser?.layers.first), group = try XCTUnwrap(layer.group)
+        func context(_ channel: Int, group value: UInt8) -> LaserContext {
+            profile.laserContext(channel: channel) { $0 == group ? value : 0 }
+        }
+        let animations = context(layer.pattern, group: 0), shapes = context(layer.pattern, group: 240)
+        XCTAssertEqual(animations.library?.name, "Animations")
+        XCTAssertNil(animations.scope, "the first library is where names without a scope belong")
+        XCTAssertEqual(animations.lastValue, 255)
+        XCTAssertEqual(shapes.library?.name, "Shapes")
+        XCTAssertEqual(shapes.scope, 240)
+        XCTAssertEqual(shapes.lastValue, 127)
+        // Only the pattern channel has a library: the others mean the same whatever the group channel sends.
+        XCTAssertEqual(context(try XCTUnwrap(layer.zoom), group: 240), .none)
+        XCTAssertEqual(context(group, group: 240), .none)
+        XCTAssertEqual(context(try XCTUnwrap(profile.laser?.layers[1].pattern), group: 240), .none)
+        XCTAssertEqual(LaserContext.none.lastValue, 255)
+    }
+
+    /// The names given while the animations were on belong to them: among the shapes pattern 35 is
+    /// "Shapes 35", not a flamingo.
+    func testNamesOfOneLibraryDoNotLabelTheOther() throws {
+        let pattern = try XCTUnwrap(profile.channel(4))
+        var names = LaserNames()
+        names.setName("dolphin", channel: 4, value: 0)
+        names.setName("flamingo?", channel: 4, value: 31)
+        let shapes = LaserContext(library: LaserPatternSet(value: 240, name: "Shapes", patterns: 128), scope: 240)
+        let animations = LaserContext(library: LaserPatternSet(value: 0, name: "Animations"), scope: nil)
+        XCTAssertEqual(LaserWording.value(35, channel: 4, definition: pattern, names: names, context: animations), "flamingo?")
+        XCTAssertEqual(LaserWording.value(35, channel: 4, definition: pattern, names: names, context: shapes), "Shapes 35")
+        XCTAssertTrue(names.entries(channel: 4, scope: 240).isEmpty)
+        // A shape can have a name of its own, kept apart from the animations'.
+        names.setName("row of dots", channel: 4, value: 35, scope: 240)
+        XCTAssertEqual(LaserWording.value(35, channel: 4, definition: pattern, names: names, context: shapes), "row of dots")
+        XCTAssertEqual(LaserWording.value(35, channel: 4, definition: pattern, names: names, context: animations), "flamingo?")
+        XCTAssertEqual(
+            LaserWording.value(20, channel: 4, definition: pattern, names: names, context: shapes), "Shapes 20", "under the first name")
+        XCTAssertEqual(names.channels[4]?.map(\.name), ["dolphin", "flamingo?"], "the names without a scope are as they were")
+        names.removeName(channel: 4, value: 40, scope: 240)
+        XCTAssertTrue(names.entries(channel: 4, scope: 240).isEmpty)
+        XCTAssertEqual(names.entries(channel: 4).count, 2)
+    }
+
+    func testScopedNamesSurviveTheFileAndOldFilesReadAsUnscoped() throws {
+        var names = LaserNames()
+        names.setName("dolphin", channel: 4, value: 0)
+        names.setName("row of dots", channel: 4, value: 35, scope: 240)
+        let data = try JSONEncoder().encode(names)
+        let object = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        XCTAssertEqual(Set(object.keys), ["4", "4@240"])
+        XCTAssertEqual(try JSONDecoder().decode(LaserNames.self, from: data), names)
+        // Keys that are not a channel, alone or with a library's value, are skipped.
+        let odd =
+            #"{"4@240":[{"value":1,"name":"a"}],"4@":[{"value":1,"name":"b"}],"4@999":[{"value":1,"name":"c"}],"@240":[{"value":1,"name":"d"}],"4@1@2":[{"value":1,"name":"e"}],"0@5":[{"value":1,"name":"f"}]}"#
+        let read = try JSONDecoder().decode(LaserNames.self, from: Data(odd.utf8))
+        XCTAssertEqual(read.entries(channel: 4, scope: 240).map(\.name), ["a"])
+        XCTAssertTrue(read.channels.isEmpty)
+        XCTAssertEqual(try JSONDecoder().decode(LaserNames.self, from: JSONEncoder().encode(read)), read)
+    }
+
+    /// A control with names is walked name by name: one press lands where the next picture starts.
+    func testANamedControlIsSteppedFromNameToName() {
+        var names = LaserNames()
+        for (value, name) in [(0, "dolphin"), (31, "flamingo?"), (48, "winnie the pooh"), (56, "butterfly")] {
+            names.setName(name, channel: 4, value: UInt8(value))
+        }
+        XCTAssertEqual(names.neighbour(of: 0, channel: 4, direction: 1), 31)
+        XCTAssertEqual(names.neighbour(of: 12, channel: 4, direction: 1), 31, "from inside a band, on to the next name")
+        XCTAssertEqual(names.neighbour(of: 31, channel: 4, direction: 1), 48)
+        XCTAssertNil(names.neighbour(of: 56, channel: 4, direction: 1), "nothing after the last name")
+        XCTAssertNil(names.neighbour(of: 200, channel: 4, direction: 1))
+        XCTAssertEqual(names.neighbour(of: 56, channel: 4, direction: -1), 48)
+        XCTAssertEqual(names.neighbour(of: 40, channel: 4, direction: -1), 31, "from inside a band, back to its start")
+        XCTAssertEqual(names.neighbour(of: 31, channel: 4, direction: -1), 0)
+        XCTAssertNil(names.neighbour(of: 0, channel: 4, direction: -1))
+        XCTAssertNil(names.neighbour(of: 10, channel: 5, direction: 1), "a control without names")
+        XCTAssertNil(names.neighbour(of: 10, channel: 4, scope: 240, direction: 1), "another library has its own")
+    }
+
+    // MARK: Slides
+
+    /// A slide is on each value when its step begins and on the way to the next one in between, back
+    /// to the first after the last: a position moves instead of jumping.
+    func testASlideMovesInAStraightLineFromEachStopToTheNext() {
+        func at(_ beat: Double, _ values: [UInt8] = [0, 100], every: Double = 1) -> UInt8 {
+            LaserLook.glideValue(values, beat: beat, everyBeats: every)
+        }
+        XCTAssertEqual([0, 0.25, 0.5, 0.75].map { at($0) }, [0, 25, 50, 75])
+        XCTAssertEqual([1, 1.25, 1.5, 1.75, 2].map { at($0) }, [100, 75, 50, 25, 0], "and back: two stops are there and back")
+        XCTAssertEqual(at(0.5, every: 4), 13, "a slower slide: an eighth of the way after half a beat of four")
+        XCTAssertEqual([0, 0.5, 1, 1.5, 2, 2.5, 3].map { at($0, [0, 100, 40]) }, [0, 50, 100, 70, 40, 20, 0])
+        XCTAssertEqual(at(-0.25), 25, "before beat 0 it is on its way back to the first stop, a quarter short of it")
+        // Nothing to slide between, and numbers that are not numbers: the first stop.
+        XCTAssertEqual(at(3.7, [42]), 42)
+        XCTAssertEqual(LaserLook.glideValue([], beat: 1, everyBeats: 1), 0)
+        for bad in [Double.nan, .infinity, 0, -2] { XCTAssertEqual(at(0.5, every: bad), 0) }
+        XCTAssertEqual(at(.nan), 0)
+        // Thirty frames a second at 140 BPM: no jump of more than a few values between two frames.
+        let frames = stride(from: 0.0, to: 8, by: 140.0 / 60 / 30).map { Int(at($0, [0, 127], every: 2)) }
+        XCTAssertLessThanOrEqual(zip(frames, frames.dropFirst()).map { abs($0 - $1) }.max()!, 6)
+        XCTAssertEqual(Set(frames).count > 60, true, "many positions on the way, not five")
+    }
+
+    func testALookRendersASlideAndItSurvivesTheFile() throws {
+        var look = LaserLook(name: "Dots", gate: .always)
+        look.set(.fixed(240), channel: 3, profile: profile)
+        look.set(.fixed(35), channel: 4, profile: profile)
+        look.set(.glide(values: [0, 127], everyBeats: 2), channel: 7, profile: profile)
+        let bytes = { (beat: Double) in
+            look.bytes(profile: self.profile, beat: beat, energy: 0.5, sceneColor: LightColor(1, 1, 1), lit: true)
+        }
+        XCTAssertEqual(bytes(0)[2], 240)
+        XCTAssertEqual(bytes(0)[3], 35)
+        XCTAssertEqual([0, 1, 2, 3, 4].map { bytes($0)[6] }, [0, 64, 127, 64, 0])
+        let back = try JSONDecoder().decode(LaserLook.self, from: JSONEncoder().encode(look))
+        XCTAssertEqual(back, look)
+        let json = try XCTUnwrap(String(data: JSONEncoder().encode(look), encoding: .utf8))
+        XCTAssertTrue(json.contains("\"glide\""), json)
+        // A pace that is missing reads as one beat, as for steps.
+        let loose = try JSONDecoder().decode(ControlSetting.self, from: Data(#"{"glide":{"values":[1,9]}}"#.utf8))
+        XCTAssertEqual(loose, .glide(values: [1, 9], everyBeats: 1))
+    }
+
+    func testTheBenchEditsASlideLikeAListOfSteps() throws {
+        let move = try XCTUnwrap(profile.channel(7))
+        XCTAssertEqual(ControlSetting.glide(values: [1, 2], everyBeats: 1).mode, .glide)
+        XCTAssertEqual(ControlSetting.Mode.allCases, [.fixed, .steps, .glide, .energy, .sceneColor])
+        // From a fixed position: to the end of its range and back.
+        XCTAssertEqual(
+            ControlSetting.fixed(20).converted(to: .glide, current: 20, channel: move), .glide(values: [20, 127], everyBeats: 1))
+        XCTAssertEqual(
+            ControlSetting.fixed(127).converted(to: .glide, current: 127, channel: move), .glide(values: [127, 0], everyBeats: 1))
+        // Steps and a slide keep their list and pace when one becomes the other.
+        let steps = ControlSetting.steps(values: [0, 64, 127], everyBeats: 2)
+        XCTAssertEqual(steps.converted(to: .glide, current: 0, channel: move), .glide(values: [0, 64, 127], everyBeats: 2))
+        XCTAssertEqual(
+            ControlSetting.glide(values: [0, 64, 127], everyBeats: 2).converted(to: .steps, current: 9, channel: move), steps)
+        var slide = ControlSetting.glide(values: [0, 127], everyBeats: 1)
+        XCTAssertEqual(slide.stepValues, [0, 127])
+        slide = slide.settingStep(at: 1, to: 90).withEveryBeats(4)
+        XCTAssertEqual(slide, .glide(values: [0, 90], everyBeats: 4))
+        slide = slide.addingStep(channel: move)
+        XCTAssertEqual(slide.stepValues.count, 3)
+        XCTAssertEqual(slide.mode, .glide, "still a slide")
+        slide = slide.removingStep(at: 2).removingStep(at: 1).removingStep(at: 0)
+        XCTAssertEqual(slide, .glide(values: [0], everyBeats: 4), "the last stop stays")
+    }
+
+    func testASlideReadsAsWhereItGoes() throws {
+        let move = try XCTUnwrap(profile.channel(7)), pattern = try XCTUnwrap(profile.channel(4))
+        var names = LaserNames()
+        names.setName("dolphin", channel: 4, value: 0)
+        names.setName("star", channel: 4, value: 32)
+        // Positions inside one range share its words, so they read as numbers.
+        XCTAssertEqual(
+            LaserWording.sentence(.glide(values: [0, 127], everyBeats: 1), channel: 7, definition: move, names: names),
+            "Slides 0 → 127 · every beat")
+        XCTAssertEqual(
+            LaserWording.sentence(.glide(values: [0, 40], everyBeats: 4), channel: 4, definition: pattern, names: names),
+            "Slides dolphin → star · every bar")
+    }
+
     // MARK: The starter looks
 
     /// One pattern per beat could not be seen: the Drop look keeps each pattern for a bar.

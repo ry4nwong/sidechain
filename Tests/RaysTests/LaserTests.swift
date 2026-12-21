@@ -252,7 +252,10 @@ final class LaserTests: XCTestCase {
         XCTAssertEqual(
             map.layers,
             [
-                LaserLayerMap(power: 1, group: 3, pattern: 4, zoom: 5, rotation: 6, moveX: 7, moveY: 8, color: 12),
+                // The two pattern libraries the group channel chooses between, as found on the real unit.
+                LaserLayerMap(
+                    power: 1, group: 3, pattern: 4, zoom: 5, rotation: 6, moveX: 7, moveY: 8, color: 12,
+                    sets: [LaserPatternSet(value: 0, name: "Animations"), LaserPatternSet(value: 240, name: "Shapes", patterns: 128)]),
                 LaserLayerMap(power: 18, pattern: 21, zoom: 22, rotation: 23, moveX: 24, moveY: 25, color: 29),
             ])
         XCTAssertEqual(map.colors.map(\.value), [8, 16, 24, 32, 40, 48, 56])

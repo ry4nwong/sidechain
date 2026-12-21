@@ -97,7 +97,7 @@ final class LaserBenchNow: ObservableObject {
 /// The laser bench: the look being edited (a copy; nothing is saved until Update or Save as new) and
 /// the Live switch that sends it to the engine.
 ///
-/// While the bench window is open a 20 Hz timer on the main run loop renders the draft for the current
+/// While the bench window is open a 30 Hz timer on the main run loop renders the draft for the current
 /// beat and Energy. With Live on, the bytes go to `LightEngine.setLaserBench` whenever they change. The
 /// bench is cleared when Live goes off, when the window closes (`windowClosed`, also noticed by the
 /// timer if no close event arrived) and at shutdown.
@@ -256,7 +256,7 @@ final class LaserBenchModel: ObservableObject {
             let direction = LaserBenchModel.arrowDirection(keyCode: keyCode), let profile = app?.laserBenchProfile
         else { return false }
         stopWalk()
-        step(direction * (modifiers.contains(.shift) ? 10 : 1), profile: profile)
+        nudge(direction, fine: modifiers.contains(.shift), profile: profile)
         return true
     }
 
@@ -291,10 +291,35 @@ final class LaserBenchModel: ObservableObject {
         set(.fixed(value), channel: channel, profile: profile)
     }
 
-    /// One step along the explored channel (negative: back), stopping at 0 and 255.
+    /// What a channel's values mean now: for a pattern channel, the library its group channel has chosen.
+    func context(channel: Int, profile: FixtureProfile) -> LaserContext {
+        profile.laserContext(channel: channel) { value(channel: $0, profile: profile) }
+    }
+
+    /// One step along the explored channel (negative: back), stopping at 0 and at the last value that
+    /// means something (255, or the last pattern of the library).
     func step(_ steps: Int, profile: FixtureProfile) {
         guard let channel = exploredChannel(profile: profile) else { return }
-        hold(LaserWalk.value(value(channel: channel, profile: profile), movedBy: steps), profile: profile)
+        let last = context(channel: channel, profile: profile).lastValue
+        hold(min(last, LaserWalk.value(value(channel: channel, profile: profile), movedBy: steps)), profile: profile)
+    }
+
+    /// A press of ◀ or ▶, or of an arrow key. On a control with names it goes to where the next name
+    /// starts, so named pictures are walked one picture at a time; `fine` (Shift) then moves a single
+    /// value. On a control without names it moves one value, and ten with `fine`.
+    func nudge(_ direction: Int, fine: Bool, profile: FixtureProfile) {
+        guard let app, let channel = exploredChannel(profile: profile) else { return }
+        let scope = context(channel: channel, profile: profile).scope
+        let names = app.laserNames
+        if names.entries(channel: channel, scope: scope).isEmpty {
+            step(direction * (fine ? 10 : 1), profile: profile)
+        } else if fine {
+            step(direction, profile: profile)
+        } else if let next = names.neighbour(
+            of: value(channel: channel, profile: profile), channel: channel, scope: scope, direction: direction)
+        {
+            hold(next, profile: profile)
+        }
     }
 
     /// Starts or pauses the walk. It starts by standing on the current value for one interval.
@@ -311,7 +336,8 @@ final class LaserBenchModel: ObservableObject {
     /// The walk's part of the timer: one step when its time has come, and the end at 255.
     private func walk(profile: FixtureProfile) {
         guard walking, Date() >= nextWalk, let channel = exploredChannel(profile: profile) else { return }
-        if LaserWalk.isAtEnd(value(channel: channel, profile: profile), step: walkStep) {
+        let current = value(channel: channel, profile: profile)
+        if LaserWalk.isAtEnd(current, step: walkStep) || current >= context(channel: channel, profile: profile).lastValue {
             stopWalk()
             return
         }
@@ -326,10 +352,12 @@ final class LaserBenchModel: ObservableObject {
         guard let app, let channel = exploredChannel(profile: profile) else { return }
         var names = app.laserNames
         let current = value(channel: channel, profile: profile)
+        // A pattern's name belongs to the library it was seen in.
+        let scope = context(channel: channel, profile: profile).scope
         if LaserNames.cleanName(text).isEmpty {
-            names.removeName(channel: channel, value: current)
+            names.removeName(channel: channel, value: current, scope: scope)
         } else {
-            names.setName(text, channel: channel, value: current)
+            names.setName(text, channel: channel, value: current, scope: scope)
         }
         app.setLaserNames(names)
     }
@@ -371,7 +399,8 @@ final class LaserBenchModel: ObservableObject {
 
     private func startTimer() {
         guard timer == nil else { return }
-        let timer = Timer(timeInterval: 1.0 / 20, repeats: true) { [weak self] _ in
+        // The rate the engine itself renders at: a slide looks on the bench as it will in the show.
+        let timer = Timer(timeInterval: 1.0 / 30, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.tick() }
         }
         timer.tolerance = 0.01

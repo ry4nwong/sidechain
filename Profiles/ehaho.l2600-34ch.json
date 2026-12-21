@@ -9,7 +9,11 @@
   "visual": { "kind": "laser" },
   "laser": {
     "layers": [
-      { "power": 1, "group": 3, "pattern": 4, "zoom": 5, "rotation": 6, "moveX": 7, "moveY": 8, "color": 12 },
+      { "power": 1, "group": 3, "pattern": 4, "zoom": 5, "rotation": 6, "moveX": 7, "moveY": 8, "color": 12,
+        "sets": [
+          { "value": 0, "name": "Animations" },
+          { "value": 240, "name": "Shapes", "patterns": 128 }
+        ] },
       { "power": 18, "pattern": 21, "zoom": 22, "rotation": 23, "moveX": 24, "moveY": 25, "color": 29 }
     ],
     "colors": [

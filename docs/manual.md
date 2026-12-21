@@ -294,7 +294,8 @@ find out. Add the **Laser** panel with **Layout**, press **Open bench** and keep
 lights on, the real laser shows what the bench sends.
 
 - **Explore** holds one control still. Choose it under **Control** (or press **Explore** on its row),
-  then step through its values one at a time with **◀ ▶** or the arrow keys (Shift moves by ten).
+  then step through its values one at a time with **◀ ▶** or the arrow keys (Shift moves by ten). Once
+  a control has names, the same keys go from name to name, and Shift moves a single value.
   **Walk** steps by itself, every 1 to 5 seconds, 1 to 16 values at a time, and stops at 255.
 - **Name what you see.** Type a name and press **Name from here**: it covers this value and the ones
   after it up to the next name. The names you gave are listed under the box; press one to jump to
@@ -302,8 +303,12 @@ lights on, the real laser shows what the bench sends.
 - The first layer's plain controls come next: **Pattern set**, **Pattern**, **Colour**, **Size**,
   **Spin**, **Move sideways** and **Move up and down**. A control you have named gets a list of your
   names beside its slider.
+- **Pattern type** (Ehaho L2600) chooses between the laser's two libraries, **Animations** and
+  **Shapes**. A named pattern is a list of your names; a pattern without names is a number with a step
+  back and forward. Names belong to the library they were given in.
 - **Animate** opens the ways to make a control move by itself: step through a list of values on the
-  beat, or follow Energy. A control that moves reads as a sentence, such as *Dolphin → Star · every bar*.
+  beat, slide from one stop to the next (**Slides on the beat**: for a position that should move, not
+  jump), or follow Energy. A control that moves reads as a sentence, such as *Dolphin → Star · every bar*.
 - **Show all channels** has the second layer and every other channel.
 
 Nothing is saved to a look until **Update look** or **Save as new look**. Names are saved as you give them.

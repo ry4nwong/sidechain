@@ -150,7 +150,8 @@ final class LaserBenchTests: XCTestCase {
         XCTAssertEqual(ControlSetting.steps(values: [1], everyBeats: 1).mode, .steps)
         XCTAssertEqual(ControlSetting.energy(low: 1, high: 2).mode, .energy)
         XCTAssertEqual(ControlSetting.sceneColor.mode, .sceneColor)
-        XCTAssertEqual(ControlSetting.Mode.allCases, [.fixed, .steps, .energy, .sceneColor])
+        XCTAssertEqual(ControlSetting.glide(values: [1, 2], everyBeats: 1).mode, .glide)
+        XCTAssertEqual(ControlSetting.Mode.allCases, [.fixed, .steps, .glide, .energy, .sceneColor])
     }
 
     func testChangingModeKeepsWhatTheChannelSendsNow() throws {

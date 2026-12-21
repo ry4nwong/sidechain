@@ -917,3 +917,17 @@
 "%@, %@ to %@ as Energy rises" = "%@, da %@ a %@ al crescere dell'Energia";
 "From %@ to %@ as Energy rises" = "Da %@ a %@ al crescere dell'Energia";
 "The scene's colour" = "Il colore della scena";
+"Slides on the beat" = "Scorre sul battito";
+"On to the next stop in" = "Alla prossima posizione in";
+"Stop %@" = "Posizione %@";
+"Add stop" = "Aggiungi posizione";
+"Pattern type" = "Tipo di figura";
+"To the name before (←). Shift for a single value." = "Al nome precedente (←). Maiuscole per un solo valore.";
+"To the next name (→). Shift for a single value." = "Al nome successivo (→). Maiuscole per un solo valore.";
+"The name before" = "Il nome precedente";
+"The next name" = "Il nome successivo";
+"The pattern before" = "La figura precedente";
+"The next pattern" = "La figura successiva";
+"of %@" = "di %@";
+"0–%@" = "0–%@";
+"Slides %@ · %@" = "Scorre %@ · %@";

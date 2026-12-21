@@ -251,18 +251,21 @@ private struct BenchExploreLink: View {
     var body: some View {
         if let number = bench.exploredChannel(profile: profile), let channel = profile.channel(number) {
             let value = bench.value(channel: number, profile: profile)
+            let context = bench.context(channel: number, profile: profile)
+            let entries = names.entries(channel: number, scope: context.scope)
             BenchExplore(
                 choices: choices, channel: number, value: value,
-                words: LaserWording.value(value, channel: number, definition: channel, names: names),
-                entries: names.entries(channel: number), band: names.band(channel: number, value: value),
-                bandName: names.name(channel: number, value: value),
+                words: LaserWording.value(value, channel: number, definition: channel, names: names, context: context),
+                entries: entries, band: names.band(channel: number, value: value, scope: context.scope),
+                bandName: names.name(channel: number, value: value, scope: context.scope),
+                last: context.lastValue, byName: !entries.isEmpty,
                 walking: bench.walking, walkStep: bench.walkStep, walkSeconds: bench.walkSeconds,
                 pick: {
                     bench.stopWalk(); bench.exploring = $0
                 },
                 hold: { bench.hold($0, profile: profile) },
                 step: {
-                    bench.stopWalk(); bench.step($0, profile: profile)
+                    bench.stopWalk(); bench.nudge($0, fine: false, profile: profile)
                 },
                 toggleWalk: { bench.toggleWalk() },
                 setWalkStep: { bench.walkStep = $0 },
@@ -309,6 +312,10 @@ struct BenchExplore: View {
     /// The values the name over the current value covers; nil where no name reaches.
     let band: ClosedRange<UInt8>?
     let bandName: String?
+    /// The highest value worth stepping to (the last pattern of a library, else 255).
+    var last: UInt8 = 255
+    /// ◀ and ▶ go from name to name: the control has names.
+    var byName = false
     let walking: Bool
     let walkStep: Int
     let walkSeconds: Double
@@ -360,8 +367,12 @@ struct BenchExplore: View {
             } label: {
                 Image(systemName: "chevron.left")
             }
-            .help("One value back (←). Shift for ten.")
-            .accessibilityLabel("One value back")
+            .help(
+                byName
+                    ? String(localized: "To the name before (←). Shift for a single value.")
+                    : String(localized: "One value back (←). Shift for ten.")
+            )
+            .accessibilityLabel(byName ? String(localized: "The name before") : String(localized: "One value back"))
             .disabled(value == 0)
             TextField(
                 "0–255", value: Binding(get: { Int(value) }, set: { hold(UInt8(clamping: $0)) }), format: .number
@@ -373,9 +384,13 @@ struct BenchExplore: View {
             } label: {
                 Image(systemName: "chevron.right")
             }
-            .help("One value on (→). Shift for ten.")
-            .accessibilityLabel("One value on")
-            .disabled(value == 255)
+            .help(
+                byName
+                    ? String(localized: "To the next name (→). Shift for a single value.")
+                    : String(localized: "One value on (→). Shift for ten.")
+            )
+            .accessibilityLabel(byName ? String(localized: "The next name") : String(localized: "One value on"))
+            .disabled(value >= last)
             Text(words).font(.system(size: 13, weight: .semibold)).lineLimit(1)
             Spacer(minLength: 8)
             Button(action: toggleWalk) {
@@ -515,11 +530,13 @@ struct BenchLayer: View {
                 ForEach(controls, id: \.channel) { control in
                     if let channel = profile.channel(control.channel) {
                         BenchSimpleRow(
-                            title: control.role.title, number: control.channel, channel: channel,
+                            title: title(control.role), role: control.role, number: control.channel, channel: channel,
                             setting: bench.draft.setting(channel: control.channel, profile: profile), names: names,
+                            context: bench.context(channel: control.channel, profile: profile),
+                            sets: control.role == .group ? (profile.laser?.layers[layer].patternSets ?? []) : [],
                             exploring: explored == control.channel, allowsSceneColor: colors.contains(control.channel),
                             gateOn: profile.gateOnValue(channel: control.channel), now: bench.now,
-                            onChange: { bench.set($0, channel: control.channel, profile: profile) },
+                            onChange: { change($0, control) },
                             explore: {
                                 bench.stopWalk()
                                 bench.exploring = control.channel
@@ -529,6 +546,22 @@ struct BenchLayer: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    /// The group channel of a layer whose libraries are known is the choice between them: "Pattern type".
+    private func title(_ role: LaserLayerMap.Role) -> String {
+        role == .group && !(profile.laser?.layers[layer].patternSets ?? []).isEmpty ? String(localized: "Pattern type") : role.title
+    }
+
+    /// Stores a control's setting. Choosing another library moves a pattern that the new library
+    /// does not have back to its first one.
+    private func change(_ setting: ControlSetting, _ control: (role: LaserLayerMap.Role, channel: Int)) {
+        bench.set(setting, channel: control.channel, profile: profile)
+        guard control.role == .group, let map = profile.laser?.layers[layer] else { return }
+        let last = bench.context(channel: map.pattern, profile: profile).lastValue
+        if case .fixed(let pattern) = bench.draft.setting(channel: map.pattern, profile: profile), pattern > last {
+            bench.set(.fixed(0), channel: map.pattern, profile: profile)
         }
     }
 
@@ -552,10 +585,15 @@ struct BenchLayer: View {
 /// it move by itself.
 private struct BenchSimpleRow: View {
     let title: String
+    let role: LaserLayerMap.Role
     let number: Int
     let channel: ChannelDefinition
     let setting: ControlSetting
     let names: LaserNames
+    /// The pattern library the control is in, for the pattern control of a layer that has libraries.
+    let context: LaserContext
+    /// The libraries to choose between, for the group control of such a layer; empty otherwise.
+    let sets: [LaserPatternSet]
     let exploring: Bool
     let allowsSceneColor: Bool
     let gateOn: UInt8
@@ -574,7 +612,7 @@ private struct BenchSimpleRow: View {
                     still(value)
                 } else {
                     // A control that moves by itself reads as a sentence: there is no one value to set.
-                    Text(LaserWording.sentence(setting, channel: number, definition: channel, names: names))
+                    Text(LaserWording.sentence(setting, channel: number, definition: channel, names: names, context: context))
                         .font(.system(size: 12.5)).foregroundStyle(setting.mode == .fixed ? Theme.secondary : Theme.amber)
                         .lineLimit(1).truncationMode(.tail)
                     Spacer(minLength: 8)
@@ -594,8 +632,8 @@ private struct BenchSimpleRow: View {
             }
             if animating {
                 BenchChannelRow(
-                    number: number, channel: channel, setting: setting, names: names, allowsSceneColor: allowsSceneColor, gateOn: gateOn,
-                    now: now, onChange: onChange
+                    number: number, channel: channel, setting: setting, names: names, context: context,
+                    allowsSceneColor: allowsSceneColor, gateOn: gateOn, now: now, onChange: onChange
                 )
                 .equatable()
                 .padding(.horizontal, 10)
@@ -605,35 +643,86 @@ private struct BenchSimpleRow: View {
         .padding(.vertical, 7)
     }
 
-    /// A fixed value: the list of names when there are some, the slider, the number and what it shows.
+    /// A fixed value. The choice of library is a pair of buttons; a pattern is a list of the user's
+    /// names, or a number to step through where a library has none; every other control is a slider
+    /// (with the list of names once it has some), the number and what it shows.
     @ViewBuilder private func still(_ value: UInt8) -> some View {
-        let entries = names.entries(channel: number)
-        if !entries.isEmpty {
-            Dropdown(
-                options: [UInt8?.none] + entries.map { UInt8?.some($0.value) },
-                selection: Binding(
-                    get: { names.entry(channel: number, value: value)?.value },
-                    set: { start in if let start { onChange(.fixed(start)) } }),
-                label: { start in
-                    guard let start else { return String(localized: "Not named") }
-                    return entries.first { $0.value == start }?.name ?? ""
-                },
-                title: title
+        let entries = names.entries(channel: number, scope: context.scope)
+        if role == .group, !sets.isEmpty {
+            // What the channel sends chooses a library: the one whose value is the highest at or under it.
+            let current = (sets.last { $0.value <= value } ?? sets[0]).value
+            SegmentedChoice(
+                options: sets.map(\.value), selection: Binding(get: { current }, set: { onChange(.fixed($0)) })
+            ) { chosen in
+                sets.first { $0.value == chosen }?.name ?? ""
+            }
+            .frame(width: CGFloat(sets.count) * 130)
+            Spacer(minLength: 8)
+        } else if role == .pattern, context.library != nil {
+            if entries.isEmpty {
+                stepper(value)
+            } else {
+                nameList(value, entries).frame(width: 240)
+            }
+            Spacer(minLength: 8)
+        } else {
+            if !entries.isEmpty { nameList(value, entries).frame(width: 150) }
+            Slider(
+                value: Binding(get: { Double(value) }, set: { onChange(.fixed(UInt8(min(255, max(0, $0.rounded()))))) }), in: 0...255
             )
-            .frame(width: 150)
+            .frame(minWidth: 120)
+            .accessibilityLabel(title)
+            .accessibilityValue("\(String(describing: value))")
+            TextField("0–255", value: Binding(get: { Int(value) }, set: { onChange(.fixed(UInt8(clamping: $0))) }), format: .number)
+                .fieldStyle().frame(width: 52).monospacedDigit().multilineTextAlignment(.trailing)
+            Text(LaserWording.value(value, channel: number, definition: channel, names: names, context: context))
+                .font(.system(size: 11.5)).foregroundStyle(Theme.secondary)
+                .lineLimit(1).frame(width: 170, alignment: .leading)
+                .help(channel.label(for: value))
         }
-        Slider(
-            value: Binding(get: { Double(value) }, set: { onChange(.fixed(UInt8(min(255, max(0, $0.rounded()))))) }), in: 0...255
-        )
-        .frame(minWidth: 120)
-        .accessibilityLabel(title)
-        .accessibilityValue("\(String(describing: value))")
-        TextField("0–255", value: Binding(get: { Int(value) }, set: { onChange(.fixed(UInt8(clamping: $0))) }), format: .number)
-            .fieldStyle().frame(width: 52).monospacedDigit().multilineTextAlignment(.trailing)
-        Text(LaserWording.value(value, channel: number, definition: channel, names: names))
-            .font(.system(size: 11.5)).foregroundStyle(Theme.secondary)
-            .lineLimit(1).frame(width: 170, alignment: .leading)
-            .help(channel.label(for: value))
+    }
+
+    /// The user's names for the control as a list: choosing one sends the value its band starts at.
+    private func nameList(_ value: UInt8, _ entries: [LaserNames.Entry]) -> some View {
+        // A value under the first name has none: the list then shows that, and choosing it does nothing.
+        let named = names.entry(channel: number, value: value, scope: context.scope)?.value
+        let options: [UInt8?] = (named == nil ? [UInt8?.none] : []) + entries.map { UInt8?.some($0.value) }
+        return Dropdown(
+            options: options,
+            selection: Binding(get: { named }, set: { start in if let start { onChange(.fixed(start)) } }),
+            label: { start in
+                guard let start else { return String(localized: "Not named") }
+                return entries.first { $0.value == start }?.name ?? ""
+            },
+            title: title)
+    }
+
+    /// A pattern of a library without names: its number, with a step back and forward.
+    private func stepper(_ value: UInt8) -> some View {
+        let last = context.lastValue
+        return HStack(spacing: 8) {
+            Button {
+                onChange(.fixed(LaserWalk.value(value, movedBy: -1)))
+            } label: {
+                Image(systemName: "chevron.left")
+            }
+            .disabled(value == 0)
+            .accessibilityLabel("The pattern before")
+            TextField(
+                "0–\(String(describing: last))",
+                value: Binding(get: { Int(value) }, set: { onChange(.fixed(UInt8(min(Int(last), max(0, $0))))) }), format: .number
+            )
+            .fieldStyle().frame(width: 54).monospacedDigit().multilineTextAlignment(.center)
+            .accessibilityLabel(title)
+            Button {
+                onChange(.fixed(min(last, LaserWalk.value(value, movedBy: 1))))
+            } label: {
+                Image(systemName: "chevron.right")
+            }
+            .disabled(value >= last)
+            .accessibilityLabel("The next pattern")
+            Text("of \(String(describing: Int(last) + 1))").font(.system(size: 11.5)).foregroundStyle(Theme.secondary)
+        }
     }
 }
 
@@ -685,6 +774,7 @@ extension ControlSetting.Mode {
         switch self {
         case .fixed: return String(localized: "Fixed")
         case .steps: return String(localized: "Steps on the beat")
+        case .glide: return String(localized: "Slides on the beat")
         case .energy: return String(localized: "Follows Energy")
         case .sceneColor: return String(localized: "Follows scene colour")
         }
@@ -699,6 +789,8 @@ private struct BenchChannelRow: View, Equatable {
     let setting: ControlSetting
     /// The user's names for what the values show.
     let names: LaserNames
+    /// The pattern library the channel is in, for a pattern channel (`LaserContext`).
+    var context = LaserContext.none
     let allowsSceneColor: Bool
     /// What the on/off switch of a gate channel writes for "on".
     let gateOn: UInt8
@@ -707,7 +799,7 @@ private struct BenchChannelRow: View, Equatable {
 
     nonisolated static func == (a: BenchChannelRow, b: BenchChannelRow) -> Bool {
         a.number == b.number && a.setting == b.setting && a.channel == b.channel && a.allowsSceneColor == b.allowsSceneColor
-            && a.gateOn == b.gateOn && a.names == b.names
+            && a.gateOn == b.gateOn && a.names == b.names && a.context == b.context
     }
 
     var body: some View {
@@ -720,7 +812,7 @@ private struct BenchChannelRow: View, Equatable {
                 Text(channel.name ?? String(localized: "Channel \(String(describing: number))"))
                     .font(.system(size: 13, weight: .medium)).lineLimit(1)
                 Spacer(minLength: 8)
-                if setting.mode != .fixed { BenchNowLabel(now: now, number: number, channel: channel, names: names) }
+                if setting.mode != .fixed { BenchNowLabel(now: now, number: number, channel: channel, names: names, context: context) }
                 Dropdown(
                     options: modes,
                     selection: Binding(
@@ -741,7 +833,7 @@ private struct BenchChannelRow: View, Equatable {
 
     /// What a value shows: the user's name for it, else the profile's words.
     private func words(_ value: UInt8) -> String {
-        LaserWording.value(value, channel: number, definition: channel, names: names)
+        LaserWording.value(value, channel: number, definition: channel, names: names, context: context)
     }
 
     /// What the channel sends now, to start another mode from.
@@ -759,7 +851,12 @@ private struct BenchChannelRow: View, Equatable {
                 onChange: { onChange(.fixed($0)) })
         case .steps(let values, let everyBeats):
             BenchStepsEditor(
-                values: values, everyBeats: everyBeats, channel: channel, setting: setting, words: words, onChange: onChange)
+                values: values, everyBeats: everyBeats, slides: false, channel: channel, setting: setting, words: words,
+                onChange: onChange)
+        case .glide(let values, let everyBeats):
+            BenchStepsEditor(
+                values: values, everyBeats: everyBeats, slides: true, channel: channel, setting: setting, words: words,
+                onChange: onChange)
         case .energy(let low, let high):
             BenchValueLine(
                 caption: String(localized: "Energy at 0"), value: low, words: words(low), channel: channel, gateOn: nil,
@@ -781,15 +878,18 @@ private struct BenchNowLabel: View {
     let number: Int
     let channel: ChannelDefinition
     let names: LaserNames
+    let context: LaserContext
 
     var body: some View {
         let index = number - 1
         if index >= 0, index < now.bytes.count {
             let value = now.bytes[index]
-            Text("now \(String(describing: value)) · \(LaserWording.value(value, channel: number, definition: channel, names: names))")
-                .font(.system(size: 11)).monospacedDigit().foregroundStyle(Theme.amber.opacity(0.9))
-                .lineLimit(1).truncationMode(.tail)
-                .frame(maxWidth: 260, alignment: .trailing)
+            Text(
+                "now \(String(describing: value)) · \(LaserWording.value(value, channel: number, definition: channel, names: names, context: context))"
+            )
+            .font(.system(size: 11)).monospacedDigit().foregroundStyle(Theme.amber.opacity(0.9))
+            .lineLimit(1).truncationMode(.tail)
+            .frame(maxWidth: 260, alignment: .trailing)
         }
     }
 }
@@ -842,6 +942,8 @@ private struct BenchValueLine: View {
 private struct BenchStepsEditor: View {
     let values: [UInt8]
     let everyBeats: Double
+    /// A slide: the control moves from each stop to the next instead of jumping.
+    let slides: Bool
     let channel: ChannelDefinition
     let setting: ControlSetting
     /// What a value shows, in the user's names where there are some.
@@ -851,7 +953,8 @@ private struct BenchStepsEditor: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 8) {
-                Text("A new step every").font(.system(size: 11.5)).foregroundStyle(Theme.secondary)
+                Text(slides ? String(localized: "On to the next stop in") : String(localized: "A new step every"))
+                    .font(.system(size: 11.5)).foregroundStyle(Theme.secondary)
                 SegmentedChoice(
                     options: ControlSetting.beatOptions,
                     selection: Binding(
@@ -866,7 +969,10 @@ private struct BenchStepsEditor: View {
             }
             ForEach(Array(values.enumerated()), id: \.offset) { index, value in
                 BenchValueLine(
-                    caption: String(localized: "Step \(String(describing: index + 1))"), value: value, words: words(value),
+                    caption: slides
+                        ? String(localized: "Stop \(String(describing: index + 1))")
+                        : String(localized: "Step \(String(describing: index + 1))"),
+                    value: value, words: words(value),
                     channel: channel,
                     gateOn: nil,
                     onRemove: values.count > 1 ? { onChange(setting.removingStep(at: index)) } : nil,
@@ -875,7 +981,7 @@ private struct BenchStepsEditor: View {
             Button {
                 onChange(setting.addingStep(channel: channel))
             } label: {
-                Label("Add step", systemImage: "plus")
+                Label(slides ? String(localized: "Add stop") : String(localized: "Add step"), systemImage: "plus")
             }
             .disabled(values.count >= ControlSetting.maxSteps)
         }
