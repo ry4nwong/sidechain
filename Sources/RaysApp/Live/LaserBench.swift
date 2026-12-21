@@ -75,11 +75,17 @@ private struct LaserBenchView: View {
 
 // MARK: - Top of the window
 
-/// What the three ways to animate a control mean, one short sentence each.
+/// What the ways to set a control mean, one short sentence each.
 private struct BenchModeHelp: View {
     var body: some View {
         line(String(localized: "Fixed"), String(localized: "the channel always sends the value you set."))
         line(String(localized: "Steps on the beat"), String(localized: "it jumps through your list of values in time with the music."))
+        line(
+            String(localized: "Slides on the beat"),
+            String(localized: "it moves smoothly from each stop to the next, and back to the first."))
+        line(
+            String(localized: "Loops on the beat"),
+            String(localized: "it moves smoothly to the last stop, then starts again at the first: a spin that keeps going one way."))
         line(
             String(localized: "Follows Energy"),
             String(localized: "it moves between two values as the Energy fader goes up, for example faster on the drop."))
@@ -784,6 +790,7 @@ extension ControlSetting.Mode {
         case .fixed: return String(localized: "Fixed")
         case .steps: return String(localized: "Steps on the beat")
         case .glide: return String(localized: "Slides on the beat")
+        case .loop: return String(localized: "Loops on the beat")
         case .energy: return String(localized: "Follows Energy")
         case .sceneColor: return String(localized: "Follows scene colour")
         }
@@ -862,7 +869,7 @@ private struct BenchChannelRow: View, Equatable {
             BenchStepsEditor(
                 values: values, everyBeats: everyBeats, slides: false, channel: channel, setting: setting, words: words,
                 onChange: onChange)
-        case .glide(let values, let everyBeats):
+        case .glide(let values, let everyBeats), .loop(let values, let everyBeats):
             BenchStepsEditor(
                 values: values, everyBeats: everyBeats, slides: true, channel: channel, setting: setting, words: words,
                 onChange: onChange)
@@ -951,7 +958,7 @@ private struct BenchValueLine: View {
 private struct BenchStepsEditor: View {
     let values: [UInt8]
     let everyBeats: Double
-    /// A slide: the control moves from each stop to the next instead of jumping.
+    /// A slide or a loop: the control moves from each stop to the next instead of jumping.
     let slides: Bool
     let channel: ChannelDefinition
     let setting: ControlSetting

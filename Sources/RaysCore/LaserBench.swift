@@ -203,7 +203,7 @@ public struct LaserReadout: Equatable, Sendable {
 extension ControlSetting {
     /// The ways the bench offers to set a channel.
     public enum Mode: String, CaseIterable, Identifiable, Sendable {
-        case fixed, steps, glide, energy, sceneColor
+        case fixed, steps, glide, loop, energy, sceneColor
         public var id: String { rawValue }
     }
 
@@ -212,6 +212,7 @@ extension ControlSetting {
         case .fixed: return .fixed
         case .steps: return .steps
         case .glide: return .glide
+        case .loop: return .loop
         case .energy: return .energy
         case .sceneColor: return .sceneColor
         }
@@ -249,9 +250,12 @@ extension ControlSetting {
     /// This setting in another mode, starting from what the channel sends now (`value`), so the laser
     /// does not jump when the mode changes:
     /// - fixed: `value`.
-    /// - steps: `value` and the next step value of the channel, one step per beat. A slide that becomes
-    ///   steps, or steps that become a slide, keep their list and their pace.
+    /// - steps: `value` and the next step value of the channel, one step per beat.
     /// - glide: from `value` to the end of its range and back, one beat each way.
+    /// - loop: the whole of the range `value` is in, from its start to its end, in a bar: for an angle
+    ///   that is one turn a bar.
+    /// - Steps, a slide and a loop are three ways through one list: one that becomes another keeps its
+    ///   list and its pace.
     /// - energy: from `value` up to the end of its range ("faster on the drop"); from the start of the
     ///   range when `value` is already its end.
     /// The same mode returns the setting unchanged.
@@ -261,13 +265,17 @@ extension ControlSetting {
         case .fixed:
             return .fixed(value)
         case .steps:
-            if case .glide(let values, let everyBeats) = self { return .steps(values: values, everyBeats: everyBeats) }
+            if let list { return .steps(values: list.values, everyBeats: list.everyBeats) }
             return .steps(values: [value, channel.nextStepValue(after: value)], everyBeats: 1)
         case .glide:
-            if case .steps(let values, let everyBeats) = self { return .glide(values: values, everyBeats: everyBeats) }
+            if let list { return .glide(values: list.values, everyBeats: list.everyBeats) }
             guard let range = channel.range(for: value) else { return .glide(values: [value, value], everyBeats: 1) }
             let low = min(range.from, range.to), high = max(range.from, range.to)
             return .glide(values: [value, value < high ? high : low], everyBeats: 1)
+        case .loop:
+            if let list { return .loop(values: list.values, everyBeats: list.everyBeats) }
+            guard let range = channel.range(for: value) else { return .loop(values: [value, value], everyBeats: 4) }
+            return .loop(values: [min(range.from, range.to), max(range.from, range.to)], everyBeats: 4)
         case .energy:
             guard let range = channel.range(for: value) else { return .energy(low: value, high: value) }
             let low = min(range.from, range.to), high = max(range.from, range.to)
@@ -277,21 +285,25 @@ extension ControlSetting {
         }
     }
 
-    /// The list of a step list or of a slide, with its pace; nil for the other modes.
+    /// The list of a step list, a slide or a loop, with its pace; nil for the other modes.
     private var list: (values: [UInt8], everyBeats: Double)? {
         switch self {
-        case .steps(let values, let everyBeats), .glide(let values, let everyBeats): return (values, everyBeats)
+        case .steps(let values, let everyBeats), .glide(let values, let everyBeats), .loop(let values, let everyBeats):
+            return (values, everyBeats)
         default: return nil
         }
     }
 
-    /// This setting with another list and pace, steps staying steps and a slide a slide.
+    /// This setting with another list and pace: steps stay steps, a slide a slide and a loop a loop.
     private func withList(_ values: [UInt8], _ everyBeats: Double) -> ControlSetting {
-        if case .glide = self { return .glide(values: values, everyBeats: everyBeats) }
-        return .steps(values: values, everyBeats: everyBeats)
+        switch self {
+        case .glide: return .glide(values: values, everyBeats: everyBeats)
+        case .loop: return .loop(values: values, everyBeats: everyBeats)
+        default: return .steps(values: values, everyBeats: everyBeats)
+        }
     }
 
-    /// The values of a step list or of a slide; empty for the other modes.
+    /// The values of a step list, a slide or a loop; empty for the other modes.
     public var stepValues: [UInt8] { list?.values ?? [] }
 
     /// One more step at the end (see `ChannelDefinition.nextStepValue`), up to `maxSteps`. Other modes are unchanged.
@@ -327,6 +339,7 @@ extension ControlSetting {
         case .fixed(let value): return .fixed(fit(value))
         case .steps(let values, let everyBeats): return .steps(values: values.map(fit), everyBeats: everyBeats)
         case .glide(let values, let everyBeats): return .glide(values: values.map(fit), everyBeats: everyBeats)
+        case .loop(let values, let everyBeats): return .loop(values: values.map(fit), everyBeats: everyBeats)
         case .energy(let low, let high): return .energy(low: fit(low), high: fit(high))
         case .sceneColor: return .sceneColor
         }

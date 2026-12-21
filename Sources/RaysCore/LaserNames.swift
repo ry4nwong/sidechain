@@ -332,6 +332,10 @@ public enum LaserWording {
             // A slide is about where it goes, so its stops read as numbers when they share one name.
             let stops = Set(values.map(word)).count > 1 ? chain(values) : values.map { String($0) }.joined(separator: " → ")
             return String(localized: "Slides \(stops) · \(pace(everyBeats: everyBeats))")
+        case .loop(let values, let everyBeats):
+            // Round and round: where it runs, and how long one round takes (every slide of it lasts `everyBeats`).
+            let round = everyBeats * Double(max(1, values.count - 1))
+            return String(localized: "Loops \(values.map { String($0) }.joined(separator: " → ")) · \(pace(everyBeats: round))")
         case .energy(let low, let high):
             // "Clockwise, slow" and "Clockwise, fast" are one thing at two speeds: say it once.
             let from = word(low), to = word(high)
