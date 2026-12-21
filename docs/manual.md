@@ -217,6 +217,14 @@ scenes are the three parts of such a track, and each scene loops for as long as 
 - **Drop 2** is a second drop for the laser: the lights rest on a deep glow of about 4 % and are nudged
   on beats 1 and 3, never above 12 %, in one deep color that changes every 8 beats. No white.
 
+**The laser on a pad.** With a laser in the light list, the **Laser** list under each pad says which
+laser look the pad plays; choose another and it plays at once if the pad is playing, and Auto uses it
+too. **Default** is for a pad without a look of its own: it plays the default look, whatever you make that. Breakdown and Build start on **Off**, Drop on **Drop** (a shape turning fast and sliding from side
+to side) and Drop 2 on **Dots sweep** (a row of dots sliding across and back). The other looks to try
+are **Dots run**, **Shape spin**, **Shape sweep**, **Shape pulse**, **Calm** and **Groove**, and any
+look you save on the bench appears in the list too. They are written for the Ehaho L2600's Shapes
+library and never move the picture up or down.
+
 Breakdown, Build and Drop move between brighter and less bright and are never dark, also while one
 changes to another; only Drop 2 keeps the lights very low. All four read well on a single light that
 shows one color at a time, such as an LED rope. On a controller with six pads, the pads the EDM bank
@@ -286,6 +294,32 @@ brings the factory one back. **Make a personal copy…** turns a scene into one 
 
 Nothing is written until **Save** (⌘S). **Cancel** (⌘.) restores the engine as it was; ⌘Z and ⇧⌘Z undo
 and redo. The editor never turns the output on, but if it is already on, the lights follow your edits.
+
+## Learn your laser on the bench
+
+A laser's manual says what a channel is for, not what each value looks like. The bench is where you
+find out. Add the **Laser** panel with **Layout**, press **Open bench** and keep **Live** on; with the
+lights on, the real laser shows what the bench sends.
+
+- **Explore** holds one control still. Choose it under **Control** (or press **Explore** on its row),
+  then step through its values one at a time with **◀ ▶** or the arrow keys (Shift moves by ten). Once
+  a control has names, the same keys go from name to name, and Shift moves a single value.
+  **Walk** steps by itself, every 1 to 5 seconds, 1 to 16 values at a time, and stops at 255.
+- **Name what you see.** Type a name and press **Name from here**: it covers this value and the ones
+  after it up to the next name. The names you gave are listed under the box; press one to jump to
+  where it starts. **Remove name** takes away the name over the current value.
+- The first layer's plain controls come next: **Pattern set**, **Pattern**, **Colour**, **Size**,
+  **Spin**, **Move sideways** and **Move up and down**. A control you have named gets a list of your
+  names beside its slider.
+- **Pattern type** (Ehaho L2600) chooses between the laser's two libraries, **Animations** and
+  **Shapes**. A named pattern is a list of your names; a pattern without names is a number with a step
+  back and forward. Names belong to the library they were given in.
+- **Animate** opens the ways to make a control move by itself: step through a list of values on the
+  beat, slide from one stop to the next (**Slides on the beat**: for a position that should move, not
+  jump), or follow Energy. A control that moves reads as a sentence, such as *Dolphin → Star · every bar*.
+- **Show all channels** has the second layer and every other channel.
+
+Nothing is saved to a look until **Update look** or **Save as new look**. Names are saved as you give them.
 
 ## Controllers
 

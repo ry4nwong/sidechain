@@ -72,6 +72,25 @@ public struct ChannelDefinition: Codable, Hashable, Sendable {
     }
 }
 
+/// One library of patterns of a laser's layer, chosen by its group channel: what the group channel
+/// sends to choose it, what the library is called and how many patterns it holds.
+public struct LaserPatternSet: Codable, Hashable, Sendable {
+    /// The value of the group channel that chooses this set. A set covers the group values from its
+    /// own up to the one before the next set's.
+    public var value: UInt8
+    /// "Animations", "Shapes".
+    public var name: String
+    /// How many values of the pattern channel show a pattern of this set, counted from 0; nil for all 256.
+    public var patterns: Int?
+
+    public init(value: UInt8, name: String, patterns: Int? = nil) {
+        self.value = value; self.name = name; self.patterns = patterns
+    }
+
+    /// The highest pattern value of the set: `patterns` − 1, kept inside 0…255.
+    public var lastPattern: UInt8 { UInt8(min(255, max(0, (patterns ?? 256) - 1))) }
+}
+
 /// The channels of one layer of a laser, as 1-based channel numbers of the profile.
 public struct LaserLayerMap: Codable, Hashable, Sendable {
     public var power: Int
@@ -82,13 +101,30 @@ public struct LaserLayerMap: Codable, Hashable, Sendable {
     public var moveX: Int?
     public var moveY: Int?
     public var color: Int?
+    /// The pattern libraries the group channel switches between, as found on the real unit; nil when
+    /// the profile does not say. What a pattern value shows depends on the set it is in.
+    public var sets: [LaserPatternSet]?
 
     public init(
         power: Int, group: Int? = nil, pattern: Int, zoom: Int? = nil, rotation: Int? = nil, moveX: Int? = nil,
-        moveY: Int? = nil, color: Int? = nil
+        moveY: Int? = nil, color: Int? = nil, sets: [LaserPatternSet]? = nil
     ) {
         self.power = power; self.group = group; self.pattern = pattern; self.zoom = zoom
         self.rotation = rotation; self.moveX = moveX; self.moveY = moveY; self.color = color
+        self.sets = sets
+    }
+
+    /// The sets in ascending order of their value; empty without a group channel or without any.
+    public var patternSets: [LaserPatternSet] {
+        guard group != nil else { return [] }
+        return (sets ?? []).sorted { $0.value < $1.value }
+    }
+
+    /// The set a value of the group channel chooses: the one with the highest value at or under it
+    /// (the first set for a value under every set's); nil without sets.
+    public func patternSet(group value: UInt8) -> LaserPatternSet? {
+        let list = patternSets
+        return list.last { $0.value <= value } ?? list.first
     }
 }
 

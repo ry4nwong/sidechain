@@ -320,7 +320,8 @@ final class LaserEngineTests: XCTestCase {
             XCTAssertEqual(other.channels, [], "\(other.label) has no control channels")
         }
 
-        // The control key ignores the bytes: a look that steps every beat must not relayout the controls.
+        // The control key ignores the bytes: a look that steps on the beat must not relayout the controls.
+        // (The Drop look slides sideways all the time: a beat on it is somewhere else.)
         XCTAssertTrue(state.controlState.fixtures.allSatisfy { $0.channels.isEmpty })
         advance(rig, beats: 1)
         let next = snapshot(rig)
@@ -512,7 +513,7 @@ final class LaserSessionTests: XCTestCase {
         XCTAssertEqual(sent.last, "Off", "Breakdown and Build keep the laser dark")
         session.selectScene(.chase)
         XCTAssertEqual(session.laserPad, LaserPad(bank: .club, slot: .chase))
-        XCTAssertEqual(sent.last, "Drop")
+        XCTAssertEqual(sent.last, "Dots sweep", "a look of its own, so the second drop does not repeat the first")
         XCTAssertEqual(session.laserLook?.gate, .always, "lit whatever the dim lights do")
         session.selectScene(.pulse)
         XCTAssertEqual(session.laserPad, LaserPad(bank: .club, slot: .aurora))
@@ -639,16 +640,16 @@ final class LaserSessionTests: XCTestCase {
         edited.controls[4] = .fixed(9)
         session.upsertLaserLook(edited)
         XCTAssertEqual(engine.laserLooks.last??.controls[4], .fixed(9), "editing the running look reaches the engine")
-        XCTAssertEqual(session.laserSettings.looks.count, 4)
+        XCTAssertEqual(session.laserSettings.looks.count, LaserLook.starters.count)
         XCTAssertEqual(session.laserSettings.looks[0], edited)
 
         let sentBefore = engine.laserLooks.count
         let added = session.upsertLaserLook(LaserLook(name: "  Tunnel \n", gate: .always, controls: [4: .fixed(30)]))
         XCTAssertEqual(added.name, "Tunnel")
-        XCTAssertEqual(session.laserSettings.looks.map(\.name), ["Calm", "Groove", "Drop", "Off", "Tunnel"])
+        XCTAssertEqual(session.laserSettings.looks.map(\.name), LaserLook.starters.map(\.name) + ["Tunnel"])
         XCTAssertEqual(engine.laserLooks.count, sentBefore, "a look nobody plays changes nothing on stage")
         scheduler.fire()
-        XCTAssertEqual(store.lasers.last?.looks.count, 5)
+        XCTAssertEqual(store.lasers.last?.looks.count, LaserLook.starters.count + 1)
     }
 
     func testDeletingALookRemovesItsAssignmentsAndMovesTheDefault() {
@@ -658,7 +659,8 @@ final class LaserSessionTests: XCTestCase {
         XCTAssertEqual(sent, ["Calm", "Drop"])
 
         XCTAssertTrue(session.deleteLaserLook(drop.id))
-        XCTAssertEqual(session.laserSettings.looks.map(\.name), ["Calm", "Groove", "Off"])
+        let added = LaserLook.addedStarters
+        XCTAssertEqual(session.laserSettings.looks.map(\.name), ["Calm", "Groove", "Off"] + added.map(\.name))
         XCTAssertNil(session.laserSettings.assignments["house/respiro"])
         XCTAssertNil(session.laserSettings.assignments["club/respiro"])
         XCTAssertEqual(session.laserSettings.assignments["house/aurora"], groove.id)
@@ -670,6 +672,8 @@ final class LaserSessionTests: XCTestCase {
         XCTAssertEqual(sent.last, "Groove")
         XCTAssertTrue(session.deleteLaserLook(LaserLook.starters[3].id))
         XCTAssertNil(session.laserSettings.assignments["club/aurora"])
+        for look in added { XCTAssertTrue(session.deleteLaserLook(look.id), look.name) }
+        XCTAssertNil(session.laserSettings.assignments["club/chase"], "Drop 2 lost its Dots sweep")
         // The last look stays: there is always a default.
         XCTAssertFalse(session.deleteLaserLook(groove.id))
         XCTAssertFalse(session.deleteLaserLook(UUID()))
@@ -728,22 +732,25 @@ final class LaserSettingsTests: XCTestCase {
 
     func testDefaultsAreTheStartersWithHouseOnGrooveAndDropAndTheEDMBankLitOnlyInItsTwoDrops() {
         let settings = LaserSettings()
-        let off = LaserLook.starters[3]
+        let off = LaserLook.starters[3], dots = LaserLook.starters[4]
+        XCTAssertEqual(settings.starterVersion, LaserSettings.currentStarters)
         XCTAssertEqual(settings.looks, LaserLook.starters)
         XCTAssertEqual(settings.defaultLook, calm.id)
         XCTAssertEqual(
             settings.assignments,
             [
                 "house/aurora": groove.id, "house/respiro": drop.id,
-                "club/ambra": off.id, "club/aurora": off.id, "club/respiro": drop.id, "club/chase": drop.id,
+                "club/ambra": off.id, "club/aurora": off.id, "club/respiro": drop.id, "club/chase": dots.id,
             ])
         XCTAssertEqual(settings.look(bank: .club, slot: .ambra)?.gate, .off)
         XCTAssertEqual(settings.look(bank: .club, slot: .aurora)?.gate, .off)
         XCTAssertEqual(settings.look(bank: .club, slot: .respiro)?.gate, .always)
-        // Drop 2 is the laser's scene: the lights stay low, so its look is lit whatever they do.
-        XCTAssertEqual(settings.look(bank: .club, slot: .chase), drop)
+        // Drop 2 is the laser's scene: the lights stay low, so its look is lit whatever they do. It is
+        // another look than Drop's: the row of dots sliding from side to side.
+        XCTAssertEqual(settings.look(bank: .club, slot: .chase), dots)
+        XCTAssertEqual(settings.look(bank: .club, slot: .chase)?.name, "Dots sweep")
         XCTAssertEqual(settings.look(bank: .club, slot: .chase)?.gate, .always)
-        XCTAssertEqual(settings.assignedLookID(bank: .club, slot: .chase), drop.id)
+        XCTAssertEqual(settings.assignedLookID(bank: .club, slot: .chase), dots.id)
         XCTAssertNil(settings.assignedLookID(bank: .house, slot: .chase), "House Chase keeps the default look")
         XCTAssertEqual(LaserSettings.key(bank: .club, slot: .respiro), "club/respiro")
         XCTAssertEqual(settings.look(bank: .house, slot: .aurora), groove)
@@ -782,7 +789,7 @@ final class LaserSettingsTests: XCTestCase {
 
         let bare = try decode(#"{"defaultLook":"\#(calm.id.uuidString)"}"#)
         XCTAssertEqual(bare.assignments, LaserSettings().assignments)
-        XCTAssertEqual(bare.look(bank: .club, slot: .chase), drop)
+        XCTAssertEqual(bare.look(bank: .club, slot: .chase), LaserLook.starters[4])
     }
 
     func testRoundTrip() throws {
@@ -794,7 +801,8 @@ final class LaserSettingsTests: XCTestCase {
         XCTAssertEqual(try JSONDecoder().decode(LaserSettings.self, from: data), settings)
 
         let object = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
-        XCTAssertEqual(Set(object.keys), ["looks", "assignments", "defaultLook"])
+        XCTAssertEqual(Set(object.keys), ["looks", "assignments", "defaultLook", "starters"])
+        XCTAssertEqual(object["starters"] as? Int, LaserSettings.currentStarters)
         XCTAssertEqual((object["assignments"] as? [String: String])?["house/pulse"], settings.looks[3].id.uuidString)
         XCTAssertEqual(object["defaultLook"] as? String, groove.id.uuidString)
     }
@@ -822,7 +830,9 @@ final class LaserSettingsTests: XCTestCase {
             }
             """
         let settings = try decode(json)
-        XCTAssertEqual(settings.looks.map(\.name), ["Calm", "Mine"])
+        // The file is from before the looks added since: it gets them once, after its own.
+        XCTAssertEqual(settings.looks.map(\.name), ["Calm", "Mine"] + LaserLook.addedStarters.map(\.name))
+        XCTAssertEqual(settings.looks[0].controls, [4: .fixed(2)], "a starter look the user changed is kept")
         XCTAssertEqual(settings.looks[1].controls, [4: .fixed(7)])
         let mine = settings.looks[1].id
         XCTAssertEqual(settings.assignments, ["house/pulse": mine, "club/aurora": drop.id])
@@ -863,7 +873,7 @@ final class LaserSettingsTests: XCTestCase {
 
     func testAFileSavedBeforeTheEDMBankLightsTheLaserOnlyInTheDrops() throws {
         let settings = try decode(savedBeforeTheEDMBank)
-        XCTAssertEqual(settings.looks.map(\.name), ["Calm", "Groove", "Drop", "Off"])
+        XCTAssertEqual(settings.looks.map(\.name), ["Calm", "Groove", "Drop", "Off"] + LaserLook.addedStarters.map(\.name))
         XCTAssertEqual(settings.looks[0].controls[4], .fixed(2), "the user's own tuning of a look is kept")
         XCTAssertEqual(settings.look(bank: .club, slot: .ambra)?.gate, .off)
         XCTAssertEqual(settings.look(bank: .club, slot: .aurora)?.gate, .off)
@@ -879,13 +889,105 @@ final class LaserSettingsTests: XCTestCase {
         let own = savedBeforeTheEDMBank.replacingOccurrences(
             of: #""club/aurora":"1A5E0000-0000-4000-8000-000000000002""#, with: #""club/aurora":"1A5E0000-0000-4000-8000-000000000003""#)
         let settings = try decode(own)
-        XCTAssertEqual(settings.looks.map(\.name), ["Calm", "Groove", "Drop"])
+        XCTAssertEqual(settings.looks.map(\.name), ["Calm", "Groove", "Drop"] + LaserLook.addedStarters.map(\.name))
+        XCTAssertFalse(settings.looks.contains { $0.gate == .off }, "no Off look: the bank was arranged by the user")
         XCTAssertEqual(settings.look(bank: .club, slot: .aurora)?.name, "Drop", "Build on the Drop look was the user's choice")
         XCTAssertNil(settings.assignments["club/ambra"])
 
         let more = savedBeforeTheEDMBank.replacingOccurrences(
             of: #""club/aurora""#, with: #""club/pulse":"1A5E0000-0000-4000-8000-000000000001","club/aurora""#)
-        XCTAssertEqual(try decode(more).looks.count, 3, "a third assignment of the bank: theirs too")
+        XCTAssertFalse(try decode(more).looks.contains { $0.gate == .off }, "a third assignment of the bank: theirs too")
+    }
+
+    // MARK: Starter looks of an earlier version
+
+    /// `laser.json` as the versions before the Shapes looks wrote it: the four starter looks untouched
+    /// (their patterns were all one cartoon on the real unit), both drops of the EDM bank on Drop, and
+    /// no `starters` number. `dropEvery` is 1 in the first version and 4 in the one after.
+    private func savedWithTheFirstStarters(dropEvery: Int = 4, calmPattern: Int = 2) -> String {
+        """
+        {"looks":[
+          {"id":"1A5E0000-0000-4000-8000-000000000001","name":"Calm","gate":"followScene",
+           "controls":{"12":{"sceneColor":true},"4":{"fixed":\(calmPattern)},"6":{"fixed":196}}},
+          {"id":"1A5E0000-0000-4000-8000-000000000002","name":"Groove","gate":"followScene",
+           "controls":{"12":{"sceneColor":true},"4":{"steps":{"everyBeats":4,"values":[2,6,10,14]}},"6":{"energy":{"high":223,"low":192}}}},
+          {"id":"1A5E0000-0000-4000-8000-000000000003","name":"Drop","gate":"always",
+           "controls":{"12":{"fixed":176},"4":{"steps":{"everyBeats":\(dropEvery),"values":[1,5,9,13,17,21,25,29]}},
+                       "5":{"energy":{"high":223,"low":192}},"6":{"energy":{"high":255,"low":224}}}},
+          {"id":"1A5E0000-0000-4000-8000-000000000004","name":"Off","gate":"off","controls":{}},
+          {"id":"5A5E0000-0000-4000-8000-000000000009","name":"Mine","gate":"always","controls":{"4":{"fixed":7}}}],
+         "assignments":{"club/ambra":"1A5E0000-0000-4000-8000-000000000004","club/aurora":"1A5E0000-0000-4000-8000-000000000004",
+                        "club/chase":"1A5E0000-0000-4000-8000-000000000003","club/respiro":"1A5E0000-0000-4000-8000-000000000003",
+                        "house/aurora":"1A5E0000-0000-4000-8000-000000000002","house/respiro":"1A5E0000-0000-4000-8000-000000000003",
+                        "house/pulse":"5A5E0000-0000-4000-8000-000000000009"},
+         "defaultLook":"1A5E0000-0000-4000-8000-000000000001"}
+        """
+    }
+
+    func testAFileWithTheFirstStarterLooksGetsTodaysOnce() throws {
+        let now = LaserLook.starters
+        for dropEvery in [1, 4] {
+            let settings = try decode(savedWithTheFirstStarters(dropEvery: dropEvery))
+            XCTAssertEqual(settings.starterVersion, LaserSettings.currentStarters)
+            XCTAssertEqual(Array(settings.looks.prefix(4)), Array(now.prefix(4)), "untouched starter looks become today's")
+            XCTAssertEqual(settings.looks[4].name, "Mine")
+            XCTAssertEqual(settings.looks[4].controls, [4: .fixed(7)], "the user's own look is as it was")
+            XCTAssertEqual(Array(settings.looks.dropFirst(5)), LaserLook.addedStarters, "the looks added since come after")
+            XCTAssertEqual(settings.look(bank: .club, slot: .respiro), now[2], "Drop keeps the Drop look, which now moves")
+            XCTAssertEqual(settings.look(bank: .club, slot: .chase)?.name, "Dots sweep", "Drop 2 gets a look of its own")
+            XCTAssertEqual(settings.look(bank: .house, slot: .respiro), now[2])
+            XCTAssertEqual(settings.look(bank: .house, slot: .pulse)?.name, "Mine")
+            XCTAssertEqual(settings.look(bank: .club, slot: .aurora)?.gate, .off)
+            XCTAssertEqual(settings.defaultLook, calm.id)
+
+            // Saved, it says which starter looks it has, so what the user does next is not undone.
+            var mine = settings
+            XCTAssertTrue(mine.delete(now[5].id), "Dots run is not wanted")
+            mine.assign(drop.id, bank: .club, slot: .chase)
+            let data = try JSONEncoder().encode(mine)
+            let object = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+            XCTAssertEqual(object["starters"] as? Int, LaserSettings.currentStarters)
+            let again = try JSONDecoder().decode(LaserSettings.self, from: data)
+            XCTAssertEqual(again, mine)
+            XCTAssertFalse(again.looks.contains { $0.id == now[5].id }, "a deleted look stays deleted")
+            XCTAssertEqual(again.look(bank: .club, slot: .chase), now[2], "the user's choice for Drop 2 stays")
+        }
+    }
+
+    func testStarterLooksTheUserChangedAreKeptByTheUpgrade() throws {
+        // Calm was given another pattern on the bench: it is the user's now. The others were not touched.
+        let tuned = try decode(savedWithTheFirstStarters(calmPattern: 9))
+        XCTAssertEqual(tuned.looks[0].controls[4], .fixed(9))
+        XCTAssertNil(tuned.looks[0].controls[3], "not moved to the Shapes library behind the user's back")
+        XCTAssertEqual(tuned.looks[1], LaserLook.starters[1])
+        XCTAssertEqual(tuned.looks[2], LaserLook.starters[2])
+
+        // A Drop look of the user's stays, and so does Drop 2 on it.
+        let own = savedWithTheFirstStarters().replacingOccurrences(of: #""values":[1,5,9,13,17,21,25,29]"#, with: #""values":[40,80]"#)
+        let settings = try decode(own)
+        XCTAssertEqual(settings.looks[2].controls[4], .steps(values: [40, 80], everyBeats: 4))
+        XCTAssertEqual(settings.look(bank: .club, slot: .chase), settings.looks[2])
+        XCTAssertEqual(Array(settings.looks.suffix(5)), LaserLook.addedStarters, "the new looks are offered all the same")
+
+        // Drop 2 on another look than Drop was a choice too.
+        let moved = savedWithTheFirstStarters().replacingOccurrences(
+            of: #""club/chase":"1A5E0000-0000-4000-8000-000000000003""#, with: #""club/chase":"5A5E0000-0000-4000-8000-000000000009""#)
+        XCTAssertEqual(try decode(moved).look(bank: .club, slot: .chase)?.name, "Mine")
+    }
+
+    func testAFileThatAlreadyHasTodaysStarterLooksIsReadAsItIs() throws {
+        // Today's number: nothing is added or replaced, even a look that equals an earlier starter.
+        let current = String(savedWithTheFirstStarters().dropLast()) + #", "starters": 2}"#
+        let settings = try decode(current)
+        XCTAssertEqual(settings.looks.count, 5)
+        XCTAssertEqual(settings.looks[2].controls[4], .steps(values: [1, 5, 9, 13, 17, 21, 25, 29], everyBeats: 4))
+        XCTAssertEqual(settings.look(bank: .club, slot: .chase), settings.looks[2])
+        // A number from a later version, or something that is no number, changes nothing either way.
+        let later = String(savedWithTheFirstStarters().dropLast()) + #", "starters": 7}"#
+        XCTAssertEqual(try decode(later).starterVersion, 7)
+        XCTAssertEqual(try decode(later).looks.count, 5)
+        let odd = String(savedWithTheFirstStarters().dropLast()) + #", "starters": "two"}"#
+        XCTAssertEqual(try decode(odd).looks.count, 10, "read as a file without the number")
     }
 
     func testEditingRules() {
@@ -899,10 +1001,14 @@ final class LaserSettingsTests: XCTestCase {
         renamed.name = String(repeating: "x", count: 100)
         settings.upsert(renamed)
         XCTAssertEqual(settings.looks[1].name.count, LaserSettings.maxNameLength)
-        XCTAssertEqual(settings.looks.count, 4)
+        XCTAssertEqual(settings.looks.count, LaserLook.starters.count)
 
-        let off = LaserLook.starters[3]
+        let off = LaserLook.starters[3], dots = LaserLook.starters[4]
         XCTAssertTrue(settings.delete(drop.id))
+        XCTAssertEqual(
+            settings.assignments,
+            ["house/aurora": groove.id, "club/ambra": off.id, "club/aurora": off.id, "club/chase": dots.id])
+        for look in LaserLook.addedStarters { XCTAssertTrue(settings.delete(look.id), look.name) }
         XCTAssertEqual(settings.assignments, ["house/aurora": groove.id, "club/ambra": off.id, "club/aurora": off.id])
         XCTAssertTrue(settings.delete(off.id))
         XCTAssertEqual(settings.assignments, ["house/aurora": groove.id])

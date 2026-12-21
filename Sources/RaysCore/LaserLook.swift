@@ -20,12 +20,16 @@ public enum ControlSetting: Codable, Equatable, Sendable {
     case fixed(UInt8)
     /// Steps through `values`, one every `everyBeats` beats (beam switching).
     case steps(values: [UInt8], everyBeats: Double)
+    /// Slides through `values`: at each one on the beat like `steps`, and on the way to the next one
+    /// in between, so a position moves instead of jumping. From the last value it slides back to the
+    /// first: two values are a movement there and back.
+    case glide(values: [UInt8], everyBeats: Double)
     /// `low` at Energy 0 up to `high` at Energy 1 (`low` may be above `high`).
     case energy(low: UInt8, high: UInt8)
     /// The profile's fixed colour nearest to the scene's colour.
     case sceneColor
 
-    private enum CodingKeys: String, CodingKey { case fixed, steps, energy, sceneColor }
+    private enum CodingKeys: String, CodingKey { case fixed, steps, glide, energy, sceneColor }
     private enum StepsKeys: String, CodingKey { case values, everyBeats }
     private enum EnergyKeys: String, CodingKey { case low, high }
 
@@ -39,6 +43,11 @@ public enum ControlSetting: Codable, Equatable, Sendable {
             let values = try s.decode([UInt8].self, forKey: .values)
             let every = (try? s.decodeIfPresent(Double.self, forKey: .everyBeats)) ?? 1
             self = .steps(values: values, everyBeats: every)
+        } else if c.contains(.glide) {
+            let s = try c.nestedContainer(keyedBy: StepsKeys.self, forKey: .glide)
+            let values = try s.decode([UInt8].self, forKey: .values)
+            let every = (try? s.decodeIfPresent(Double.self, forKey: .everyBeats)) ?? 1
+            self = .glide(values: values, everyBeats: every)
         } else if c.contains(.energy) {
             let e = try c.nestedContainer(keyedBy: EnergyKeys.self, forKey: .energy)
             self = .energy(low: try e.decode(UInt8.self, forKey: .low), high: try e.decode(UInt8.self, forKey: .high))
@@ -58,6 +67,10 @@ public enum ControlSetting: Codable, Equatable, Sendable {
             var s = c.nestedContainer(keyedBy: StepsKeys.self, forKey: .steps)
             try s.encode(values, forKey: .values)
             // JSON has no NaN or infinity: a broken length is written as one beat.
+            try s.encode(everyBeats.isFinite ? everyBeats : 1, forKey: .everyBeats)
+        case .glide(let values, let everyBeats):
+            var s = c.nestedContainer(keyedBy: StepsKeys.self, forKey: .glide)
+            try s.encode(values, forKey: .values)
             try s.encode(everyBeats.isFinite ? everyBeats : 1, forKey: .everyBeats)
         case .energy(let low, let high):
             var e = c.nestedContainer(keyedBy: EnergyKeys.self, forKey: .energy)
@@ -118,6 +131,8 @@ public struct LaserLook: Codable, Equatable, Identifiable, Sendable {
                     value = fixed
                 case .steps(let values, let everyBeats):
                     if !values.isEmpty { value = values[Self.stepIndex(beat: beat, everyBeats: everyBeats, count: values.count)] }
+                case .glide(let values, let everyBeats):
+                    if !values.isEmpty { value = Self.glideValue(values, beat: beat, everyBeats: everyBeats) }
                 case .energy(let low, let high):
                     let span = Double(high) - Double(low)
                     let mixed = (Double(low) + span * level).rounded()
@@ -133,6 +148,20 @@ public struct LaserLook: Codable, Equatable, Identifiable, Sendable {
             out[index] = value
         }
         return out
+    }
+
+    /// Where a slide through `values` is at `beat`: on `values[i]` when step i begins, and from there in a
+    /// straight line to the next value (the first after the last) by the time the next step begins.
+    /// The first value for a list of one, a length that is not positive, or numbers that are not finite.
+    static func glideValue(_ values: [UInt8], beat: Double, everyBeats: Double) -> UInt8 {
+        guard let first = values.first else { return 0 }
+        guard values.count > 1, beat.isFinite, everyBeats.isFinite, everyBeats > 0 else { return first }
+        let position = beat / everyBeats
+        let whole = position.rounded(.down)
+        guard whole.isFinite, abs(whole) < 9e15 else { return first }
+        let index = stepIndex(beat: beat, everyBeats: everyBeats, count: values.count)
+        let from = Double(values[index]), to = Double(values[(index + 1) % values.count])
+        return UInt8(min(255, max(0, (from + (to - from) * (position - whole)).rounded())))
     }
 
     /// Which of `count` steps is current: `floor(beat / everyBeats)` modulo `count`, counting backwards for
@@ -173,35 +202,99 @@ public struct LaserLook: Codable, Equatable, Identifiable, Sendable {
 
     // MARK: Starter looks
 
-    /// Three looks to start from and one that keeps the laser dark, written for the Ehaho L2600 in 34-channel mode (`ehaho.l2600-34ch`):
-    /// CH4 pattern, CH5 zoom, CH6 rotation, CH12 colour of layer A. Layer B stays off. They are guesses
-    /// from the manual, meant to be tuned on the real unit. Their ids never change.
+    /// The looks a new installation starts with, written for the Ehaho L2600 in 34-channel mode
+    /// (`ehaho.l2600-34ch`), layer A only: CH3 pattern type, CH4 pattern, CH5 size, CH6 spin, CH7 move
+    /// sideways, CH12 colour. Their ids never change.
+    ///
+    /// All of them draw from the unit's Shapes library (CH3 at 240), as found on the real unit: shape 20
+    /// and shape 35, a row of dots. The cartoon animations of the other library are too slow to read
+    /// in a drop. Nothing moves up or down (CH8 is left alone): the picture stays at its height.
+    ///
+    /// 1 Calm, 2 Groove and 3 Drop are the looks of the first pads; 4 Off keeps the laser dark; 5…9 are
+    /// more looks for a drop, each with one kind of movement, to choose between under a pad.
     public static let starters: [LaserLook] = [
-        // One pattern in the scene's colour, turning slowly clockwise.
+        // One shape in the scene's colour, turning slowly clockwise.
         LaserLook(
             id: starterID(1), name: "Calm", gate: .followScene,
-            controls: [4: .fixed(2), 6: .fixed(196), 12: .sceneColor]),
-        // A new pattern every bar, the scene's colour, clockwise rotation that speeds up with the Energy.
+            controls: [3: .fixed(shapes), 4: .fixed(20), 6: .fixed(196), 12: .sceneColor]),
+        // The shape and the row of dots in turn, a bar each, in the scene's colour, turning clockwise
+        // faster as the Energy rises.
         LaserLook(
             id: starterID(2), name: "Groove", gate: .followScene,
             controls: [
-                4: .steps(values: [2, 6, 10, 14], everyBeats: 4),
+                3: .fixed(shapes),
+                4: .steps(values: [20, 35], everyBeats: 4),
                 6: .energy(low: 192, high: 223),
                 12: .sceneColor,
             ]),
-        // A new pattern every beat, seven colours cycling, zoom in/out and counter-clockwise rotation
-        // that speed up with the Energy. Always on while the show runs.
+        // The shape turning fast and sliding from side to side, a crossing every two beats, in seven
+        // colours. Always on while the show runs.
         LaserLook(
             id: starterID(3), name: "Drop", gate: .always,
             controls: [
-                4: .steps(values: [1, 5, 9, 13, 17, 21, 25, 29], everyBeats: 1),
-                5: .energy(low: 192, high: 223),
-                6: .energy(low: 224, high: 255),
-                12: .fixed(176),
+                3: .fixed(shapes),
+                4: .fixed(20),
+                6: .energy(low: 204, high: 223),
+                7: .glide(values: [0, 127], everyBeats: 2),
+                12: .fixed(rainbow),
             ]),
         // No laser at all: for the pads that should leave the room to the other lights.
         LaserLook(id: starterID(4), name: "Off", gate: .off, controls: [:]),
+        // The row of dots sliding from side to side, a crossing every beat.
+        LaserLook(
+            id: starterID(5), name: "Dots sweep", gate: .always,
+            controls: [3: .fixed(shapes), 4: .fixed(35), 7: .glide(values: [0, 127], everyBeats: 1), 12: .fixed(rainbow)]),
+        // The row of dots running to the right by the unit's own movement, faster as the Energy rises.
+        LaserLook(
+            id: starterID(6), name: "Dots run", gate: .always,
+            controls: [3: .fixed(shapes), 4: .fixed(35), 7: .energy(low: 232, high: 255), 12: .fixed(rainbow)]),
+        // The shape turning clockwise, faster as the Energy rises.
+        LaserLook(
+            id: starterID(7), name: "Shape spin", gate: .always,
+            controls: [3: .fixed(shapes), 4: .fixed(20), 6: .energy(low: 204, high: 223), 12: .fixed(rainbow)]),
+        // The shape sliding from side to side, a crossing every beat.
+        LaserLook(
+            id: starterID(8), name: "Shape sweep", gate: .always,
+            controls: [3: .fixed(shapes), 4: .fixed(20), 7: .glide(values: [0, 127], everyBeats: 1), 12: .fixed(rainbow)]),
+        // The shape growing and shrinking, faster as the Energy rises, while it turns slowly.
+        LaserLook(
+            id: starterID(9), name: "Shape pulse", gate: .always,
+            controls: [
+                3: .fixed(shapes), 4: .fixed(20), 5: .energy(low: 200, high: 223), 6: .fixed(196), 12: .fixed(rainbow),
+            ]),
     ]
+
+    /// The ids of the starter looks added after the first four (`starters` 5…): a file saved before they
+    /// existed gets them once (see `LaserSettings.upgradeStarters`).
+    public static let addedStarters: [LaserLook] = Array(starters.dropFirst(4))
+
+    /// The starter looks as earlier versions wrote them into `laser.json`, guessed from the manual before
+    /// a real unit was seen: all of their patterns turned out to be one cartoon (the dolphin). A saved
+    /// look that still equals one of these was never edited and is replaced by today's look of the same id.
+    public static let earlierStarters: [LaserLook] = [
+        LaserLook(id: starterID(1), name: "Calm", gate: .followScene, controls: [4: .fixed(2), 6: .fixed(196), 12: .sceneColor]),
+        LaserLook(
+            id: starterID(2), name: "Groove", gate: .followScene,
+            controls: [4: .steps(values: [2, 6, 10, 14], everyBeats: 4), 6: .energy(low: 192, high: 223), 12: .sceneColor]),
+        earlierDrop(everyBeats: 1),
+        earlierDrop(everyBeats: 4),
+    ]
+
+    private static func earlierDrop(everyBeats: Double) -> LaserLook {
+        LaserLook(
+            id: starterID(3), name: "Drop", gate: .always,
+            controls: [
+                4: .steps(values: [1, 5, 9, 13, 17, 21, 25, 29], everyBeats: everyBeats),
+                5: .energy(low: 192, high: 223),
+                6: .energy(low: 224, high: 255),
+                12: .fixed(176),
+            ])
+    }
+
+    /// CH3 of the L2600: the Shapes library (0 is the cartoon animations).
+    private static let shapes: UInt8 = 240
+    /// CH12 of the L2600: seven colours across the pattern.
+    private static let rainbow: UInt8 = 176
 
     private static func starterID(_ n: Int) -> UUID {
         UUID(uuidString: String(format: "1A5E0000-0000-4000-8000-%012ld", n)) ?? UUID()

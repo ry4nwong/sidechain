@@ -14,7 +14,7 @@ public struct LaserPad: Equatable, Hashable, Sendable {
 
 /// The user's laser looks and which pad plays which one. Stored in `laser.json` next to `show.json`.
 ///
-/// JSON: `{"looks": [ … ], "assignments": {"house/aurora": "<look id>", …}, "defaultLook": "<look id>"}`.
+/// JSON: `{"looks": [ … ], "assignments": {"house/aurora": "<look id>", …}, "defaultLook": "<look id>", "starters": 2}`.
 /// The key of an assignment is `"<bank id>/<SceneID raw value>"` (see `key(bank:slot:)`).
 ///
 /// Rules, kept by `sanitized` (decoding and every mutator here go through it):
@@ -22,6 +22,8 @@ public struct LaserPad: Equatable, Hashable, Sendable {
 ///   laser never runs without a look.
 /// - `defaultLook` always names one of `looks` (the first one when it did not).
 /// - An assignment to a look that does not exist is kept in the file but ignored when a pad starts.
+/// - A file from before today's starter looks (`starters` below `currentStarters`, or missing) is brought
+///   up to date once when it is read: see `upgradeStarters`.
 ///
 /// Decoding is tolerant: a missing key takes its default (a missing file or `{}` gives the starter looks
 /// with Calm as default and the pads of the built-in banks as `starterAssignments` says), a look or
@@ -35,32 +37,58 @@ public struct LaserSettings: Codable, Equatable, Sendable {
     public var assignments: [String: UUID]
     /// The look of every pad without an assignment, and of personal scenes.
     public var defaultLook: UUID?
+    /// The user's names for what the channels of a laser show (`LaserNames`), by fixture profile id.
+    /// Empty until some are given on the bench.
+    public var names: [String: LaserNames]
+    /// Which generation of starter looks these settings have been given (`currentStarters` for new ones).
+    /// Saved as `starters`, so the looks the user deletes or edits afterwards stay as they left them.
+    public var starterVersion: Int
+
+    /// 1: Calm, Groove, Drop and Off, guessed from the manual. 2: the same four drawn from the unit's
+    /// Shapes library, and five more looks for a drop.
+    public static let currentStarters = 2
 
     /// The starter looks, Calm as default, and the pads of the built-in banks as `starterAssignments` says.
     public init() {
         self.init(looks: LaserLook.starters, assignments: Self.starterAssignments, defaultLook: LaserLook.starters.first?.id)
     }
 
-    public init(looks: [LaserLook], assignments: [String: UUID], defaultLook: UUID?) {
+    public init(
+        looks: [LaserLook], assignments: [String: UUID], defaultLook: UUID?, names: [String: LaserNames] = [:],
+        starterVersion: Int = LaserSettings.currentStarters
+    ) {
         self.looks = looks
         self.assignments = assignments
         self.defaultLook = defaultLook
+        self.names = names
+        self.starterVersion = starterVersion
         self = sanitized
     }
 
+    /// The names given to the channels of the laser with this profile; empty without any.
+    public func names(profile id: String) -> LaserNames { names[id] ?? LaserNames() }
+
+    /// Replaces the names of one profile. No names at all removes the profile's entry.
+    public mutating func setNames(_ next: LaserNames, profile id: String) {
+        guard !id.isEmpty else { return }
+        let clean = next.sanitized
+        names[id] = clean.isEmpty ? nil : clean
+    }
+
     /// House: Build (`aurora`) → Groove and Drop (`respiro`) → Drop. The EDM bank (`club`) keeps the
-    /// laser for its drops: Breakdown and Build → Off, Drop → Drop, and Drop 2 (`chase`) → Drop too:
-    /// that scene keeps the lights low for the laser, so its look is the one that is always on.
+    /// laser for its drops: Breakdown and Build → Off, Drop → Drop, and Drop 2 (`chase`) → Dots sweep:
+    /// that scene keeps the lights low for the laser, so its look is one that is always on, and a
+    /// different one from Drop's so the second drop does not look like the first.
     static let starterAssignments: [String: UUID] = {
         let starters = LaserLook.starters
         var map: [String: UUID] = [:]
-        guard starters.count >= 4 else { return map }
+        guard starters.count >= 5 else { return map }
         map[key(bank: .house, slot: .aurora)] = starters[1].id
         map[key(bank: .house, slot: .respiro)] = starters[2].id
         map[key(bank: .club, slot: .ambra)] = starters[3].id
         map[key(bank: .club, slot: .aurora)] = starters[3].id
         map[key(bank: .club, slot: .respiro)] = starters[2].id
-        map[key(bank: .club, slot: .chase)] = starters[2].id
+        map[key(bank: .club, slot: .chase)] = starters[4].id
         return map
     }()
 
@@ -146,12 +174,17 @@ public struct LaserSettings: Codable, Equatable, Sendable {
         if s.looks.isEmpty { s.looks = LaserLook.starters }
         let known = s.defaultLook.map { id in s.looks.contains { $0.id == id } } ?? false
         if !known { s.defaultLook = s.looks.first?.id }
+        s.names = [:]
+        for (profile, list) in names where !profile.isEmpty {
+            let clean = list.sanitized
+            if !clean.isEmpty { s.names[profile] = clean }
+        }
         return s
     }
 
     // MARK: Codable
 
-    private enum CodingKeys: String, CodingKey { case looks, assignments, defaultLook }
+    private enum CodingKeys: String, CodingKey { case looks, assignments, defaultLook, names, starterVersion = "starters" }
 
     private struct PadKey: CodingKey {
         var stringValue: String
@@ -180,7 +213,44 @@ public struct LaserSettings: Codable, Equatable, Sendable {
         }
         let defaultLook = try? c.decodeIfPresent(UUID.self, forKey: .defaultLook)
         Self.addEDMStarters(looks: &looks, assignments: &assignments)
-        self.init(looks: looks, assignments: assignments, defaultLook: defaultLook)
+        // A file without the number is from before it was written: generation 1.
+        let saved = ((try? c.decodeIfPresent(Int.self, forKey: .starterVersion)) ?? nil) ?? 1
+        if saved < Self.currentStarters { Self.upgradeStarters(looks: &looks, assignments: &assignments) }
+        // Names are an addition: a file without them, or with something else under the key, has none.
+        var names: [String: LaserNames] = [:]
+        if let entries = try? c.nestedContainer(keyedBy: PadKey.self, forKey: .names) {
+            for key in entries.allKeys where !key.stringValue.isEmpty {
+                if let list = try? entries.decode(LaserNames.self, forKey: key) { names[key.stringValue] = list }
+            }
+        }
+        self.init(
+            looks: looks, assignments: assignments, defaultLook: defaultLook, names: names,
+            starterVersion: max(saved, Self.currentStarters))
+    }
+
+    /// Brings the looks of a file from before today's starter looks up to date. Runs once per file: the
+    /// result is saved with `starters` at `currentStarters`.
+    ///
+    /// - A starter look the user never edited (it still equals what an earlier version wrote, see
+    ///   `LaserLook.earlierStarters`) becomes today's look of the same id. An edited one is kept.
+    /// - The starter looks added since (`LaserLook.addedStarters`) are appended when the file has no
+    ///   look with their id.
+    /// - Drop 2 of the EDM bank moves from Drop to Dots sweep when the Drop look was replaced, which
+    ///   is to say when it was still on the untouched starter. Any other assignment stays.
+    /// - A file without any look is left to `sanitized`, which gives it all of today's starter looks.
+    static func upgradeStarters(looks: inout [LaserLook], assignments: inout [String: UUID]) {
+        // No looks at all: `sanitized` gives the file every starter look, the added ones among them.
+        guard !looks.isEmpty else { return }
+        let current = LaserLook.starters
+        var dropReplaced = false
+        for index in looks.indices where LaserLook.earlierStarters.contains(looks[index]) {
+            guard let now = current.first(where: { $0.id == looks[index].id }) else { continue }
+            looks[index] = now
+            if current.count > 2, now.id == current[2].id { dropReplaced = true }
+        }
+        for look in LaserLook.addedStarters where !looks.contains(where: { $0.id == look.id }) { looks.append(look) }
+        let dropTwo = key(bank: .club, slot: .chase)
+        if dropReplaced, current.count > 4, assignments[dropTwo] == current[2].id { assignments[dropTwo] = current[4].id }
     }
 
     /// A file saved while the Club bank still had six pads holds that bank's two starter assignments
@@ -209,5 +279,13 @@ public struct LaserSettings: Codable, Equatable, Sendable {
             if let id = assignments[key] { try entries.encode(id, forKey: PadKey(stringValue: key)) }
         }
         try c.encodeIfPresent(defaultLook, forKey: .defaultLook)
+        try c.encode(starterVersion, forKey: .starterVersion)
+        // Only once there are some: a file of a user who never named anything stays as it was.
+        if !names.isEmpty {
+            var entries = c.nestedContainer(keyedBy: PadKey.self, forKey: .names)
+            for key in names.keys.sorted() {
+                if let list = names[key] { try entries.encode(list, forKey: PadKey(stringValue: key)) }
+            }
+        }
     }
 }
