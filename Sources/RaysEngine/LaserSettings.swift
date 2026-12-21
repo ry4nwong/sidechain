@@ -45,8 +45,9 @@ public struct LaserSettings: Codable, Equatable, Sendable {
     public var starterVersion: Int
 
     /// 1: Calm, Groove, Drop and Off, guessed from the manual. 2: the same four drawn from the unit's
-    /// Shapes library, and five more looks for a drop.
-    public static let currentStarters = 2
+    /// Shapes library, and five more looks for a drop. 3: every movement made by the app (the unit's
+    /// own turning, zooming and running does nothing on the real laser).
+    public static let currentStarters = 3
 
     /// The starter looks, Calm as default, and the pads of the built-in banks as `starterAssignments` says.
     public init() {
@@ -215,7 +216,7 @@ public struct LaserSettings: Codable, Equatable, Sendable {
         Self.addEDMStarters(looks: &looks, assignments: &assignments)
         // A file without the number is from before it was written: generation 1.
         let saved = ((try? c.decodeIfPresent(Int.self, forKey: .starterVersion)) ?? nil) ?? 1
-        if saved < Self.currentStarters { Self.upgradeStarters(looks: &looks, assignments: &assignments) }
+        if saved < Self.currentStarters { Self.upgradeStarters(looks: &looks, assignments: &assignments, from: saved) }
         // Names are an addition: a file without them, or with something else under the key, has none.
         var names: [String: LaserNames] = [:]
         if let entries = try? c.nestedContainer(keyedBy: PadKey.self, forKey: .names) {
@@ -233,12 +234,14 @@ public struct LaserSettings: Codable, Equatable, Sendable {
     ///
     /// - A starter look the user never edited (it still equals what an earlier version wrote, see
     ///   `LaserLook.earlierStarters`) becomes today's look of the same id. An edited one is kept.
-    /// - The starter looks added since (`LaserLook.addedStarters`) are appended when the file has no
-    ///   look with their id.
-    /// - Drop 2 of the EDM bank moves from Drop to Dots sweep when the Drop look was replaced, which
-    ///   is to say when it was still on the untouched starter. Any other assignment stays.
+    /// - A file of generation 1 (`saved`) has never seen the looks added in generation 2
+    ///   (`LaserLook.addedStarters`): they are appended when the file has no look with their id. A later
+    ///   file already had them, so one the user deleted since stays deleted.
+    /// - In a file of generation 1, Drop 2 of the EDM bank moves from Drop to Dots sweep when the Drop
+    ///   look was replaced, which is to say when it was still on the untouched starter. Any other
+    ///   assignment stays.
     /// - A file without any look is left to `sanitized`, which gives it all of today's starter looks.
-    static func upgradeStarters(looks: inout [LaserLook], assignments: inout [String: UUID]) {
+    static func upgradeStarters(looks: inout [LaserLook], assignments: inout [String: UUID], from saved: Int) {
         // No looks at all: `sanitized` gives the file every starter look, the added ones among them.
         guard !looks.isEmpty else { return }
         let current = LaserLook.starters
@@ -248,6 +251,7 @@ public struct LaserSettings: Codable, Equatable, Sendable {
             looks[index] = now
             if current.count > 2, now.id == current[2].id { dropReplaced = true }
         }
+        guard saved < 2 else { return }
         for look in LaserLook.addedStarters where !looks.contains(where: { $0.id == look.id }) { looks.append(look) }
         let dropTwo = key(bank: .club, slot: .chase)
         if dropReplaced, current.count > 4, assignments[dropTwo] == current[2].id { assignments[dropTwo] = current[4].id }

@@ -977,7 +977,7 @@ final class LaserSettingsTests: XCTestCase {
 
     func testAFileThatAlreadyHasTodaysStarterLooksIsReadAsItIs() throws {
         // Today's number: nothing is added or replaced, even a look that equals an earlier starter.
-        let current = String(savedWithTheFirstStarters().dropLast()) + #", "starters": 2}"#
+        let current = String(savedWithTheFirstStarters().dropLast()) + #", "starters": \#(LaserSettings.currentStarters)}"#
         let settings = try decode(current)
         XCTAssertEqual(settings.looks.count, 5)
         XCTAssertEqual(settings.looks[2].controls[4], .steps(values: [1, 5, 9, 13, 17, 21, 25, 29], everyBeats: 4))
@@ -988,6 +988,44 @@ final class LaserSettingsTests: XCTestCase {
         XCTAssertEqual(try decode(later).looks.count, 5)
         let odd = String(savedWithTheFirstStarters().dropLast()) + #", "starters": "two"}"#
         XCTAssertEqual(try decode(odd).looks.count, 10, "read as a file without the number")
+    }
+
+    /// `laser.json` of the version that drew shapes but left turning, zooming and running to the unit
+    /// (`"starters": 2`): on the real laser those looks stood still. The user deleted Shape sweep, put
+    /// Drop 2 on Drop and tuned Shape pulse.
+    func testAFileWithTheLooksThatStoodStillGetsTheOnesThatMove() throws {
+        let saved = """
+            {"looks":[
+              {"id":"1A5E0000-0000-4000-8000-000000000001","name":"Calm","gate":"followScene",
+               "controls":{"3":{"fixed":240},"4":{"fixed":20},"6":{"fixed":196},"12":{"sceneColor":true}}},
+              {"id":"1A5E0000-0000-4000-8000-000000000003","name":"Drop","gate":"always",
+               "controls":{"3":{"fixed":240},"4":{"fixed":20},"6":{"energy":{"low":204,"high":223}},
+                           "7":{"glide":{"values":[0,127],"everyBeats":2}},"12":{"fixed":176}}},
+              {"id":"1A5E0000-0000-4000-8000-000000000004","name":"Off","gate":"off","controls":{}},
+              {"id":"1A5E0000-0000-4000-8000-000000000005","name":"Dots sweep","gate":"always",
+               "controls":{"3":{"fixed":240},"4":{"fixed":35},"7":{"glide":{"values":[0,127],"everyBeats":1}},"12":{"fixed":176}}},
+              {"id":"1A5E0000-0000-4000-8000-000000000006","name":"Dots run","gate":"always",
+               "controls":{"3":{"fixed":240},"4":{"fixed":35},"7":{"energy":{"low":232,"high":255}},"12":{"fixed":176}}},
+              {"id":"1A5E0000-0000-4000-8000-000000000007","name":"Shape spin","gate":"always",
+               "controls":{"3":{"fixed":240},"4":{"fixed":20},"6":{"energy":{"low":204,"high":223}},"12":{"fixed":176}}},
+              {"id":"1A5E0000-0000-4000-8000-000000000009","name":"Shape pulse","gate":"always",
+               "controls":{"3":{"fixed":240},"4":{"fixed":20},"5":{"energy":{"low":150,"high":223}},"6":{"fixed":196},"12":{"fixed":176}}}],
+             "assignments":{"club/chase":"1A5E0000-0000-4000-8000-000000000003","club/respiro":"1A5E0000-0000-4000-8000-000000000007"},
+             "defaultLook":"1A5E0000-0000-4000-8000-000000000001", "starters": 2}
+            """
+        let settings = try decode(saved)
+        let now = LaserLook.starters
+        XCTAssertEqual(settings.starterVersion, LaserSettings.currentStarters)
+        XCTAssertEqual(settings.looks.map(\.name), ["Calm", "Drop", "Off", "Dots sweep", "Dots run", "Shape spin", "Shape pulse"])
+        XCTAssertEqual(settings.looks[0], now[0], "Calm turns by the app now")
+        XCTAssertEqual(settings.looks[1], now[2])
+        XCTAssertEqual(settings.looks[4], now[5], "Dots run runs")
+        XCTAssertEqual(settings.looks[5], now[6], "Shape spin spins")
+        XCTAssertEqual(settings.looks[6].controls[5], .energy(low: 150, high: 223), "a look the user tuned is theirs")
+        XCTAssertFalse(settings.looks.contains { $0.name == "Shape sweep" || $0.name == "Groove" }, "what the user deleted stays deleted")
+        XCTAssertEqual(settings.look(bank: .club, slot: .chase), now[2], "Drop 2 stays where the user put it")
+        XCTAssertEqual(settings.look(bank: .club, slot: .respiro), now[6])
+        XCTAssertEqual(try decode(String(decoding: JSONEncoder().encode(settings), as: UTF8.self)), settings)
     }
 
     func testEditingRules() {

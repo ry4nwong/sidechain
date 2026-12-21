@@ -585,20 +585,67 @@ final class LaserTests: XCTestCase {
         }
     }
 
-    /// A drop needs movement: every look that is always on turns, slides, runs or pulses.
-    func testEveryDropLookMoves() throws {
+    /// A drop needs movement, and the real unit moves nothing by itself: the values above 127 that the
+    /// manual gives for turning, zooming and moving leave the picture standing. So every look that is
+    /// always on changes its angle, size or position from frame to frame, and none sends such a value.
+    func testEveryDropLookMovesWithoutTheUnitsOwnMovement() throws {
         let profile = try l2600()
-        let map = try XCTUnwrap(profile.laser)
-        for look in LaserLook.starters where look.gate == .always {
-            func state(_ beat: Double) -> LaserLayerState {
-                map.states(bytes: look.bytes(profile: profile, beat: beat, energy: 1, sceneColor: LightColor(1, 0, 0), lit: true))[0]
+        let layer = try XCTUnwrap(profile.laser?.layers.first)
+        let moving = [try XCTUnwrap(layer.zoom), try XCTUnwrap(layer.rotation), try XCTUnwrap(layer.moveX), try XCTUnwrap(layer.moveY)]
+        for look in LaserLook.starters where look.gate != .off {
+            func frame(_ beat: Double) -> [UInt8] {
+                look.bytes(profile: profile, beat: beat, energy: 1, sceneColor: LightColor(1, 0, 0), lit: true)
             }
-            let now = state(0), later = state(0.5)
-            let byItself = now.spin != 0 || now.sizeSpeed != 0 || now.driftX != 0
-            XCTAssertTrue(byItself || now.x != later.x, "\(look.name) stands still")
-            XCTAssertEqual(now.driftY, 0, look.name)
-            XCTAssertEqual(now.y, later.y, look.name)
+            var seen = Set<[UInt8]>()
+            // Four bars, a frame every twelfth of a beat (30 frames a second at 150 BPM).
+            for step in 0..<192 {
+                let bytes = frame(Double(step) / 12)
+                seen.insert(moving.map { bytes[$0 - 1] })
+                for channel in moving {
+                    XCTAssertLessThanOrEqual(bytes[channel - 1], 127, "\(look.name) CH\(channel): the unit has no movement of its own")
+                }
+            }
+            XCTAssertGreaterThanOrEqual(seen.count, 12, "\(look.name) stands still")
+            for (channel, setting) in look.controls {
+                if case .energy = setting { XCTFail("\(look.name) CH\(channel) follows Energy: there is nothing on the unit to speed up") }
+            }
         }
+    }
+
+    /// 0…127 of the angle is one full turn on the real unit, so a loop over it is a spin that never
+    /// jumps: after 127 comes 0, which is the same angle.
+    func testTheSpinsTurnSteadilyOneWay() throws {
+        let profile = try l2600()
+        let rotation = try XCTUnwrap(profile.laser?.layers.first?.rotation)
+        for (name, beatsARound) in [("Calm", 16.0), ("Groove", 8), ("Drop", 2), ("Shape spin", 2), ("Shape pulse", 8)] {
+            let look = try XCTUnwrap(LaserLook.starters.first { $0.name == name })
+            XCTAssertEqual(look.controls[rotation], .loop(values: [0, 127], everyBeats: beatsARound), name)
+            let frames = (0...Int(beatsARound * 24)).map { frame in
+                let bytes = look.bytes(profile: profile, beat: Double(frame) / 12, energy: 0, sceneColor: LightColor(1, 0, 0), lit: true)
+                return Int(bytes[rotation - 1])
+            }
+            XCTAssertEqual(frames.first, 0, name)
+            XCTAssertEqual(frames[Int(beatsARound * 12)], 0, "\(name): round once, at the start again")
+            XCTAssertEqual(frames[Int(beatsARound * 6)], 64, "\(name): half way round at half time")
+            for (before, after) in zip(frames, frames.dropFirst()) {
+                // Onwards, or from the end of the turn to its start; never back.
+                XCTAssertTrue(after >= before || after <= 6 && before >= 121, "\(name): \(before) then \(after)")
+            }
+        }
+    }
+
+    /// Dots run goes one way: across, then from the start again. Shape pulse is large on the beat.
+    func testTheRunAndThePulse() throws {
+        let profile = try l2600()
+        let layer = try XCTUnwrap(profile.laser?.layers.first)
+        let moveX = try XCTUnwrap(layer.moveX), zoom = try XCTUnwrap(layer.zoom)
+        let run = try XCTUnwrap(LaserLook.starters.first { $0.name == "Dots run" })
+        let pulse = try XCTUnwrap(LaserLook.starters.first { $0.name == "Shape pulse" })
+        func byte(_ look: LaserLook, _ channel: Int, _ beat: Double) -> UInt8 {
+            look.bytes(profile: profile, beat: beat, energy: 0.5, sceneColor: LightColor(1, 0, 0), lit: true)[channel - 1]
+        }
+        XCTAssertEqual([0.0, 0.5, 1, 1.5, 2, 2.5, 3.5].map { byte(run, moveX, $0) }, [0, 32, 64, 95, 0, 32, 95])
+        XCTAssertEqual([0.0, 0.25, 0.5, 0.75, 1, 1.5, 2].map { byte(pulse, zoom, $0) }, [110, 70, 30, 70, 110, 30, 110])
     }
 
     /// A slide is sent as many small moves, not one jump a beat: at 30 frames a second and 150 BPM a
@@ -627,7 +674,8 @@ final class LaserTests: XCTestCase {
     /// The looks earlier versions saved are kept to recognise an untouched one: same ids, other content.
     func testTheEarlierStarterLooksAreNotTodaysLooks() {
         let now = LaserLook.starters
-        XCTAssertEqual(Set(LaserLook.earlierStarters.map(\.id)), Set(now.prefix(3).map(\.id)))
+        XCTAssertTrue(Set(LaserLook.earlierStarters.map(\.id)).isSubset(of: Set(now.map(\.id))))
+        XCTAssertFalse(LaserLook.earlierStarters.contains { $0.gate == .off })
         for old in LaserLook.earlierStarters { XCTAssertFalse(now.contains(old), old.name) }
     }
 
@@ -654,28 +702,28 @@ final class LaserTests: XCTestCase {
             map.states(bytes: frame(look, beat: beat, energy: energy))[0]
         }
 
-        // Calm: one shape, the scene's colour, a gentle rotation that does not depend on the energy.
+        // Calm: one shape, the scene's colour, a slow turn that does not depend on the energy.
         XCTAssertEqual(Set(stride(from: 0.0, to: 32, by: 1).map { frame(calm, beat: $0, energy: 0.2)[3] }), [20])
         XCTAssertEqual(frame(calm, beat: 0, energy: 0)[11], 24, "green scene, green laser")
         XCTAssertEqual(frame(calm, beat: 0, energy: 0, color: LightColor(1, 0, 0))[11], 8)
-        XCTAssertGreaterThan(abs(state(calm, beat: 0, energy: 0).spin), 0)
-        XCTAssertLessThanOrEqual(abs(state(calm, beat: 0, energy: 0).spin), 0.3)
-        XCTAssertEqual(frame(calm, beat: 0, energy: 0)[5], frame(calm, beat: 9, energy: 1)[5])
+        XCTAssertEqual([0.0, 4, 8, 12, 16].map { frame(calm, beat: $0, energy: 0)[5] }, [0, 32, 64, 95, 0], "once round in four bars")
+        XCTAssertEqual(frame(calm, beat: 9, energy: 0)[5], frame(calm, beat: 9, energy: 1)[5])
+        XCTAssertEqual(state(calm, beat: 8, energy: 0).angle, 64.0 / 127, accuracy: 1e-9)
+        XCTAssertEqual(state(calm, beat: 8, energy: 0).spin, 0, "the app turns it; the unit's own spin is not used")
 
-        // Groove: the shape and the dots in turn, a bar each, the scene's colour, rotation speed from the energy.
+        // Groove: the shape and the dots in turn, a bar each, the scene's colour, once round in two bars.
         let groovePatterns = stride(from: 0.0, to: 16, by: 1).map { frame(groove, beat: $0, energy: 0.5)[3] }
         XCTAssertEqual(groovePatterns, [20, 20, 20, 20, 35, 35, 35, 35, 20, 20, 20, 20, 35, 35, 35, 35])
         XCTAssertEqual(frame(groove, beat: 0, energy: 0)[11], 24)
-        XCTAssertGreaterThan(abs(state(groove, beat: 0, energy: 1).spin), abs(state(groove, beat: 0, energy: 0).spin))
+        XCTAssertEqual([0.0, 2, 4, 8].map { frame(groove, beat: $0, energy: 0)[5] }, [0, 32, 64, 0])
 
-        // Drop: one shape that turns faster with the energy and slides across and back in a bar, in
+        // Drop: one shape that spins once every two beats and slides across and back in a bar, in
         // seven colours. (It used to step through patterns a beat or a bar at a time, which on the
-        // unit was one cartoon standing still.)
+        // unit was one cartoon standing still, and then to leave the spin to the unit, which has none.)
         XCTAssertEqual(Set(stride(from: 0.0, to: 32, by: 0.25).map { frame(drop, beat: $0, energy: 1)[3] }), [20])
         XCTAssertTrue((160...191).contains(frame(drop, beat: 0, energy: 1)[11]), "the seven-colour band of CH12")
         XCTAssertNil(state(drop, beat: 0, energy: 1).color)
-        XCTAssertGreaterThan(state(drop, beat: 0, energy: 1).spin, state(drop, beat: 0, energy: 0).spin)
-        XCTAssertGreaterThan(state(drop, beat: 0, energy: 0).spin, state(calm, beat: 0, energy: 0).spin, "faster than Calm even when quiet")
+        XCTAssertEqual([0.0, 0.5, 1, 1.5, 2].map { frame(drop, beat: $0, energy: 1)[5] }, [0, 32, 64, 95, 0], "a turn in two beats")
         XCTAssertEqual([0.0, 1, 2, 3, 4].map { frame(drop, beat: $0, energy: 1)[6] }, [0, 64, 127, 64, 0], "across in two beats and back")
     }
 

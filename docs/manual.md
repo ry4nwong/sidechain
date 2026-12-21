@@ -219,11 +219,12 @@ scenes are the three parts of such a track, and each scene loops for as long as 
 
 **The laser on a pad.** With a laser in the light list, the **Laser** list under each pad says which
 laser look the pad plays; choose another and it plays at once if the pad is playing, and Auto uses it
-too. **Default** is for a pad without a look of its own: it plays the default look, whatever you make that. Breakdown and Build start on **Off**, Drop on **Drop** (a shape turning fast and sliding from side
+too. **Default** is for a pad without a look of its own: it plays the default look, whatever you make that. Breakdown and Build start on **Off**, Drop on **Drop** (a shape spinning and sliding from side
 to side) and Drop 2 on **Dots sweep** (a row of dots sliding across and back). The other looks to try
 are **Dots run**, **Shape spin**, **Shape sweep**, **Shape pulse**, **Calm** and **Groove**, and any
 look you save on the bench appears in the list too. They are written for the Ehaho L2600's Shapes
-library and never move the picture up or down.
+library and never move the picture up or down. The app makes every movement itself, on the beat: the
+real unit does not turn, zoom or move by itself, whatever its manual says about values above 127.
 
 Breakdown, Build and Drop move between brighter and less bright and are never dark, also while one
 changes to another; only Drop 2 keeps the lights very low. All four read well on a single light that
@@ -316,7 +317,8 @@ lights on, the real laser shows what the bench sends.
   back and forward. Names belong to the library they were given in.
 - **Animate** opens the ways to make a control move by itself: step through a list of values on the
   beat, slide from one stop to the next (**Slides on the beat**: for a position that should move, not
-  jump), or follow Energy. A control that moves reads as a sentence, such as *Dolphin → Star · every bar*.
+  jump), run to the last stop and start again (**Loops on the beat**: for a spin, with the stops at
+  0 and 127), or follow Energy. A control that moves reads as a sentence, such as *Dolphin → Star · every bar*.
 - **Show all channels** has the second layer and every other channel.
 
 Nothing is saved to a look until **Update look** or **Save as new look**. Names are saved as you give them.

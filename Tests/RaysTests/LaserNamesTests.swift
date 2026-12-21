@@ -385,7 +385,7 @@ final class LaserNamesTests: XCTestCase {
     func testTheBenchEditsASlideLikeAListOfSteps() throws {
         let move = try XCTUnwrap(profile.channel(7))
         XCTAssertEqual(ControlSetting.glide(values: [1, 2], everyBeats: 1).mode, .glide)
-        XCTAssertEqual(ControlSetting.Mode.allCases, [.fixed, .steps, .glide, .energy, .sceneColor])
+        XCTAssertEqual(ControlSetting.Mode.allCases, [.fixed, .steps, .glide, .loop, .energy, .sceneColor])
         // From a fixed position: to the end of its range and back.
         XCTAssertEqual(
             ControlSetting.fixed(20).converted(to: .glide, current: 20, channel: move), .glide(values: [20, 127], everyBeats: 1))
@@ -436,5 +436,74 @@ final class LaserNamesTests: XCTestCase {
         for setting in [ControlSetting.fixed(255), .steps(values: [0, 255], everyBeats: 1), .energy(low: 128, high: 255)] {
             XCTAssertEqual(setting.limited(to: 255), setting)
         }
+    }
+
+    // MARK: A loop
+
+    /// A loop slides like a slide but starts again at the first value instead of sliding back: for an
+    /// angle whose two ends are the same direction, a spin that keeps going one way.
+    func testALoopRunsToTheLastValueAndStartsAgain() {
+        func at(_ beat: Double, _ values: [UInt8] = [0, 127], every: Double = 4) -> UInt8 {
+            LaserLook.loopValue(values, beat: beat, everyBeats: every)
+        }
+        XCTAssertEqual([0.0, 1, 2, 3, 3.99, 4, 5, 8].map { at($0) }, [0, 32, 64, 95, 127, 0, 32, 0])
+        XCTAssertEqual(at(-1), 95, "before beat 0 it is on its way as well")
+        XCTAssertEqual(at(-4), 0)
+        // Downwards turns the other way.
+        XCTAssertEqual([0.0, 2, 4].map { at($0, [127, 0]) }, [127, 64, 127])
+        // Three values are two slides, then the start again: the round takes two paces.
+        XCTAssertEqual([0.0, 0.5, 1, 1.5, 2, 2.5].map { at($0, [0, 100, 20], every: 1) }, [0, 50, 100, 60, 0, 50])
+        // One value, no value and broken numbers stand still.
+        XCTAssertEqual(at(3, [9]), 9)
+        XCTAssertEqual(at(3, []), 0)
+        XCTAssertEqual(at(3, [5, 90], every: 0), 5)
+        XCTAssertEqual(at(.nan, [5, 90]), 5)
+        XCTAssertEqual(at(.infinity, [5, 90]), 5)
+    }
+
+    func testALoopIsSavedReadAndSaidInWords() throws {
+        let look = LaserLook(name: "Spin", gate: .always, controls: [6: .loop(values: [0, 127], everyBeats: 2)])
+        let data = try JSONEncoder().encode(look)
+        XCTAssertTrue(try XCTUnwrap(String(data: data, encoding: .utf8)).contains("\"loop\""))
+        XCTAssertEqual(try JSONDecoder().decode(LaserLook.self, from: data), look)
+        let loose = try JSONDecoder().decode(ControlSetting.self, from: Data(#"{"loop":{"values":[1,9]}}"#.utf8))
+        XCTAssertEqual(loose, .loop(values: [1, 9], everyBeats: 1))
+
+        let spin = try XCTUnwrap(profile.channel(6))
+        func words(_ setting: ControlSetting) -> String {
+            LaserWording.sentence(setting, channel: 6, definition: spin, names: LaserNames())
+        }
+        XCTAssertEqual(words(.loop(values: [0, 127], everyBeats: 4)), "Loops 0 → 127 · every bar")
+        XCTAssertEqual(words(.loop(values: [0, 127], everyBeats: 2)), "Loops 0 → 127 · every 2 beats")
+        XCTAssertEqual(words(.loop(values: [0, 60, 127], everyBeats: 2)), "Loops 0 → 60 → 127 · every bar", "the time of the whole round")
+        // Stops the user named read by their names, as those of a slide do.
+        var names = LaserNames()
+        names.setName("upright", channel: 6, value: 0)
+        names.setName("on its side", channel: 6, value: 32)
+        XCTAssertEqual(
+            LaserWording.sentence(.loop(values: [0, 40], everyBeats: 4), channel: 6, definition: spin, names: names),
+            "Loops upright → on its side · every bar")
+        XCTAssertEqual(
+            LaserWording.sentence(.loop(values: [0, 20], everyBeats: 4), channel: 6, definition: spin, names: names),
+            "Loops 0 → 20 · every bar", "two stops with one name: the numbers say more")
+    }
+
+    func testTheBenchEditsALoopLikeAListAndKeepsItWhenTheWayThroughChanges() throws {
+        let spin = try XCTUnwrap(profile.channel(6))
+        // From a fixed angle: the whole range of angles, a turn a bar.
+        XCTAssertEqual(ControlSetting.fixed(40).converted(to: .loop, current: 40, channel: spin), .loop(values: [0, 127], everyBeats: 4))
+        // Steps, a slide and a loop are three ways through one list.
+        let loop = ControlSetting.loop(values: [0, 60, 127], everyBeats: 2)
+        XCTAssertEqual(loop.converted(to: .glide, current: 0, channel: spin), .glide(values: [0, 60, 127], everyBeats: 2))
+        XCTAssertEqual(loop.converted(to: .steps, current: 0, channel: spin), .steps(values: [0, 60, 127], everyBeats: 2))
+        XCTAssertEqual(
+            ControlSetting.steps(values: [1, 2], everyBeats: 8).converted(to: .loop, current: 1, channel: spin),
+            .loop(values: [1, 2], everyBeats: 8))
+        XCTAssertEqual(loop.stepValues, [0, 60, 127])
+        XCTAssertEqual(loop.removingStep(at: 1), .loop(values: [0, 127], everyBeats: 2))
+        XCTAssertEqual(loop.settingStep(at: 2, to: 100), .loop(values: [0, 60, 100], everyBeats: 2))
+        XCTAssertEqual(loop.withEveryBeats(8), .loop(values: [0, 60, 127], everyBeats: 8))
+        XCTAssertEqual(loop.addingStep(channel: spin).stepValues.count, 4)
+        XCTAssertEqual(ControlSetting.loop(values: [0, 200], everyBeats: 1).limited(to: 127), .loop(values: [0, 0], everyBeats: 1))
     }
 }

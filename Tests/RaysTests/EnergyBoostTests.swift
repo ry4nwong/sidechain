@@ -175,14 +175,15 @@ final class EnergyBoostTests: XCTestCase {
     }
 
     func testTheLasersEnergyChannelRespondsToTheBoost() {
-        // The Drop starter look speeds its rotation up with Energy; the music alone moves it.
+        // A look with a channel that follows Energy; the music alone moves it. (No starter look has
+        // one any more: on the real unit there is nothing a higher value would speed up.)
         let rig = makeRig(energy: 0.2)
-        let drop = LaserLook.starters[2]
+        let drop = LaserLook(name: "Follows Energy", gate: .always, controls: [5: .energy(low: 20, high: 120)])
         let driven = drop.controls.compactMap { entry -> (channel: Int, low: UInt8, high: UInt8)? in
             if case .energy(let low, let high) = entry.value, low != high { return (entry.key, low, high) }
             return nil
         }
-        guard let control = driven.first else { return XCTFail("the Drop look has no channel that follows Energy") }
+        guard let control = driven.first else { return XCTFail("the look has no channel that follows Energy") }
         rig.engine.setLaserLook(drop)
         settle(rig)
         let quiet = Int(universe(rig)[control.channel - 1])

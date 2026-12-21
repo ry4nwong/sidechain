@@ -19,20 +19,14 @@ struct ContentView: View {
                 )
                 .equatable()
             } else {
-                GeometryReader { geometry in
-                    if geometry.size.height < 780 {
-                        ScrollView(.vertical) { dashboard(compact: true, stageHeight: 370) }
-                    } else {
-                        dashboard(compact: geometry.size.height < 980)
+                GeometryReader { geometry in dashboard(compact: geometry.size.height < 980) }
+                    .overlay { BlackoutFrame() }
+                    .overlay {
+                        if palette.isOpen { CommandPalette().environmentObject(model.customScenes) }
                     }
-                }
-                .overlay { BlackoutFrame() }
-                .overlay {
-                    if palette.isOpen { CommandPalette().environmentObject(model.customScenes) }
-                }
-                .environmentObject(layoutStore)
-                .environmentObject(faderStore)
-                .environmentObject(palette)
+                    .environmentObject(layoutStore)
+                    .environmentObject(faderStore)
+                    .environmentObject(palette)
             }
         }
         .background(Theme.background.ignoresSafeArea())
@@ -52,23 +46,49 @@ struct ContentView: View {
         .environmentObject(model.xdj)
     }
 
-    private func dashboard(compact: Bool, stageHeight: CGFloat? = nil) -> some View {
-        VStack(spacing: compact ? 10 : 14) {
-            TopBar()
-            if layoutStore.editing { LayoutEditBar() }
-            LiveGrid(layout: layoutStore.layout, spacing: compact ? 10 : 14, stageHeight: stageHeight) { panel in
-                switch panel {
-                case .tempo: TempoPanel(compact: compact)
-                case .stage: StagePanel()
-                case .scenes: SceneGrid(store: model.customScenes)
-                case .customScenes: CustomSceneBar(store: model.customScenes)
-                case .performance: ControlBar()
-                case .laser: LaserPanel()
+    /// The top bar stays where it is; the panels under it scroll when they do not fit, so a panel that
+    /// ends up under the window's lower edge (the laser at the bottom of a tall layout) is reached by
+    /// scrolling, not by making the window taller. While everything fits, the panels are as tall as the
+    /// room under the bar and the stage takes what is left.
+    private func dashboard(compact: Bool) -> some View {
+        let gap: CGFloat = compact ? 10 : 14, edge: CGFloat = compact ? 14 : 18
+        return VStack(spacing: 0) {
+            VStack(spacing: gap) {
+                TopBar()
+                if layoutStore.editing { LayoutEditBar() }
+            }
+            .padding([.horizontal, .top], edge)
+            GeometryReader { room in
+                ScrollView(.vertical) {
+                    VStack(spacing: gap) {
+                        LiveGrid(layout: layoutStore.layout, spacing: gap) { panel in
+                            switch panel {
+                            case .tempo: TempoPanel(compact: compact)
+                            case .stage: StagePanel()
+                            case .scenes: SceneGrid(store: model.customScenes)
+                            case .customScenes: CustomSceneBar(store: model.customScenes)
+                            case .performance: ControlBar()
+                            case .laser: LaserPanel()
+                            }
+                        }
+                        if !layoutStore.layout.contains(.stage) { Spacer(minLength: 0) }
+                    }
+                    // The gap under the bar is part of what scrolls: at rest the fade below lies over
+                    // nothing, and a panel on its way up dims into the bar instead of being cut off.
+                    .padding(.top, gap)
+                    .padding([.horizontal, .bottom], edge)
+                    // At least as tall as the room: the scroll view measures its content without a height,
+                    // but this frame then places it at the room's height, so the stage row (the one row
+                    // that stretches) takes what is left instead of resting at its minimum.
+                    .frame(minHeight: room.size.height)
+                }
+                .overlay(alignment: .top) {
+                    LinearGradient(colors: [Theme.background, Theme.background.opacity(0)], startPoint: .top, endPoint: .bottom)
+                        .frame(height: gap)
+                        .allowsHitTesting(false)
                 }
             }
-            if !layoutStore.layout.contains(.stage) && stageHeight == nil { Spacer(minLength: 0) }
         }
-        .padding(compact ? 14 : 18)
         .environmentObject(model.controls)
         .environmentObject(layoutStore)
     }

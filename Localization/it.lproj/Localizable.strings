@@ -922,6 +922,10 @@
 "From %@ to %@ as Energy rises" = "Da %@ a %@ al crescere dell'Energia";
 "The scene's colour" = "Il colore della scena";
 "Slides on the beat" = "Scorre sul battito";
+"Loops on the beat" = "Gira in tondo sul battito";
+"Loops %@ · %@" = "Gira in tondo %@ · %@";
+"it moves smoothly from each stop to the next, and back to the first." = "si muove in modo fluido da una fermata alla successiva, e torna alla prima.";
+"it moves smoothly to the last stop, then starts again at the first: a spin that keeps going one way." = "si muove in modo fluido fino all'ultima fermata, poi riparte dalla prima: una rotazione che continua nello stesso verso.";
 "On to the next stop in" = "Alla prossima posizione in";
 "Stop %@" = "Posizione %@";
 "Add stop" = "Aggiungi posizione";
