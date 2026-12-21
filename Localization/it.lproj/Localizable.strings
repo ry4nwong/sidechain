@@ -870,6 +870,9 @@
 "Look of %@" = "Aspetto di %@";
 "Original look" = "Aspetto originale";
 "Your own edit" = "La tua modifica";
+"Laser · %@" = "Laser · %@";
+"Laser look of %@" = "Aspetto del laser di %@";
+"What the laser shows while this pad plays." = "Che cosa mostra il laser mentre suona questo pad.";
 "Try another look for this pad. The one you choose plays at once if the pad is playing, and Auto uses it too." = "Prova un altro aspetto per questo pad. Quello che scegli suona subito se il pad sta suonando, e lo usa anche Auto.";
 "Explore" = "Esplora";
 "Step through one control and name what you see. A name runs on until the next one: name only where the picture changes." = "Scorri un controllo e dai un nome a ciò che vedi. Un nome vale fino al successivo: nomina solo dove la figura cambia.";

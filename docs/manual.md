@@ -217,6 +217,14 @@ scenes are the three parts of such a track, and each scene loops for as long as 
 - **Drop 2** is a second drop for the laser: the lights rest on a deep glow of about 4 % and are nudged
   on beats 1 and 3, never above 12 %, in one deep color that changes every 8 beats. No white.
 
+**The laser on a pad.** With a laser in the light list, the **Laser** list under each pad says which
+laser look the pad plays; choose another and it plays at once if the pad is playing, and Auto uses it
+too. Breakdown and Build start on **Off**, Drop on **Drop** (a shape turning fast and sliding from side
+to side) and Drop 2 on **Dots sweep** (a row of dots sliding across and back). The other looks to try
+are **Dots run**, **Shape spin**, **Shape sweep**, **Shape pulse**, **Calm** and **Groove**, and any
+look you save on the bench appears in the list too. They are written for the Ehaho L2600's Shapes
+library and never move the picture up or down.
+
 Breakdown, Build and Drop move between brighter and less bright and are never dark, also while one
 changes to another; only Drop 2 keeps the lights very low. All four read well on a single light that
 shows one color at a time, such as an LED rope. On a controller with six pads, the pads the EDM bank

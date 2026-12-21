@@ -155,14 +155,15 @@ final class LaserNamesTests: XCTestCase {
             #"{"looks":[{"id":"1A5E0000-0000-4000-8000-000000000003","name":"Drop","gate":"always","controls":{"4":{"fixed":7}}}],"assignments":{"club/respiro":"1A5E0000-0000-4000-8000-000000000003"},"defaultLook":"1A5E0000-0000-4000-8000-000000000003"}"#
         let settings = try JSONDecoder().decode(LaserSettings.self, from: Data(old.utf8))
         XCTAssertTrue(settings.names.isEmpty)
-        XCTAssertEqual(settings.looks.map(\.name), ["Drop"])
+        XCTAssertEqual(settings.looks.first?.name, "Drop")
+        XCTAssertEqual(settings.looks.first?.controls, [4: .fixed(7)])
         XCTAssertEqual(settings.assignments["club/respiro"], settings.looks[0].id)
         // Something else under the key: no names, and the rest of the file is read.
         for odd in ["7", "[1,2]", "\"x\"", #"{"ehaho.l2600-34ch":5}"#] {
             let text = String(old.dropLast()) + #","names":\#(odd)}"#
             let read = try JSONDecoder().decode(LaserSettings.self, from: Data(text.utf8))
             XCTAssertTrue(read.names.isEmpty, odd)
-            XCTAssertEqual(read.looks.map(\.name), ["Drop"], odd)
+            XCTAssertEqual(read.looks.first?.controls, [4: .fixed(7)], odd)
         }
     }
 
@@ -423,16 +424,5 @@ final class LaserNamesTests: XCTestCase {
         XCTAssertEqual(
             LaserWording.sentence(.glide(values: [0, 40], everyBeats: 4), channel: 4, definition: pattern, names: names),
             "Slides dolphin → star · every bar")
-    }
-
-    // MARK: The starter looks
-
-    /// One pattern per beat could not be seen: the Drop look keeps each pattern for a bar.
-    func testTheStarterDropLookKeepsAPatternForABar() throws {
-        let drop = try XCTUnwrap(LaserLook.starters.first { $0.name == "Drop" })
-        guard case .steps(let values, let everyBeats) = try XCTUnwrap(drop.controls[4]) else { return XCTFail("the pattern steps") }
-        XCTAssertEqual(everyBeats, 4)
-        XCTAssertEqual(values.count, 8)
-        XCTAssertEqual(drop.gate, .always)
     }
 }

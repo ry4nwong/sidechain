@@ -765,6 +765,19 @@ struct SceneGrid: View {
                     }
                 }
             }
+            // With a laser in the light list: which laser look each pad plays, under its scene look.
+            if model.patchedLaser != nil {
+                HStack(spacing: 12) {
+                    ForEach(bank.pads, id: \.self) { scene in
+                        let pad = LaserPad(bank: model.sceneBank, slot: scene)
+                        PadLaserPicker(
+                            pad: FactoryScenes.scene(for: scene, in: bank).name, looks: model.laserSettings.looks,
+                            current: model.laserSettings.look(for: pad)?.id
+                        ) { model.assignLaserLook($0, to: pad) }
+                        .frame(maxWidth: .infinity)
+                    }
+                }
+            }
         }
         .confirmationDialog("Restore the original preset?", isPresented: $showResetConfirmation) {
             Button("Restore original", role: .destructive) {
@@ -979,6 +992,33 @@ struct PadVariantPicker: View {
             // "Drop · Rainbow" under the Drop pad reads "Rainbow".
             let prefix = pad + " · "
             return variant.name.hasPrefix(prefix) ? String(variant.name.dropFirst(prefix.count)) : variant.name
+        }
+    }
+}
+
+/// The laser look a pad plays, in plain sight under the pad: a list of the saved looks.
+///
+/// A plain view: it is given the looks and says what was chosen. The app saves the choice for the pad
+/// (`AppModel.assignLaserLook`), and a pad that is playing shows the new look at once.
+struct PadLaserPicker: View {
+    /// The pad's factory name ("Drop"), for assistive technologies.
+    let pad: String
+    let looks: [LaserLook]
+    /// The look the pad plays now: its own, or the default look.
+    let current: UUID?
+    let choose: (UUID) -> Void
+
+    var body: some View {
+        let ids = looks.map(\.id)
+        let selected = current.flatMap { id in ids.contains(id) ? id : nil } ?? ids.first
+        if let selected {
+            Dropdown(
+                options: ids,
+                selection: Binding(get: { selected }, set: { id in if id != selected { choose(id) } }),
+                label: { id in String(localized: "Laser · \(looks.first { $0.id == id }?.name ?? "")") },
+                title: String(localized: "Laser look of \(pad)")
+            )
+            .help("What the laser shows while this pad plays.")
         }
     }
 }

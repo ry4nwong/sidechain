@@ -202,36 +202,99 @@ public struct LaserLook: Codable, Equatable, Identifiable, Sendable {
 
     // MARK: Starter looks
 
-    /// Three looks to start from and one that keeps the laser dark, written for the Ehaho L2600 in 34-channel mode (`ehaho.l2600-34ch`):
-    /// CH4 pattern, CH5 zoom, CH6 rotation, CH12 colour of layer A. Layer B stays off. They are guesses
-    /// from the manual, meant to be tuned on the real unit. Their ids never change.
+    /// The looks a new installation starts with, written for the Ehaho L2600 in 34-channel mode
+    /// (`ehaho.l2600-34ch`), layer A only: CH3 pattern type, CH4 pattern, CH5 size, CH6 spin, CH7 move
+    /// sideways, CH12 colour. Their ids never change.
+    ///
+    /// All of them draw from the unit's Shapes library (CH3 at 240), as found on the real unit: shape 20
+    /// and shape 35, a row of dots. The cartoon animations of the other library are too slow to read
+    /// in a drop. Nothing moves up or down (CH8 is left alone): the picture stays at its height.
+    ///
+    /// 1 Calm, 2 Groove and 3 Drop are the looks of the first pads; 4 Off keeps the laser dark; 5…9 are
+    /// more looks for a drop, each with one kind of movement, to choose between under a pad.
     public static let starters: [LaserLook] = [
-        // One pattern in the scene's colour, turning slowly clockwise.
+        // One shape in the scene's colour, turning slowly clockwise.
         LaserLook(
             id: starterID(1), name: "Calm", gate: .followScene,
-            controls: [4: .fixed(2), 6: .fixed(196), 12: .sceneColor]),
-        // A new pattern every bar, the scene's colour, clockwise rotation that speeds up with the Energy.
+            controls: [3: .fixed(shapes), 4: .fixed(20), 6: .fixed(196), 12: .sceneColor]),
+        // The shape and the row of dots in turn, a bar each, in the scene's colour, turning clockwise
+        // faster as the Energy rises.
         LaserLook(
             id: starterID(2), name: "Groove", gate: .followScene,
             controls: [
-                4: .steps(values: [2, 6, 10, 14], everyBeats: 4),
+                3: .fixed(shapes),
+                4: .steps(values: [20, 35], everyBeats: 4),
                 6: .energy(low: 192, high: 223),
                 12: .sceneColor,
             ]),
-        // A new pattern every bar, seven colours cycling, zoom in/out and counter-clockwise rotation
-        // that speed up with the Energy. Always on while the show runs. A pattern stays for a whole
-        // bar: at one a beat each was on the wall for under half a second and none could be seen.
+        // The shape turning fast and sliding from side to side, a crossing every two beats, in seven
+        // colours. Always on while the show runs.
         LaserLook(
             id: starterID(3), name: "Drop", gate: .always,
             controls: [
-                4: .steps(values: [1, 5, 9, 13, 17, 21, 25, 29], everyBeats: 4),
-                5: .energy(low: 192, high: 223),
-                6: .energy(low: 224, high: 255),
-                12: .fixed(176),
+                3: .fixed(shapes),
+                4: .fixed(20),
+                6: .energy(low: 204, high: 223),
+                7: .glide(values: [0, 127], everyBeats: 2),
+                12: .fixed(rainbow),
             ]),
         // No laser at all: for the pads that should leave the room to the other lights.
         LaserLook(id: starterID(4), name: "Off", gate: .off, controls: [:]),
+        // The row of dots sliding from side to side, a crossing every beat.
+        LaserLook(
+            id: starterID(5), name: "Dots sweep", gate: .always,
+            controls: [3: .fixed(shapes), 4: .fixed(35), 7: .glide(values: [0, 127], everyBeats: 1), 12: .fixed(rainbow)]),
+        // The row of dots running to the right by the unit's own movement, faster as the Energy rises.
+        LaserLook(
+            id: starterID(6), name: "Dots run", gate: .always,
+            controls: [3: .fixed(shapes), 4: .fixed(35), 7: .energy(low: 232, high: 255), 12: .fixed(rainbow)]),
+        // The shape turning clockwise, faster as the Energy rises.
+        LaserLook(
+            id: starterID(7), name: "Shape spin", gate: .always,
+            controls: [3: .fixed(shapes), 4: .fixed(20), 6: .energy(low: 204, high: 223), 12: .fixed(rainbow)]),
+        // The shape sliding from side to side, a crossing every beat.
+        LaserLook(
+            id: starterID(8), name: "Shape sweep", gate: .always,
+            controls: [3: .fixed(shapes), 4: .fixed(20), 7: .glide(values: [0, 127], everyBeats: 1), 12: .fixed(rainbow)]),
+        // The shape growing and shrinking, faster as the Energy rises, while it turns slowly.
+        LaserLook(
+            id: starterID(9), name: "Shape pulse", gate: .always,
+            controls: [
+                3: .fixed(shapes), 4: .fixed(20), 5: .energy(low: 200, high: 223), 6: .fixed(196), 12: .fixed(rainbow),
+            ]),
     ]
+
+    /// The ids of the starter looks added after the first four (`starters` 5…): a file saved before they
+    /// existed gets them once (see `LaserSettings.upgradeStarters`).
+    public static let addedStarters: [LaserLook] = Array(starters.dropFirst(4))
+
+    /// The starter looks as earlier versions wrote them into `laser.json`, guessed from the manual before
+    /// a real unit was seen: all of their patterns turned out to be one cartoon (the dolphin). A saved
+    /// look that still equals one of these was never edited and is replaced by today's look of the same id.
+    public static let earlierStarters: [LaserLook] = [
+        LaserLook(id: starterID(1), name: "Calm", gate: .followScene, controls: [4: .fixed(2), 6: .fixed(196), 12: .sceneColor]),
+        LaserLook(
+            id: starterID(2), name: "Groove", gate: .followScene,
+            controls: [4: .steps(values: [2, 6, 10, 14], everyBeats: 4), 6: .energy(low: 192, high: 223), 12: .sceneColor]),
+        earlierDrop(everyBeats: 1),
+        earlierDrop(everyBeats: 4),
+    ]
+
+    private static func earlierDrop(everyBeats: Double) -> LaserLook {
+        LaserLook(
+            id: starterID(3), name: "Drop", gate: .always,
+            controls: [
+                4: .steps(values: [1, 5, 9, 13, 17, 21, 25, 29], everyBeats: everyBeats),
+                5: .energy(low: 192, high: 223),
+                6: .energy(low: 224, high: 255),
+                12: .fixed(176),
+            ])
+    }
+
+    /// CH3 of the L2600: the Shapes library (0 is the cartoon animations).
+    private static let shapes: UInt8 = 240
+    /// CH12 of the L2600: seven colours across the pattern.
+    private static let rainbow: UInt8 = 176
 
     private static func starterID(_ n: Int) -> UUID {
         UUID(uuidString: String(format: "1A5E0000-0000-4000-8000-%012ld", n)) ?? UUID()
