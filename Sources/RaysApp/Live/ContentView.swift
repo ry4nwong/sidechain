@@ -19,11 +19,12 @@ struct ContentView: View {
                 )
                 .equatable()
             } else {
+                // The window always scrolls: a panel that ends up under its lower edge (the laser at the
+                // bottom of a tall layout) is reached by scrolling, not by making the window taller. While
+                // everything fits, the dashboard is as tall as the window and the stage takes what is left.
                 GeometryReader { geometry in
-                    if geometry.size.height < 780 {
-                        ScrollView(.vertical) { dashboard(compact: true, stageHeight: 370) }
-                    } else {
-                        dashboard(compact: geometry.size.height < 980)
+                    ScrollView(.vertical) {
+                        dashboard(compact: geometry.size.height < 980).frame(minHeight: geometry.size.height)
                     }
                 }
                 .overlay { BlackoutFrame() }
@@ -52,11 +53,11 @@ struct ContentView: View {
         .environmentObject(model.xdj)
     }
 
-    private func dashboard(compact: Bool, stageHeight: CGFloat? = nil) -> some View {
+    private func dashboard(compact: Bool) -> some View {
         VStack(spacing: compact ? 10 : 14) {
             TopBar()
             if layoutStore.editing { LayoutEditBar() }
-            LiveGrid(layout: layoutStore.layout, spacing: compact ? 10 : 14, stageHeight: stageHeight) { panel in
+            LiveGrid(layout: layoutStore.layout, spacing: compact ? 10 : 14) { panel in
                 switch panel {
                 case .tempo: TempoPanel(compact: compact)
                 case .stage: StagePanel()
@@ -66,7 +67,7 @@ struct ContentView: View {
                 case .laser: LaserPanel()
                 }
             }
-            if !layoutStore.layout.contains(.stage) && stageHeight == nil { Spacer(minLength: 0) }
+            if !layoutStore.layout.contains(.stage) { Spacer(minLength: 0) }
         }
         .padding(compact ? 14 : 18)
         .environmentObject(model.controls)

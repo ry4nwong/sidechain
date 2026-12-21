@@ -54,12 +54,13 @@ extension LiveLayout.Preset {
 // MARK: - Grid
 
 /// Lays the panels out row by row on the 12-column grid of `LiveLayout`.
-/// Rows holding the stage take the free height; the other rows keep their natural height.
+/// Rows holding the stage take the free height, down to `minStageHeight`; the other rows keep their natural height.
 struct LiveGrid<PanelView: View>: View {
     let layout: LiveLayout
     var spacing: CGFloat = 14
-    /// Fixed stage row height when the window is scrolled (short windows); nil fills the window.
-    var stageHeight: CGFloat?
+    /// The stage row is never lower than this: when the panels need more height than the window has,
+    /// the stage stops shrinking here and the window scrolls.
+    var minStageHeight: CGFloat = 300
     @ViewBuilder let content: (LivePanel) -> PanelView
 
     var body: some View {
@@ -73,8 +74,7 @@ struct LiveGrid<PanelView: View>: View {
                     }
                 }
                 .fixedSize(horizontal: false, vertical: !fills)
-                .frame(height: fills ? stageHeight : nil)
-                .frame(maxHeight: fills && stageHeight == nil ? .infinity : nil)
+                .frame(minHeight: fills ? minStageHeight : nil, maxHeight: fills ? .infinity : nil)
             }
         }
     }
