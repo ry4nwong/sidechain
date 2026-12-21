@@ -476,6 +476,16 @@ final class LaserNamesTests: XCTestCase {
         XCTAssertEqual(words(.loop(values: [0, 127], everyBeats: 4)), "Loops 0 → 127 · every bar")
         XCTAssertEqual(words(.loop(values: [0, 127], everyBeats: 2)), "Loops 0 → 127 · every 2 beats")
         XCTAssertEqual(words(.loop(values: [0, 60, 127], everyBeats: 2)), "Loops 0 → 60 → 127 · every bar", "the time of the whole round")
+        // Stops the user named read by their names, as those of a slide do.
+        var names = LaserNames()
+        names.setName("upright", channel: 6, value: 0)
+        names.setName("on its side", channel: 6, value: 32)
+        XCTAssertEqual(
+            LaserWording.sentence(.loop(values: [0, 40], everyBeats: 4), channel: 6, definition: spin, names: names),
+            "Loops upright → on its side · every bar")
+        XCTAssertEqual(
+            LaserWording.sentence(.loop(values: [0, 20], everyBeats: 4), channel: 6, definition: spin, names: names),
+            "Loops 0 → 20 · every bar", "two stops with one name: the numbers say more")
     }
 
     func testTheBenchEditsALoopLikeAListAndKeepsItWhenTheWayThroughChanges() throws {

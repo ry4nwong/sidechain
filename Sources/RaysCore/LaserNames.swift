@@ -323,19 +323,22 @@ public enum LaserWording {
             for w in values.map(word) where words.last != w { words.append(w) }
             return words.joined(separator: " → ")
         }
+        /// A slide or a loop is about where it goes: its stops read as names when they have different
+        /// ones, and as numbers when they share one name (or have none), where names would say nothing.
+        func stops(_ values: [UInt8]) -> String {
+            Set(values.map(word)).count > 1 ? chain(values) : values.map { String($0) }.joined(separator: " → ")
+        }
         switch setting {
         case .fixed(let v):
             return word(v)
         case .steps(let values, let everyBeats):
             return chain(values) + " · " + pace(everyBeats: everyBeats)
         case .glide(let values, let everyBeats):
-            // A slide is about where it goes, so its stops read as numbers when they share one name.
-            let stops = Set(values.map(word)).count > 1 ? chain(values) : values.map { String($0) }.joined(separator: " → ")
-            return String(localized: "Slides \(stops) · \(pace(everyBeats: everyBeats))")
+            return String(localized: "Slides \(stops(values)) · \(pace(everyBeats: everyBeats))")
         case .loop(let values, let everyBeats):
             // Round and round: where it runs, and how long one round takes (every slide of it lasts `everyBeats`).
             let round = everyBeats * Double(max(1, values.count - 1))
-            return String(localized: "Loops \(values.map { String($0) }.joined(separator: " → ")) · \(pace(everyBeats: round))")
+            return String(localized: "Loops \(stops(values)) · \(pace(everyBeats: round))")
         case .energy(let low, let high):
             // "Clockwise, slow" and "Clockwise, fast" are one thing at two speeds: say it once.
             let from = word(low), to = word(high)
