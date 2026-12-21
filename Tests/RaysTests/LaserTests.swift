@@ -604,9 +604,12 @@ final class LaserTests: XCTestCase {
         XCTAssertEqual(frame(groove, beat: 0, energy: 0)[11], 24)
         XCTAssertGreaterThan(abs(state(groove, beat: 0, energy: 1).spin), abs(state(groove, beat: 0, energy: 0).spin))
 
-        // Drop: a new pattern every beat from a longer list, cycling colours, rotation and zoom speed from the energy.
-        let dropPatterns = stride(from: 0.0, to: 16, by: 1).map { frame(drop, beat: $0, energy: 1)[3] }
-        XCTAssertNotEqual(dropPatterns[0], dropPatterns[1])
+        // Drop: a new pattern every bar from a longer list (one a beat could not be seen), cycling
+        // colours, rotation and zoom speed from the energy.
+        let dropPatterns = stride(from: 0.0, to: 32, by: 1).map { frame(drop, beat: $0, energy: 1)[3] }
+        XCTAssertEqual(Array(dropPatterns[0..<4]), Array(repeating: dropPatterns[0], count: 4), "a pattern stays for its bar")
+        XCTAssertNotEqual(dropPatterns[3], dropPatterns[4])
+        XCTAssertEqual(Set(dropPatterns).count, 8, "eight patterns over eight bars")
         XCTAssertGreaterThan(Set(dropPatterns).count, Set(groovePatterns).count)
         XCTAssertTrue((160...191).contains(frame(drop, beat: 0, energy: 1)[11]), "the seven-colour band of CH12")
         XCTAssertNil(state(drop, beat: 0, energy: 1).color)

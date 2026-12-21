@@ -118,7 +118,8 @@ final class LaserNamesTests: XCTestCase {
 
     func testALaserFileSavedBeforeNamesExistedStillLoads() throws {
         // laser.json as written before the bench could name anything.
-        let old = #"{"looks":[{"id":"1A5E0000-0000-4000-8000-000000000003","name":"Drop","gate":"always","controls":{"4":{"fixed":7}}}],"assignments":{"club/respiro":"1A5E0000-0000-4000-8000-000000000003"},"defaultLook":"1A5E0000-0000-4000-8000-000000000003"}"#
+        let old =
+            #"{"looks":[{"id":"1A5E0000-0000-4000-8000-000000000003","name":"Drop","gate":"always","controls":{"4":{"fixed":7}}}],"assignments":{"club/respiro":"1A5E0000-0000-4000-8000-000000000003"},"defaultLook":"1A5E0000-0000-4000-8000-000000000003"}"#
         let settings = try JSONDecoder().decode(LaserSettings.self, from: Data(old.utf8))
         XCTAssertTrue(settings.names.isEmpty)
         XCTAssertEqual(settings.looks.map(\.name), ["Drop"])
@@ -158,7 +159,8 @@ final class LaserNamesTests: XCTestCase {
         XCTAssertEqual(controls.map(\.channel), roles.compactMap { layer.channel($0) })
         XCTAssertEqual(controls.count, 7, "the L2600 has all seven")
         XCTAssertFalse(controls.contains { $0.channel == layer.power }, "on/off is the section's switch")
-        XCTAssertEqual(controls.map(\.role.title), ["Pattern set", "Pattern", "Colour", "Size", "Spin", "Move sideways", "Move up and down"])
+        XCTAssertEqual(
+            controls.map(\.role.title), ["Pattern set", "Pattern", "Colour", "Size", "Spin", "Move sideways", "Move up and down"])
         XCTAssertTrue(profile.laserSimpleControls(layer: 9).isEmpty)
         XCTAssertTrue(profile.laserSimpleControls(layer: -1).isEmpty)
         // A channel's role, and none for a channel that is no main control.
@@ -178,7 +180,8 @@ final class LaserNamesTests: XCTestCase {
         XCTAssertEqual(LaserWording.value(40, channel: 4, definition: pattern, names: names), "One pattern per value")
         names.setName("Star", channel: 4, value: 32)
         XCTAssertEqual(LaserWording.value(40, channel: 4, definition: pattern, names: names), "Star")
-        XCTAssertEqual(LaserWording.value(3, channel: 4, definition: pattern, names: names), "One pattern per value", "under the first name")
+        XCTAssertEqual(
+            LaserWording.value(3, channel: 4, definition: pattern, names: names), "One pattern per value", "under the first name")
     }
 
     func testASettingReadsAsOneLine() throws {
@@ -192,9 +195,12 @@ final class LaserNamesTests: XCTestCase {
         }
         XCTAssertEqual(line(.fixed(40)), "Star")
         XCTAssertEqual(line(.steps(values: [1, 40, 70], everyBeats: 4)), "Dolphin → Star → Tunnel · every bar")
-        XCTAssertEqual(line(.steps(values: [1, 5, 9, 40], everyBeats: 1)), "Dolphin → Star · every beat", "the same thing twice in a row reads once")
+        XCTAssertEqual(
+            line(.steps(values: [1, 5, 9, 40], everyBeats: 1)), "Dolphin → Star · every beat", "the same thing twice in a row reads once")
         XCTAssertEqual(line(.steps(values: [1, 40, 2], everyBeats: 8)), "Dolphin → Star → Dolphin · every 2 bars")
-        XCTAssertEqual(line(.energy(low: 192, high: 223), 6), "From Clockwise, slow to Clockwise, fast as Energy rises")
+        XCTAssertEqual(line(.energy(low: 192, high: 223), 6), "Clockwise, slow to fast as Energy rises", "one thing at two speeds")
+        XCTAssertEqual(line(.energy(low: 0, high: 223), 6), "From Static angle to Clockwise, fast as Energy rises")
+        XCTAssertEqual(line(.energy(low: 1, high: 70)), "From Dolphin to Tunnel as Energy rises")
         XCTAssertEqual(line(.sceneColor, 6), "The scene's colour")
         XCTAssertEqual(
             [0.25, 0.5, 1, 2, 4, 8, 16].map(LaserWording.pace(everyBeats:)),

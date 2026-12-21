@@ -320,9 +320,10 @@ final class LaserEngineTests: XCTestCase {
             XCTAssertEqual(other.channels, [], "\(other.label) has no control channels")
         }
 
-        // The control key ignores the bytes: a look that steps every beat must not relayout the controls.
+        // The control key ignores the bytes: a look that steps on the beat must not relayout the controls.
+        // (The Drop look moves to its next pattern every bar.)
         XCTAssertTrue(state.controlState.fixtures.allSatisfy { $0.channels.isEmpty })
-        advance(rig, beats: 1)
+        advance(rig, beats: 4)
         let next = snapshot(rig)
         XCTAssertNotEqual(next.fixtures.first { $0.profileID == LaserFixture.profileID }?.channels, laser.channels)
         XCTAssertEqual(next.controlState, state.controlState)

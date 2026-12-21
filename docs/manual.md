@@ -287,6 +287,27 @@ brings the factory one back. **Make a personal copy…** turns a scene into one 
 Nothing is written until **Save** (⌘S). **Cancel** (⌘.) restores the engine as it was; ⌘Z and ⇧⌘Z undo
 and redo. The editor never turns the output on, but if it is already on, the lights follow your edits.
 
+## Learn your laser on the bench
+
+A laser's manual says what a channel is for, not what each value looks like. The bench is where you
+find out. Add the **Laser** panel with **Layout**, press **Open bench** and keep **Live** on; with the
+lights on, the real laser shows what the bench sends.
+
+- **Explore** holds one control still. Choose it under **Control** (or press **Explore** on its row),
+  then step through its values one at a time with **◀ ▶** or the arrow keys (Shift moves by ten).
+  **Walk** steps by itself, every 1 to 5 seconds, 1 to 16 values at a time, and stops at 255.
+- **Name what you see.** Type a name and press **Name from here**: it covers this value and the ones
+  after it up to the next name. The names you gave are listed under the box; press one to jump to
+  where it starts. **Remove name** takes away the name over the current value.
+- The first layer's plain controls come next: **Pattern set**, **Pattern**, **Colour**, **Size**,
+  **Spin**, **Move sideways** and **Move up and down**. A control you have named gets a list of your
+  names beside its slider.
+- **Animate** opens the ways to make a control move by itself: step through a list of values on the
+  beat, or follow Energy. A control that moves reads as a sentence, such as *Dolphin → Star · every bar*.
+- **Show all channels** has the second layer and every other channel.
+
+Nothing is saved to a look until **Update look** or **Save as new look**. Names are saved as you give them.
+
 ## Controllers
 
 Open **Setup → Controller**. The Stream Deck and the beat source come first; **MIDI controllers** is the

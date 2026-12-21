@@ -231,7 +231,8 @@ public enum LaserWording {
 
     /// A setting as one line: "Dolphin", "Dolphin → Star → Tunnel · every bar", "From slow to fast as
     /// Energy rises", "The scene's colour".
-    public static func sentence(_ setting: ControlSetting, channel number: Int, definition: ChannelDefinition, names: LaserNames) -> String {
+    public static func sentence(_ setting: ControlSetting, channel number: Int, definition: ChannelDefinition, names: LaserNames) -> String
+    {
         func word(_ v: UInt8) -> String { value(v, channel: number, definition: definition, names: names) }
         switch setting {
         case .fixed(let v):
@@ -242,7 +243,17 @@ public enum LaserWording {
             for w in values.map(word) where words.last != w { words.append(w) }
             return words.joined(separator: " → ") + " · " + pace(everyBeats: everyBeats)
         case .energy(let low, let high):
-            return String(localized: "From \(word(low)) to \(word(high)) as Energy rises")
+            // "Clockwise, slow" and "Clockwise, fast" are one thing at two speeds: say it once.
+            let from = word(low), to = word(high)
+            if let a = from.range(of: ", ", options: .backwards), let b = to.range(of: ", ", options: .backwards),
+                from[..<a.lowerBound] == to[..<b.lowerBound]
+            {
+                return String(
+                    localized:
+                        "\(String(from[..<a.lowerBound])), \(String(from[a.upperBound...])) to \(String(to[b.upperBound...])) as Energy rises"
+                )
+            }
+            return String(localized: "From \(from) to \(to) as Energy rises")
         case .sceneColor:
             return String(localized: "The scene's colour")
         }
