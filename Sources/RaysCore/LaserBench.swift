@@ -296,29 +296,46 @@ extension ControlSetting {
 
     /// One more step at the end (see `ChannelDefinition.nextStepValue`), up to `maxSteps`. Other modes are unchanged.
     public func addingStep(channel: ChannelDefinition) -> ControlSetting {
-        guard var (values, everyBeats) = list, values.count < Self.maxSteps else { return self }
+        guard let list, list.values.count < Self.maxSteps else { return self }
+        var values = list.values
         values.append(values.last.map { channel.nextStepValue(after: $0) } ?? channel.value)
-        return withList(values, everyBeats)
+        return withList(values, list.everyBeats)
     }
 
     /// Without the step at `index`; the last step stays. Other modes are unchanged.
     public func removingStep(at index: Int) -> ControlSetting {
-        guard var (values, everyBeats) = list, values.count > 1, values.indices.contains(index) else { return self }
+        guard let list, list.values.count > 1, list.values.indices.contains(index) else { return self }
+        var values = list.values
         values.remove(at: index)
-        return withList(values, everyBeats)
+        return withList(values, list.everyBeats)
     }
 
     /// The step at `index` set to `value`, kept inside 0…255. Other modes are unchanged.
     public func settingStep(at index: Int, to value: Int) -> ControlSetting {
-        guard var (values, everyBeats) = list, values.indices.contains(index) else { return self }
+        guard let list, list.values.indices.contains(index) else { return self }
+        var values = list.values
         values[index] = UInt8(min(255, max(0, value)))
-        return withList(values, everyBeats)
+        return withList(values, list.everyBeats)
+    }
+
+    /// This setting for a control whose values end at `last` (a pattern in a library with fewer than 256
+    /// patterns): every value above `last` goes back to 0, the first one, in whatever mode it is, a fixed
+    /// value, a step or stop of a list, or an end of an Energy range. The scene's colour is unchanged.
+    public func limited(to last: UInt8) -> ControlSetting {
+        func fit(_ value: UInt8) -> UInt8 { value > last ? 0 : value }
+        switch self {
+        case .fixed(let value): return .fixed(fit(value))
+        case .steps(let values, let everyBeats): return .steps(values: values.map(fit), everyBeats: everyBeats)
+        case .glide(let values, let everyBeats): return .glide(values: values.map(fit), everyBeats: everyBeats)
+        case .energy(let low, let high): return .energy(low: fit(low), high: fit(high))
+        case .sceneColor: return .sceneColor
+        }
     }
 
     /// The step list or slide with another length per step. A length that is not positive and finite is ignored.
     public func withEveryBeats(_ beats: Double) -> ControlSetting {
-        guard let (values, _) = list, beats.isFinite, beats > 0 else { return self }
-        return withList(values, beats)
+        guard let list, beats.isFinite, beats > 0 else { return self }
+        return withList(list.values, beats)
     }
 }
 

@@ -420,4 +420,21 @@ final class LaserNamesTests: XCTestCase {
             LaserWording.sentence(.glide(values: [0, 40], everyBeats: 4), channel: 4, definition: pattern, names: names),
             "Slides dolphin → star · every bar")
     }
+
+    // MARK: A pattern in a smaller library
+
+    /// Shapes has 128 patterns: a pattern setting brought over from Animations keeps nothing above 127.
+    func testASettingIsLimitedToTheValuesItsLibraryHas() {
+        XCTAssertEqual(ControlSetting.fixed(200).limited(to: 127), .fixed(0), "back to the first pattern")
+        XCTAssertEqual(ControlSetting.fixed(127).limited(to: 127), .fixed(127))
+        let steps = ControlSetting.steps(values: [10, 200, 127, 128], everyBeats: 4)
+        XCTAssertEqual(steps.limited(to: 127), .steps(values: [10, 0, 127, 0], everyBeats: 4))
+        XCTAssertEqual(ControlSetting.glide(values: [0, 255], everyBeats: 2).limited(to: 127), .glide(values: [0, 0], everyBeats: 2))
+        XCTAssertEqual(ControlSetting.energy(low: 100, high: 180).limited(to: 127), .energy(low: 100, high: 0))
+        XCTAssertEqual(ControlSetting.sceneColor.limited(to: 127), .sceneColor)
+        // A library with all 256 changes nothing.
+        for setting in [ControlSetting.fixed(255), .steps(values: [0, 255], everyBeats: 1), .energy(low: 128, high: 255)] {
+            XCTAssertEqual(setting.limited(to: 255), setting)
+        }
+    }
 }

@@ -554,15 +554,15 @@ struct BenchLayer: View {
         role == .group && !(profile.laser?.layers[layer].patternSets ?? []).isEmpty ? String(localized: "Pattern type") : role.title
     }
 
-    /// Stores a control's setting. Choosing another library moves a pattern that the new library
-    /// does not have back to its first one.
+    /// Stores a control's setting. Choosing another library moves every pattern the new library does
+    /// not have back to its first one, also the patterns of a list of steps, a slide or an Energy range.
     private func change(_ setting: ControlSetting, _ control: (role: LaserLayerMap.Role, channel: Int)) {
         bench.set(setting, channel: control.channel, profile: profile)
         guard control.role == .group, let map = profile.laser?.layers[layer] else { return }
         let last = bench.context(channel: map.pattern, profile: profile).lastValue
-        if case .fixed(let pattern) = bench.draft.setting(channel: map.pattern, profile: profile), pattern > last {
-            bench.set(.fixed(0), channel: map.pattern, profile: profile)
-        }
+        let pattern = bench.draft.setting(channel: map.pattern, profile: profile)
+        let fitted = pattern.limited(to: last)
+        if fitted != pattern { bench.set(fitted, channel: map.pattern, profile: profile) }
     }
 
     /// The layer's on/off channel as a switch: it writes 0 or the channel's "on" value.
