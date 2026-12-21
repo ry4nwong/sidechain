@@ -374,8 +374,10 @@ struct BenchExplore: View {
             )
             .accessibilityLabel(byName ? String(localized: "The name before") : String(localized: "One value back"))
             .disabled(value == 0)
+            // `hold` keeps a typed number inside the values the control has (0…`last`).
             TextField(
-                "0–255", value: Binding(get: { Int(value) }, set: { hold(UInt8(clamping: $0)) }), format: .number
+                "0–\(String(describing: last))", value: Binding(get: { Int(value) }, set: { hold(UInt8(clamping: $0)) }),
+                format: .number
             )
             .fieldStyle().frame(width: 54).monospacedDigit().multilineTextAlignment(.center)
             .accessibilityLabel("Value")

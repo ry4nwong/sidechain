@@ -284,11 +284,12 @@ final class LaserBenchModel: ObservableObject {
         return index >= 0 && index < now.bytes.count ? now.bytes[index] : (profile.channel(channel)?.value ?? 0)
     }
 
-    /// Holds the explored channel at `value`. A channel that was stepping or following Energy becomes
-    /// fixed: the point is that the laser stands still on one value.
+    /// Holds the explored channel at `value`, or at the last value that means something when `value`
+    /// is past it (a number typed for a library with fewer patterns). A channel that was stepping or
+    /// following Energy becomes fixed: the point is that the laser stands still on one value.
     func hold(_ value: UInt8, profile: FixtureProfile) {
         guard let channel = exploredChannel(profile: profile) else { return }
-        set(.fixed(value), channel: channel, profile: profile)
+        set(.fixed(min(value, context(channel: channel, profile: profile).lastValue)), channel: channel, profile: profile)
     }
 
     /// What a channel's values mean now: for a pattern channel, the library its group channel has chosen.
@@ -352,6 +353,9 @@ final class LaserBenchModel: ObservableObject {
         guard let app, let channel = exploredChannel(profile: profile) else { return }
         var names = app.laserNames
         let current = value(channel: channel, profile: profile)
+        // A control that moves by itself is held on the value it has this moment, so the name is given
+        // to what stays on the wall and not to a value that has already passed.
+        if draft.setting(channel: channel, profile: profile).mode != .fixed { hold(current, profile: profile) }
         // A pattern's name belongs to the library it was seen in.
         let scope = context(channel: channel, profile: profile).scope
         if LaserNames.cleanName(text).isEmpty {
