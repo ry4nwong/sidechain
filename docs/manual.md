@@ -219,7 +219,7 @@ scenes are the three parts of such a track, and each scene loops for as long as 
 
 **The laser on a pad.** With a laser in the light list, the **Laser** list under each pad says which
 laser look the pad plays; choose another and it plays at once if the pad is playing, and Auto uses it
-too. Breakdown and Build start on **Off**, Drop on **Drop** (a shape turning fast and sliding from side
+too. **Default** is for a pad without a look of its own: it plays the default look, whatever you make that. Breakdown and Build start on **Off**, Drop on **Drop** (a shape turning fast and sliding from side
 to side) and Drop 2 on **Dots sweep** (a row of dots sliding across and back). The other looks to try
 are **Dots run**, **Shape spin**, **Shape sweep**, **Shape pulse**, **Calm** and **Groove**, and any
 look you save on the bench appears in the list too. They are written for the Ehaho L2600's Shapes

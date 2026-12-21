@@ -772,7 +772,8 @@ struct SceneGrid: View {
                         let pad = LaserPad(bank: model.sceneBank, slot: scene)
                         PadLaserPicker(
                             pad: FactoryScenes.scene(for: scene, in: bank).name, looks: model.laserSettings.looks,
-                            current: model.laserSettings.look(for: pad)?.id
+                            assigned: model.laserSettings.assignedLookID(bank: pad.bank, slot: pad.slot),
+                            defaultLook: model.laserSettings.defaultLook
                         ) { model.assignLaserLook($0, to: pad) }
                         .frame(maxWidth: .infinity)
                     }
@@ -996,7 +997,9 @@ struct PadVariantPicker: View {
     }
 }
 
-/// The laser look a pad plays, in plain sight under the pad: a list of the saved looks.
+/// The laser look a pad plays, in plain sight under the pad: a list of the saved looks, and "Default"
+/// for a pad without a look of its own, which plays the default look whatever that becomes (the same
+/// choice as "Look for this pad" in the Laser panel).
 ///
 /// A plain view: it is given the looks and says what was chosen. The app saves the choice for the pad
 /// (`AppModel.assignLaserLook`), and a pad that is playing shows the new look at once.
@@ -1004,21 +1007,24 @@ struct PadLaserPicker: View {
     /// The pad's factory name ("Drop"), for assistive technologies.
     let pad: String
     let looks: [LaserLook]
-    /// The look the pad plays now: its own, or the default look.
-    let current: UUID?
-    let choose: (UUID) -> Void
+    /// The pad's own look; nil for a pad that plays the default look.
+    let assigned: UUID?
+    let defaultLook: UUID?
+    /// Called with the look chosen, or nil for "Default".
+    let choose: (UUID?) -> Void
 
     var body: some View {
-        let ids = looks.map(\.id)
-        let selected = current.flatMap { id in ids.contains(id) ? id : nil } ?? ids.first
-        if let selected {
-            Dropdown(
-                options: ids,
-                selection: Binding(get: { selected }, set: { id in if id != selected { choose(id) } }),
-                label: { id in String(localized: "Laser · \(looks.first { $0.id == id }?.name ?? "")") },
-                title: String(localized: "Laser look of \(pad)")
-            )
-            .help("What the laser shows while this pad plays.")
-        }
+        Dropdown(
+            options: [UUID?.none] + looks.map { UUID?.some($0.id) },
+            selection: Binding(get: { assigned }, set: { id in if id != assigned { choose(id) } }),
+            label: { id in String(localized: "Laser · \(name(id))") },
+            title: String(localized: "Laser look of \(pad)")
+        )
+        .help("What the laser shows while this pad plays.")
+    }
+
+    private func name(_ id: UUID?) -> String {
+        if let id { return looks.first { $0.id == id }?.name ?? "" }
+        return String(localized: "Default (\(looks.first { $0.id == defaultLook }?.name ?? ""))")
     }
 }
