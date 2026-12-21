@@ -119,7 +119,8 @@ final class LaserNamesTests: XCTestCase {
             #"{"4":[{"value":32,"name":"Star"},{"value":"x","name":"Bad"},{"value":0,"name":"Dolphin"},{"name":"No value"}],"pattern":[{"value":1,"name":"A"}],"5":7,"6":[{"value":9,"name":"  "}]}"#
         )
         XCTAssertEqual(mixed.entries(channel: 4), [.init(value: 0, name: "Dolphin"), .init(value: 32, name: "Star")])
-        XCTAssertEqual(Set(mixed.channels.keys), [4], "nothing kept for the others")
+        for other in [5, 6] { XCTAssertTrue(mixed.entries(channel: other).isEmpty, "nothing kept for channel \(other)") }
+        XCTAssertEqual(try JSONDecoder().decode(LaserNames.self, from: JSONEncoder().encode(mixed)).entries(channel: 4).count, 2)
         for bad in ["7", "[]", "\"names\"", "null"] { XCTAssertTrue(try decode(bad).isEmpty, bad) }
         // The same value twice: the last one written wins.
         let twice = try decode(#"{"4":[{"value":3,"name":"First"},{"value":3,"name":"Second"}]}"#)
@@ -197,12 +198,6 @@ final class LaserNamesTests: XCTestCase {
             controls.map(\.role.title), ["Pattern set", "Pattern", "Colour", "Size", "Spin", "Move sideways", "Move up and down"])
         XCTAssertTrue(profile.laserSimpleControls(layer: 9).isEmpty)
         XCTAssertTrue(profile.laserSimpleControls(layer: -1).isEmpty)
-        // A channel's role, and none for a channel that is no main control.
-        let pattern = try XCTUnwrap(layer.pattern)
-        XCTAssertEqual(profile.laserRole(channel: pattern)?.role, .pattern)
-        XCTAssertEqual(profile.laserRole(channel: pattern)?.layer, 0)
-        XCTAssertNil(profile.laserRole(channel: 2), "boundary and size is not one of them")
-        XCTAssertNil(profile.laserRole(channel: 99))
     }
 
     // MARK: Words
@@ -301,7 +296,7 @@ final class LaserNamesTests: XCTestCase {
         XCTAssertEqual(LaserWording.value(35, channel: 4, definition: pattern, names: names, context: animations), "flamingo?")
         XCTAssertEqual(
             LaserWording.value(20, channel: 4, definition: pattern, names: names, context: shapes), "Shapes 20", "under the first name")
-        XCTAssertEqual(names.channels[4]?.map(\.name), ["dolphin", "flamingo?"], "the names without a scope are as they were")
+        XCTAssertEqual(names.entries(channel: 4).map(\.name), ["dolphin", "flamingo?"], "the names without a scope are as they were")
         names.removeName(channel: 4, value: 40, scope: 240)
         XCTAssertTrue(names.entries(channel: 4, scope: 240).isEmpty)
         XCTAssertEqual(names.entries(channel: 4).count, 2)
@@ -320,7 +315,7 @@ final class LaserNamesTests: XCTestCase {
             #"{"4@240":[{"value":1,"name":"a"}],"4@":[{"value":1,"name":"b"}],"4@999":[{"value":1,"name":"c"}],"@240":[{"value":1,"name":"d"}],"4@1@2":[{"value":1,"name":"e"}],"0@5":[{"value":1,"name":"f"}]}"#
         let read = try JSONDecoder().decode(LaserNames.self, from: Data(odd.utf8))
         XCTAssertEqual(read.entries(channel: 4, scope: 240).map(\.name), ["a"])
-        XCTAssertTrue(read.channels.isEmpty)
+        XCTAssertTrue(read.entries(channel: 4).isEmpty, "none of them without a library")
         XCTAssertEqual(try JSONDecoder().decode(LaserNames.self, from: JSONEncoder().encode(read)), read)
     }
 

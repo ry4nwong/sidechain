@@ -604,6 +604,10 @@ private struct BenchSimpleRow: View {
     /// The ways to animate the control are open under the row.
     @State private var animating = false
 
+    /// The row is the pair of buttons that chooses a pattern library. Not when a saved look animates
+    /// that channel: the row then needs Animate to turn it back into a plain choice.
+    private var isLibraryChoice: Bool { role == .group && !sets.isEmpty && setting.mode == .fixed }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 10) {
@@ -617,18 +621,21 @@ private struct BenchSimpleRow: View {
                         .lineLimit(1).truncationMode(.tail)
                     Spacer(minLength: 8)
                 }
-                Button(action: explore) {
-                    Label("Explore", systemImage: "scope")
+                // A choice between two libraries has no values to step through and nothing to animate.
+                if !isLibraryChoice {
+                    Button(action: explore) {
+                        Label("Explore", systemImage: "scope")
+                    }
+                    .buttonStyle(ControlButtonStyle(kind: exploring ? .accent(Theme.amber) : .normal))
+                    .help("Step through this control on the Explore strip above.")
+                    Button {
+                        animating.toggle()
+                    } label: {
+                        Label("Animate", systemImage: "waveform.path")
+                    }
+                    .buttonStyle(ControlButtonStyle(kind: setting.mode != .fixed ? .accent(Theme.lavender) : .normal))
+                    .help("Make this control move by itself: step through values on the beat, or follow Energy.")
                 }
-                .buttonStyle(ControlButtonStyle(kind: exploring ? .accent(Theme.amber) : .normal))
-                .help("Step through this control on the Explore strip above.")
-                Button {
-                    animating.toggle()
-                } label: {
-                    Label("Animate", systemImage: "waveform.path")
-                }
-                .buttonStyle(ControlButtonStyle(kind: setting.mode != .fixed ? .accent(Theme.lavender) : .normal))
-                .help("Make this control move by itself: step through values on the beat, or follow Energy.")
             }
             if animating {
                 BenchChannelRow(

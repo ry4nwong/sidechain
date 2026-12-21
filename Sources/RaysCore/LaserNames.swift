@@ -64,13 +64,6 @@ public struct LaserNames: Codable, Equatable, Sendable {
 
     public var isEmpty: Bool { bands.isEmpty }
 
-    /// Channel → its names without a scope.
-    public var channels: [Int: [Entry]] {
-        var out: [Int: [Entry]] = [:]
-        for (key, list) in bands where key.scope == nil { out[key.channel] = list }
-        return out
-    }
-
     /// The names of a channel, ascending by value; empty without any.
     public func entries(channel: Int, scope: UInt8? = nil) -> [Entry] { bands[Key(channel: channel, scope: scope)] ?? [] }
 
@@ -257,15 +250,6 @@ extension FixtureProfile {
             else { return nil }
             return (role, number)
         }
-    }
-
-    /// The role channel `number` plays in a layer, with the layer's index; nil for a channel that is
-    /// no main control of any layer.
-    public func laserRole(channel number: Int) -> (layer: Int, role: LaserLayerMap.Role)? {
-        for (index, layer) in (laser?.layers ?? []).enumerated() {
-            if let role = LaserLayerMap.Role.allCases.first(where: { layer.channel($0) == number }) { return (index, role) }
-        }
-        return nil
     }
 }
 
