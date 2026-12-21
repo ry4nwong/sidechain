@@ -872,7 +872,7 @@
 "Your own edit" = "La tua modifica";
 "Try another look for this pad. The one you choose plays at once if the pad is playing, and Auto uses it too." = "Prova un altro aspetto per questo pad. Quello che scegli suona subito se il pad sta suonando, e lo usa anche Auto.";
 "Explore" = "Esplora";
-"Hold one control still, step through its values and name what you see." = "Tieni fermo un controllo, scorri i suoi valori e dai un nome a ciò che vedi.";
+"Step through one control and name what you see. A name runs on until the next one: name only where the picture changes." = "Scorri un controllo e dai un nome a ciò che vedi. Un nome vale fino al successivo: nomina solo dove la figura cambia.";
 "Control" = "Controllo";
 "One value back (←). Shift for ten." = "Un valore indietro (←). Maiuscole per dieci.";
 "One value back" = "Un valore indietro";

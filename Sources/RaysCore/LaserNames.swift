@@ -55,6 +55,9 @@ public struct LaserNames: Codable, Equatable, Sendable {
     /// Gives the band that starts at `value` the name `name`: a new band from there on, or another
     /// name for the band that already starts there. A name that is empty once it is cleaned removes
     /// the band that starts at `value` (the values go back to the name before it, if any).
+    ///
+    /// Two bands in a row with the same name are one band: naming a value what the values before it
+    /// are already called adds nothing, so the same name given value after value stays one entry.
     public mutating func setName(_ name: String, channel: Int, value: UInt8) {
         guard channel >= 1 else { return }
         var list = entries(channel: channel)
@@ -62,7 +65,9 @@ public struct LaserNames: Codable, Equatable, Sendable {
         let clean = Self.cleanName(name)
         if !clean.isEmpty { list.append(Entry(value: value, name: clean)) }
         list.sort { $0.value < $1.value }
-        channels[channel] = list.isEmpty ? nil : list
+        var merged: [Entry] = []
+        for entry in list where merged.last?.name != entry.name { merged.append(entry) }
+        channels[channel] = merged.isEmpty ? nil : merged
     }
 
     /// Removes the name of the band `value` falls in, wherever in the band the value is.

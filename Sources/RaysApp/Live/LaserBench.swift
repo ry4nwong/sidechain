@@ -329,8 +329,10 @@ struct BenchExplore: View {
             VStack(alignment: .leading, spacing: 10) {
                 HStack(spacing: 10) {
                     SectionLabel("Explore")
-                    Text("Hold one control still, step through its values and name what you see.")
-                        .font(.system(size: 11.5)).foregroundStyle(Theme.tertiary).lineLimit(1)
+                    Text(
+                        "Step through one control and name what you see. A name runs on until the next one: name only where the picture changes."
+                    )
+                    .font(.system(size: 11.5)).foregroundStyle(Theme.tertiary).lineLimit(1)
                 }
                 stepper
                 naming
@@ -402,7 +404,8 @@ struct BenchExplore: View {
                 .focused($typing)
                 .onSubmit(save)
             Button(band?.lowerBound == value ? String(localized: "Rename") : String(localized: "Name from here"), action: save)
-                .disabled(LaserNames.cleanName(text).isEmpty || (text == bandName && band?.lowerBound == value))
+                // Already called that, here or from an earlier value on: there is nothing to add.
+                .disabled(LaserNames.cleanName(text).isEmpty || LaserNames.cleanName(text) == bandName)
                 .help("Gives this value, and the ones after it up to the next name, the name in the box.")
             if bandName != nil {
                 Button("Remove name") {

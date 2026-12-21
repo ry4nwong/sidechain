@@ -68,6 +68,39 @@ final class LaserNamesTests: XCTestCase {
         XCTAssertNil(names.name(channel: 0, value: 1), "channels count from 1")
     }
 
+    /// The same name given value after value is one band, as if it had been given once: a list
+    /// named one value at a time reads the same and stays short.
+    func testTheSameNameInARowIsOneBand() throws {
+        var names = LaserNames()
+        for value in 0...30 { names.setName("dolphin", channel: 4, value: UInt8(value)) }
+        for value in 31...47 { names.setName("flamingo?", channel: 4, value: UInt8(value)) }
+        names.setName("butterfly", channel: 4, value: 56)
+        XCTAssertEqual(
+            names.entries(channel: 4),
+            [.init(value: 0, name: "dolphin"), .init(value: 31, name: "flamingo?"), .init(value: 56, name: "butterfly")])
+        XCTAssertEqual(names.band(channel: 4, value: 12), 0...30)
+        XCTAssertEqual(names.band(channel: 4, value: 40), 31...55)
+        // Naming a value what it is already called changes nothing.
+        let before = names
+        names.setName("dolphin", channel: 4, value: 17)
+        XCTAssertEqual(names, before)
+        // A band renamed to its neighbour's name joins it; removing the band between two of the same name joins them.
+        names.setName("dolphin", channel: 4, value: 31)
+        XCTAssertEqual(names.entries(channel: 4).map(\.value), [0, 56])
+        names.setName("dolphin", channel: 4, value: 80)
+        names.removeName(channel: 4, value: 60)
+        XCTAssertEqual(names.entries(channel: 4), [.init(value: 0, name: "dolphin")])
+        // A file written one value at a time loads as its bands.
+        let saved =
+            #"{"4":[{"value":0,"name":"a"},{"value":1,"name":"a"},{"value":2,"name":"a"},{"value":3,"name":"b"},{"value":4,"name":"b"},{"value":9,"name":"a"}]}"#
+        let loaded = try JSONDecoder().decode(LaserNames.self, from: Data(saved.utf8))
+        XCTAssertEqual(loaded.entries(channel: 4), [.init(value: 0, name: "a"), .init(value: 3, name: "b"), .init(value: 9, name: "a")])
+        for value in 0...12 {
+            let plain: String? = value < 3 ? "a" : (value < 9 ? "b" : "a")
+            XCTAssertEqual(loaded.name(channel: 4, value: UInt8(value)), plain, "value \(value) reads as it was named")
+        }
+    }
+
     func testNamesSurviveTheSettingsFile() throws {
         var names = LaserNames()
         names.setName("Dolphin", channel: 4, value: 0)
