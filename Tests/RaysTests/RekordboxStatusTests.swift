@@ -103,11 +103,11 @@ final class RekordboxStatusTests: XCTestCase {
         let text = RekordboxWording.detail(.unknownVersion("7.3.0.0379"))
         XCTAssertTrue(text.contains("7.3.0"), text)
         XCTAssertTrue(text.contains("7.2.18"), text)
-        XCTAssertEqual(text, "rekordbox 7.3.0 is not supported yet. RAYS reads rekordbox 7.2.18 on Apple silicon.")
+        XCTAssertEqual(text, "rekordbox 7.3.0 is not supported yet. RAYS reads rekordbox 7.2.18.")
         // A rekordbox whose version could not be read.
         XCTAssertEqual(
             RekordboxWording.detail(.unknownVersion("")),
-            "This rekordbox is not supported yet. RAYS reads rekordbox 7.2.18 on Apple silicon.")
+            "This rekordbox is not supported yet. RAYS reads rekordbox 7.2.18.")
         XCTAssertEqual(RekordboxWording.supportedVersions, "7.2.18")
         XCTAssertEqual(RekordboxWording.shortVersion("7.2.18.0311"), "7.2.18")
         XCTAssertEqual(RekordboxWording.shortVersion("7.3"), "7.3")

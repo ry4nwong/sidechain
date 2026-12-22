@@ -72,11 +72,7 @@ struct AutoScenesPanel: View {
             Toggle(isOn: Binding(get: { auto }, set: setAuto)) { EmptyView() }
                 .accessibilityLabel(String(localized: "Auto: the music picks the scene"))
         } content: {
-            HStack(alignment: .bottom, spacing: 14) {
-                padChoice("Breakdown plays", .quiet)
-                padChoice("Build plays", .medium)
-                padChoice("Drop plays", .loud)
-            }
+            AutoPadChoices(pads: pads, padName: padName, pad: pad, setPad: setPad)
             HStack(spacing: 10) {
                 AutoScenesMeter(level: meter, thresholds: thresholds, reading: reading, move: setThresholds)
                     .frame(width: 470, height: 34)
@@ -91,15 +87,6 @@ struct AutoScenesPanel: View {
                     .help("Puts both markers back where RAYS starts with them.")
             }
             MoreInfo { AutoScenesNotes() }
-        }
-    }
-
-    private func padChoice(_ title: String.LocalizationValue, _ level: AutoLevel) -> some View {
-        let name = String(localized: title)
-        return VStack(alignment: .leading, spacing: Theme.Space.tight) {
-            Text(name).font(.system(size: 11, weight: .medium)).foregroundStyle(Theme.secondary).lineLimit(1).fixedSize()
-            Dropdown(options: pads, selection: Binding(get: { pad(level) }, set: { setPad(level, $0) }), label: padName, title: name)
-                .frame(width: 180)
         }
     }
 
@@ -119,6 +106,94 @@ struct AutoScenesPanel: View {
             next.set(which, to: thresholds.value(of: which) + (direction == .increment ? 0.01 : -0.01))
             setThresholds(next)
         }
+    }
+}
+
+/// The pad each part of a track plays: three lists side by side. One view for every source that
+/// tells Auto the part (Listen from the loudness, rekordbox from the bars).
+struct AutoPadChoices: View {
+    let pads: [SceneID]
+    let padName: (SceneID) -> String
+    let pad: (AutoLevel) -> SceneID
+    let setPad: (AutoLevel, SceneID) -> Void
+
+    var body: some View {
+        HStack(alignment: .bottom, spacing: 14) {
+            choice("Breakdown plays", .quiet)
+            choice("Build plays", .medium)
+            choice("Drop plays", .loud)
+        }
+    }
+
+    private func choice(_ title: String.LocalizationValue, _ level: AutoLevel) -> some View {
+        let name = String(localized: title)
+        return VStack(alignment: .leading, spacing: Theme.Space.tight) {
+            Text(name).font(.system(size: 11, weight: .medium)).foregroundStyle(Theme.secondary).lineLimit(1).fixedSize()
+            Dropdown(options: pads, selection: Binding(get: { pad(level) }, set: { setPad(level, $0) }), label: padName, title: name)
+                .frame(width: 180)
+        }
+    }
+}
+
+/// Auto while rekordbox is the beat source. Reads the app's state for `RekordboxAutoPanel`.
+struct RekordboxAutoSetup: View {
+    @EnvironmentObject private var model: AppModel
+
+    var body: some View {
+        let bank = model.sceneBankInfo
+        RekordboxAutoPanel(
+            auto: model.prefs.autoScenes,
+            pads: bank.pads,
+            padName: { slot in "\(bank.key(for: slot)) · \(model.sceneTitle(slot))" },
+            pad: { level in bank.pad(for: model.prefs.autoScenePads[level]) },
+            energyAmount: model.prefs.audioEnergyAmount,
+            setAuto: { model.setAutoScenes($0) },
+            setPad: { level, slot in
+                var pads = model.prefs.autoScenePads
+                pads[level] = slot
+                model.setAutoScenePads(pads)
+            },
+            setEnergy: { model.setAudioEnergyAmount($0) })
+    }
+}
+
+/// Auto with rekordbox, drawn from plain values: the switch, the pad of each part of a track and
+/// how far a drop pushes Energy. There is no meter and there are no thresholds: rekordbox's bars
+/// say which part plays.
+struct RekordboxAutoPanel: View {
+    let auto: Bool
+    let pads: [SceneID]
+    let padName: (SceneID) -> String
+    let pad: (AutoLevel) -> SceneID
+    /// "Energy boost": 0 (off) … 1.
+    let energyAmount: Double
+    let setAuto: (Bool) -> Void
+    let setPad: (AutoLevel, SceneID) -> Void
+    let setEnergy: (Double) -> Void
+
+    var body: some View {
+        SetupSection {
+            SectionLabel("Auto scenes")
+            Spacer()
+            Toggle(isOn: Binding(get: { auto }, set: setAuto)) { EmptyView() }
+                .accessibilityLabel(String(localized: "Auto: the music picks the scene"))
+        } content: {
+            AutoPadChoices(pads: pads, padName: padName, pad: pad, setPad: setPad)
+            SettingSlider(
+                title: String(localized: "Energy boost"), value: energyAmount, range: 0...1, step: 0.05, text: energyText, set: setEnergy)
+            MoreInfo {
+                Text(
+                    "rekordbox says which part of the track plays, bar by bar: a drop is where bass and mids are both strong, the eight bars before it are the build."
+                )
+                Text("Energy boost: nothing in a breakdown, half of this amount in a build, all of it in a drop.")
+            }
+        }
+    }
+
+    private var energyText: String {
+        let percent = Int((energyAmount * 100).rounded())
+        // The percent sign stays out of the localized text: there it would be a format character.
+        return percent == 0 ? String(localized: "Off") : String(localized: "Up to +\("\(percent) %")")
     }
 }
 

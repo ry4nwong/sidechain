@@ -41,12 +41,6 @@ final class RekordboxMemoryReader {
     /// Mapped memory begins and ends at multiples of this (the smallest page of any Mac).
     private static let mappingGranule: UInt64 = 4096
 
-    #if arch(arm64)
-    private static let architecture = "arm64"
-    #else
-    private static let architecture = "x86_64"
-    #endif
-
     /// A text as it was last read, with what was made of it: nothing is decoded again while the
     /// bytes in rekordbox stay the same.
     private struct Text {
@@ -96,9 +90,9 @@ final class RekordboxMemoryReader {
             version = Self.version(ofExecutable: found.path)
             versionOf = (found.pid, version)
         }
-        guard let offsets = RekordboxOffsets.find(version: version, architecture: Self.architecture) else {
-            return .unknownVersion(version)
-        }
+        // A rekordbox under Rosetta cannot be followed: its list of loaded images starts with
+        // Rosetta's own, not with rekordbox. (rekordbox 7 refuses to start that way in any case.)
+        guard RekordboxOffsets.knows(version: version), !found.translated else { return .unknownVersion(version) }
         guard refused != found.pid else { return .notReadable }
         var port = mach_port_t(MACH_PORT_NULL)
         guard task_for_pid(mach_task_self_, found.pid, &port) == KERN_SUCCESS, port != mach_port_t(MACH_PORT_NULL) else {
@@ -109,6 +103,14 @@ final class RekordboxMemoryReader {
         guard let base = loadAddress() else {
             detach()
             return .notReadable
+        }
+        // Which half of rekordbox runs decides the offsets, not how RAYS was built: read it from
+        // the header rekordbox is loaded with.
+        guard let header = bytes(16, at: base), let architecture = RekordboxOffsets.architecture(ofMachHeader: header),
+            let offsets = RekordboxOffsets.find(version: version, architecture: architecture)
+        else {
+            detach()
+            return .unknownVersion(version)
         }
         self.base = base
         self.pid = found.pid
@@ -169,7 +171,8 @@ final class RekordboxMemoryReader {
     // MARK: Finding rekordbox
 
     /// The process whose executable path ends like rekordbox's.
-    private static func findRekordbox() -> (pid: pid_t, path: String)? {
+    /// `translated`: it runs under Rosetta (`P_TRANSLATED`).
+    private static func findRekordbox() -> (pid: pid_t, path: String, translated: Bool)? {
         var name: [Int32] = [CTL_KERN, KERN_PROC, KERN_PROC_ALL, 0]
         var size = 0
         guard sysctl(&name, 4, nil, &size, nil, 0) == 0 else { return nil }
@@ -185,7 +188,8 @@ final class RekordboxMemoryReader {
             let length = Int(proc_pidpath(pid, &path, UInt32(path.count)))
             guard length >= executableSuffix.count, length <= path.count else { continue }
             if path[(length - executableSuffix.count)..<length].elementsEqual(executableSuffix) {
-                return (pid, String(decoding: path[..<length], as: UTF8.self))
+                let translated = process.kp_proc.p_flag & P_TRANSLATED != 0
+                return (pid, String(decoding: path[..<length], as: UTF8.self), translated)
             }
         }
         return nil
@@ -229,6 +233,15 @@ final class RekordboxMemoryReader {
     }
 
     /// The value of a plain type (an integer, a float) at `address`. `zero` only says the type.
+    /// `count` bytes copied out of rekordbox; nil when they cannot all be read.
+    private func bytes(_ count: Int, at address: UInt64) -> [UInt8]? {
+        var out = [UInt8](repeating: 0, count: count)
+        let read = out.withUnsafeMutableBytes { buffer in
+            buffer.baseAddress.map { copy(count, at: address, to: $0) } ?? false
+        }
+        return read ? out : nil
+    }
+
     private func value<T>(at address: UInt64, _ zero: T) -> T? {
         var out = zero
         let read = withUnsafeMutableBytes(of: &out) { bytes in

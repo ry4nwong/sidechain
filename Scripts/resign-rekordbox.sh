@@ -99,14 +99,6 @@ case "$VERSION" in
     ;;
 esac
 
-# 1 on Apple silicon, also in a Terminal that runs under Rosetta (where `uname -m` says x86_64).
-if [ "$(sysctl -n hw.optional.arm64 2>/dev/null || true)" != "1" ]; then
-  echo "Warning: RAYS reads rekordbox only on a Mac with Apple silicon for now, and this is not one."
-  if ! confirm "Re-sign rekordbox anyway?"; then
-    echo "Nothing was changed."
-    exit 1
-  fi
-fi
 
 if [ -n "$CURRENT" ]; then
   "$PLIST_BUDDY" -c "Set :$PERMISSION true" "$ENTITLEMENTS"

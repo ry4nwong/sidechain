@@ -109,7 +109,7 @@ Users of the released app never need it.
 | Controllers | Any MIDI controller | ✅ via MIDI Learn |
 | Tempo | Ableton Link, Pioneer Pro DJ Link (CDJ/XDJ) | ✅ |
 | Tempo | MIDI Clock (opt-in) | 🟡 |
-| Tempo | rekordbox 7.2.18 on the same Mac, Apple silicon (opt-in; rekordbox must be re-signed once: [docs/rekordbox.md](docs/rekordbox.md)) | experimental |
+| Tempo | rekordbox 7.2.18 on the same Mac (opt-in; rekordbox must be re-signed once: [docs/rekordbox.md](docs/rekordbox.md)) | experimental |
 
 🟡 means implemented from public specifications and covered by tests, but not yet confirmed on
 the device. Full matrix, including what is not supported and why: [docs/hardware.md](docs/hardware.md).

@@ -156,6 +156,57 @@ final class LocalizationTests: XCTestCase {
         }
     }
 
+    /// Auto's settings are shown under the rekordbox source as well as under Listen: the switch, the
+    /// pad of each part and the Energy boost, each wired to the same setting of the app. `RaysApp`
+    /// has no test target, so this reads the source: the block is there for rekordbox, it hands the
+    /// three settings on, and every text it shows is translated.
+    func testAutoIsSetUnderTheRekordboxSourceToo() throws {
+        let it = try table("it")
+        let controller = try source("Sources/RaysApp/Setup/ControllerSetup.swift")
+        let auto = try source("Sources/RaysApp/Setup/AutoScenesSetup.swift")
+
+        // Under the beat source choice: Listen's block for Listen, rekordbox's for rekordbox.
+        let listen = try XCTUnwrap(controller.range(of: "AutoScenesSetup(tap: model.audioTap)"))
+        let rekordbox = try XCTUnwrap(controller.range(of: "RekordboxAutoSetup()"))
+        let branch = try XCTUnwrap(controller.range(of: "else if model.prefs.beatSource == .rekordbox {"))
+        XCTAssertLessThan(listen.lowerBound, branch.lowerBound)
+        XCTAssertLessThan(branch.lowerBound, rekordbox.lowerBound)
+        XCTAssertLessThan(controller.distance(from: branch.upperBound, to: rekordbox.lowerBound), 80, "the block is what that branch shows")
+
+        // The wrapper hands the app's three settings to the panel, and the panel shows a control for each.
+        let wrapper = try XCTUnwrap(auto.range(of: "struct RekordboxAutoSetup: View {"))
+        let panel = try XCTUnwrap(auto.range(of: "struct RekordboxAutoPanel: View {"))
+        let notes = try XCTUnwrap(auto.range(of: "struct AutoScenesNotes: View {"))
+        let wiring = String(auto[wrapper.lowerBound..<panel.lowerBound])
+        let calls = [
+            "model.setAutoScenes($0)", "model.setAutoScenePads(pads)", "model.setAudioEnergyAmount($0)", "model.prefs.autoScenePads[level]",
+        ]
+        for call in calls {
+            XCTAssertTrue(wiring.contains(call), "the rekordbox block no longer sets \(call)")
+        }
+        let drawn = String(auto[panel.lowerBound..<notes.lowerBound])
+        let controls = [
+            "Toggle(isOn: Binding(get: { auto }, set: setAuto))", "AutoPadChoices(pads: pads, padName: padName, pad: pad, setPad: setPad)",
+            "set: setEnergy)",
+        ]
+        for control in controls {
+            XCTAssertTrue(drawn.contains(control), "the rekordbox block no longer shows \(control)")
+        }
+        // One list of pads for both sources.
+        XCTAssertEqual(auto.components(separatedBy: "AutoPadChoices(pads: pads, padName: padName, pad: pad, setPad: setPad)").count - 1, 2)
+
+        let keys = [
+            "Auto scenes", "Breakdown plays", "Build plays", "Drop plays", "Energy boost", "Off",
+            "rekordbox says which part of the track plays, bar by bar: a drop is where bass and mids are both strong, the eight bars before it are the build.",
+            "Energy boost: nothing in a breakdown, half of this amount in a build, all of it in a drop.",
+        ]
+        for key in keys {
+            XCTAssertNotNil(it[key], "no Italian line for \(key)")
+            XCTAssertTrue(auto.contains("\"\(key)\""), "no longer shown: \(key)")
+        }
+        XCTAssertNotNil(it["Up to +%@"])
+    }
+
     /// The rekordbox beat source: the Tempo pill, the line and the notes in Setup › Controller, "Light
     /// timing" (shown for Listen and for rekordbox) and the Auto button's help. Every text is
     /// translated and still shown.
@@ -172,7 +223,7 @@ final class LocalizationTests: XCTestCase {
             "No track on the master deck.", "No analysis found for this track. Analyse it in rekordbox, then load it again.",
             "a track without a title",
             "rekordbox must be re-signed once: quit it and run Scripts/resign-rekordbox.sh (see docs/rekordbox.md).",
-            "The scene follows the bass of each bar, and only while Auto is on.",
+            "The scene follows the bass and the mids of each bar, and only while Auto is on.",
             "Auto: the music picks the scene. Breakdowns, builds and drops each play a pad of the selected bank. rekordbox says which part plays.",
             "Light timing", "On the beat",
         ]
@@ -183,10 +234,10 @@ final class LocalizationTests: XCTestCase {
         // An interpolated value is written `\(name)` in the source and `%@` in the table.
         let interpolated = [
             ("rekordbox · %@ not supported", #"rekordbox · \(name) not supported"#),
-            ("This rekordbox is not supported yet. RAYS reads rekordbox %@ on Apple silicon.", #"RAYS reads rekordbox \(supported) on"#),
+            ("This rekordbox is not supported yet. RAYS reads rekordbox %@.", #"RAYS reads rekordbox \(supported)."#),
             (
-                "rekordbox %@ is not supported yet. RAYS reads rekordbox %@ on Apple silicon.",
-                #"rekordbox \(name) is not supported yet. RAYS reads rekordbox \(supported) on Apple silicon."#
+                "rekordbox %@ is not supported yet. RAYS reads rekordbox %@.",
+                #"rekordbox \(name) is not supported yet. RAYS reads rekordbox \(supported)."#
             ),
             (
                 "No analysis found for %@. Analyse the track in rekordbox, then load it again.",

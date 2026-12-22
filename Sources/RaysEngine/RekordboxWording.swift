@@ -132,9 +132,9 @@ public enum RekordboxWording {
             let name = shortVersion(version)
             let supported = supportedVersions
             if name.isEmpty {
-                return String(localized: "This rekordbox is not supported yet. RAYS reads rekordbox \(supported) on Apple silicon.")
+                return String(localized: "This rekordbox is not supported yet. RAYS reads rekordbox \(supported).")
             }
-            return String(localized: "rekordbox \(name) is not supported yet. RAYS reads rekordbox \(supported) on Apple silicon.")
+            return String(localized: "rekordbox \(name) is not supported yet. RAYS reads rekordbox \(supported).")
         case .notReadable:
             return String(
                 localized: "RAYS cannot read rekordbox yet. Quit rekordbox, run Scripts/resign-rekordbox.sh once, then open it again.")

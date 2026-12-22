@@ -4,7 +4,7 @@
 tempo, the beat, beat 1 of the bar and the part of the track (Breakdown, Build or Drop) from rekordbox
 itself. It does not listen to the music.
 
-It is experimental. It works with one version of rekordbox, on Apple silicon, and only after you
+It is experimental. It works with one version of rekordbox, and only after you
 re-sign rekordbox once. Re-signing changes your copy of rekordbox: read
 [What re-signing changes](#what-re-signing-changes) before you do it.
 
@@ -27,7 +27,7 @@ re-sign rekordbox once. Re-signing changes your copy of rekordbox: read
 - **Beat 1 of the bar**, from rekordbox's beat grid. With Listen you press **R** on the "one"; here the
   "one" comes from the grid.
 - **The part of the track.** RAYS names every bar of the track Breakdown, Build or Drop from the bass
-  in it (see [How a bar gets its part](#how-a-bar-gets-its-part)). It knows this for the whole track
+  and the mids in it (see [How a bar gets its part](#how-a-bar-gets-its-part)). It knows this for the whole track
   ahead of time, so with **Auto** on the scene changes exactly on the bar.
 - **Energy boost** follows the part: nothing in a Breakdown, half the amount you set in a Build, all of
   it in a Drop.
@@ -43,7 +43,7 @@ bar decides. Pressing a pad still turns Auto off and puts you in charge.
 
 - **rekordbox 7.2.18.** No other version works. rekordbox keeps things at other places in its memory in
   every version, and RAYS only knows where 7.2.18 keeps them.
-- **A Mac with Apple silicon.** Intel Macs are not supported yet.
+- **A Mac with Apple silicon or an Intel Mac,** on macOS 14 or later.
 - **rekordbox and RAYS on the same Mac.**
 - **RAYS built as an app** with `make build` (`Scripts/build-app.sh`), which makes `dist/RAYS.app`.
   A copy started with `swift run` cannot read rekordbox: it lacks the permission the app is signed with.
@@ -145,20 +145,27 @@ session. The track's name is shown in Setup. Nothing is sent to the Internet.
 
 ## How a bar gets its part
 
-rekordbox stores a waveform of every analysed track in three bands. RAYS takes the low band, the bass,
-and averages it over each bar of the beat grid. Then:
+rekordbox stores a waveform of every analysed track in three bands. RAYS takes two of them, the low
+band (the bass) and the mid band (the body of the sound: leads, the growl of a bass line, most of a
+drum kit), and averages each over every bar of the beat grid. Then:
 
-1. The bars with the most bass in the track set the scale. A bar is **heavy** when it has at least
-   70 % of that bass, and **light** below 65 %.
+1. The bars with the most bass in the track set the scale for the bass, and the bars with the most
+   mids set it for the mids. A bar is **heavy** when it has at least 70 % of that bass **and** at
+   least 50 % of those mids. It is **light** when it is below 65 % of the bass **or** below 45 % of
+   the mids.
 2. A heavy stretch starts where three bars in a row are heavy. It ends where three bars in a row are
    light, so one or two thin bars inside a drop do not end it.
-3. The heaviest stretch of the track is a **Drop**, and so is every stretch with at least 80 % of its
-   bass. A lighter stretch is a lead-in and plays as **Build**.
+3. The fullest stretch of the track is a **Drop**, and so is every stretch at least 85 % as full. A
+   lighter stretch is a lead-in and plays as **Build**.
 4. Up to eight bars before every Drop are **Build**.
 5. Everything else is **Breakdown**.
 
-The bass is compared with the rest of the same track, never with a fixed level. Checked against drop
-times marked by ear on four tracks, it matched on three and missed on one (see
+Both bands are needed because of fakeouts: for a few bars before a drop many tracks keep a low rumble
+while everything else stops. With the bass alone those bars read as the drop. With the mids as well
+they are Build, and the Drop starts where the full sound comes back.
+
+Everything is compared with the rest of the same track, never with a fixed level. Checked against
+drop times marked by ear on five tracks, it was within one bar on four and missed on one (see
 [What it cannot do](#what-it-cannot-do)).
 
 The numbers above are named constants in `Sources/RaysTempo/RekordboxSections.swift`, meant to be
@@ -203,9 +210,9 @@ it is. RAYS does not switch to Listen by itself: choose Listen in Setup if you n
   **Hold still when the music stops** belongs to Listen and does nothing here.
 - **It follows the master deck only**, and reads decks 1 and 2. What the other deck plays during a mix
   is not seen.
-- **A build as heavy as its drop reads as a Drop.** On one test track RAYS starts the Drop at 0:53
-  where the real one is at 1:19. There is no special rule for such tracks. A track with the same heavy
-  bass from start to end reads as one long Drop.
+- **A build as full as its drop reads as a Drop.** On one test track RAYS starts the Drop at 0:53
+  where the real one is at 1:19. There is no special rule for such tracks. A track with the same full
+  sound from start to end reads as one long Drop.
 - **A track must be analysed.** If you load a track before rekordbox has finished analysing it, RAYS
   looks for its files by the track's title. If the status still reads *no analysis*, load the track
   again.
@@ -215,7 +222,7 @@ it is. RAYS does not switch to Listen by itself: choose Listen in Setup if you n
 - **Not measured yet:** how finely rekordbox updates the playback position, and what the tempo and the
   position do while you move the pitch fader. So how well the lights hold the beat during a pitch ride
   is not known yet.
-- **Intel Macs and other rekordbox versions** are not supported yet.
+- **Other rekordbox versions** are not supported yet.
 
 ## Credits
 

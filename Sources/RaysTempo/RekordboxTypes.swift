@@ -35,14 +35,18 @@ public struct RekordboxBar: Equatable, Sendable {
     /// The mean of the low band of rekordbox's stored waveform over the bar, 0...255. 0 for a
     /// track without that waveform.
     public var bass: Double
+    /// The mean of the mid band over the bar, 0...255: the body of the sound (leads, the growl of a
+    /// bass line, most of a drum kit). 0 for a track without that waveform.
+    public var mid: Double
     /// What RAYS plays for the bar (`RekordboxSections`). Breakdown until the rule has run.
     public var part: TrackPart
 
-    public init(firstBeat: Int, startMs: Double, endMs: Double, bass: Double, part: TrackPart = .breakdown) {
+    public init(firstBeat: Int, startMs: Double, endMs: Double, bass: Double, mid: Double = 0, part: TrackPart = .breakdown) {
         self.firstBeat = firstBeat
         self.startMs = startMs
         self.endMs = endMs
         self.bass = bass
+        self.mid = mid
         self.part = part
     }
 }
@@ -158,6 +162,9 @@ public struct RekordboxReading: Equatable, Sendable {
 ///
 /// The numbers for rekordbox 7.2.18 on Apple silicon are from the rkbx_link project
 /// (github.com/grufkork/rkbx_link, `data/offsets-macos`) and were checked on a real installation.
+/// The ones for the Intel build of the same version were found on an Intel Mac by searching
+/// rekordbox's own data for the starting addresses of the same chains: only those three addresses
+/// differ, every step after them is the same.
 public struct RekordboxOffsets: Equatable, Sendable {
     /// "7.2.18": the start of rekordbox's `CFBundleShortVersionString` (which reads "7.2.18.0311").
     public var version: String
@@ -200,13 +207,50 @@ public struct RekordboxOffsets: Equatable, Sendable {
                 [0x4EB1588, 0x0, 0x270, 0x38, 0x88, 0x28, 0xF0, 0x6],
                 [0x4EB1588, 0x8, 0x270, 0x38, 0x70, 0x28, 0xF0, 0x6],
             ],
-            analysisPath: [[0x4EF7B58, 0x8, 0x3F0, 0x0], [0x4EF7B58, 0x10, 0x3F0, 0x0]])
+            analysisPath: [[0x4EF7B58, 0x8, 0x3F0, 0x0], [0x4EF7B58, 0x10, 0x3F0, 0x0]]),
+        RekordboxOffsets(
+            version: "7.2.18", architecture: "x86_64",
+            masterDeck: [0x53710A8, 0x20, 0x278, 0x124],
+            tempo: [[0x532AD90, 0x0, 0x2C8, 0x188], [0x532AD90, 0x8, 0x2C8, 0x188]],
+            position: [[0x532AD90, 0x0, 0x2C8, 0x120], [0x532AD90, 0x8, 0x2C8, 0x120]],
+            trackText: [
+                [0x532AD90, 0x0, 0x270, 0x38, 0x88, 0x28, 0xF0, 0x6],
+                [0x532AD90, 0x8, 0x270, 0x38, 0x70, 0x28, 0xF0, 0x6],
+            ],
+            analysisPath: [[0x5371AE8, 0x8, 0x3F0, 0x0], [0x5371AE8, 0x10, 0x3F0, 0x0]]),
     ]
 
     /// The offsets for a rekordbox whose version string starts with a known version, on this
     /// architecture; nil when RAYS cannot read that one.
     public static func find(version: String, architecture: String) -> RekordboxOffsets? {
         known.first { $0.architecture == architecture && (version == $0.version || version.hasPrefix($0.version + ".")) }
+    }
+
+    /// Whether any architecture of this version can be read.
+    public static func knows(version: String) -> Bool {
+        known.contains { version == $0.version || version.hasPrefix($0.version + ".") }
+    }
+
+    /// The architecture of a program from the first 16 bytes it is loaded with (its Mach-O header,
+    /// as stored in memory: little-endian on every Mac): "arm64" or "x86_64". nil when the bytes are
+    /// not the header of a 64-bit executable for one of the two, which is also what the image list
+    /// of a program running under Rosetta begins with (its first image is Rosetta's own).
+    ///
+    /// The offsets depend on which half of rekordbox runs, not on how RAYS itself was built: an
+    /// Intel build of RAYS running under Rosetta reads an Apple silicon rekordbox with the
+    /// "arm64" offsets.
+    public static func architecture(ofMachHeader bytes: [UInt8]) -> String? {
+        guard bytes.count >= 16 else { return nil }
+        func word(_ at: Int) -> UInt32 {
+            UInt32(bytes[at]) | UInt32(bytes[at + 1]) << 8 | UInt32(bytes[at + 2]) << 16 | UInt32(bytes[at + 3]) << 24
+        }
+        // MH_MAGIC_64, and MH_EXECUTE: the program itself, not a library or a loader.
+        guard word(0) == 0xFEED_FACF, word(12) == 2 else { return nil }
+        switch word(4) {
+        case 0x0100_000C: return "arm64"
+        case 0x0100_0007: return "x86_64"
+        default: return nil
+        }
     }
 
     /// Title and artist out of a deck's track text ("Title: A\nArtist: B\nAlbum: C"). Lines without

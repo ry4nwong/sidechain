@@ -120,7 +120,7 @@ Open **Setup → Controller** and choose the **Beat source**:
 - **MIDI Clock** (experimental): RAYS listens to MIDI Clock on every MIDI input; Start marks the first
   beat of the bar.
 - **Listen** (default): RAYS follows the music this Mac plays. See below.
-- **rekordbox** (experimental): while rekordbox 7.2.18 runs on the same Mac (Apple silicon), RAYS takes
+- **rekordbox** (experimental): while rekordbox 7.2.18 runs on the same Mac, RAYS takes
   the tempo, the beat and beat 1 of the bar from rekordbox's master deck, without listening. It also
   knows which bars of the track are Breakdown, Build and Drop, from the bass in each bar, so **Auto**
   changes scene exactly on the bar. rekordbox has to be re-signed once, which changes your copy of it:

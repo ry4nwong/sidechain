@@ -272,6 +272,14 @@ final class RekordboxAnalysisTests: XCTestCase {
         XCTAssertEqual(RekordboxAnalysis.lowBand(twoEX: file([ragged]))?.values, [3])
         let empty = try XCTUnwrap(RekordboxAnalysis.lowBand(twoEX: file([waveform(low: [])])))
         XCTAssertEqual(empty.values, [])
+
+        // Both bands at once: the mids are the first byte of every entry, the low end the third.
+        let both = try XCTUnwrap(RekordboxAnalysis.bands(twoEX: file([plain])))
+        XCTAssertEqual(both.mid, [1, 4, 7, 10])
+        XCTAssertEqual(both.low, [3, 6, 9, 12])
+        XCTAssertEqual(both.perSecond, 150)
+        XCTAssertEqual(RekordboxAnalysis.bands(twoEX: file([ragged]))?.mid, [1], "as many mids as low ends")
+        XCTAssertNil(RekordboxAnalysis.bands(twoEX: file([grid(steady(4))])))
         // A header too short for the fields.
         XCTAssertNil(RekordboxAnalysis.lowBand(twoEX: file([tag("PWV7", header: u32(3) + u32(1), body: [1, 2, 3])])))
     }
@@ -381,6 +389,23 @@ final class RekordboxAnalysisTests: XCTestCase {
         XCTAssertEqual(RekordboxAnalysis.bars(beats: odd, low: [], perSecond: 150).map(\.firstBeat), [0])
     }
 
+    /// The mids of a bar are averaged over the same columns as its low end.
+    func testEveryBarHasTheMeanOfItsMids() {
+        let grid = beats(steady(12))
+        let low = columns([(300, 10), (300, 100), (300, 40)])
+        let mid = columns([(300, 90), (150, 20), (150, 60), (300, 0)])
+        let bars = RekordboxAnalysis.bars(beats: grid, low: low, mid: mid, perSecond: 150)
+        XCTAssertEqual(bars.map(\.bass), [10, 100, 40])
+        XCTAssertEqual(bars.map(\.mid), [90, 40, 0])
+        // Without mids, or with fewer columns of them than of the low end, the missing part is 0.
+        XCTAssertEqual(RekordboxAnalysis.bars(beats: grid, low: low, perSecond: 150).map(\.mid), [0, 0, 0])
+        let short = RekordboxAnalysis.bars(beats: grid, low: low, mid: Array(mid.prefix(450)), perSecond: 150)
+        XCTAssertEqual(short.map(\.mid), [90, 20, 0], "the second bar keeps the mean of the columns there are")
+        XCTAssertEqual(short.map(\.bass), [10, 100, 40])
+        // An empty low band keeps the bars, with nothing in either band.
+        XCTAssertEqual(RekordboxAnalysis.bars(beats: grid, low: [], mid: mid, perSecond: 150).map(\.mid), [0, 0, 0])
+    }
+
     // MARK: - The map
 
     func testTheMapHoldsBeatsAndBars() throws {
@@ -390,8 +415,11 @@ final class RekordboxAnalysisTests: XCTestCase {
         let map = try XCTUnwrap(RekordboxAnalysis.map(dat: dat, twoEX: twoEX))
         XCTAssertEqual(map.beats, beats(entries))
         let low = columns([(300, 10), (300, 100), (300, 40)])
-        XCTAssertEqual(map.bars, RekordboxAnalysis.bars(beats: beats(entries), low: low, perSecond: 150))
+        // The helper writes 201 as the mid byte of every entry.
+        let mid = [UInt8](repeating: 201, count: low.count)
+        XCTAssertEqual(map.bars, RekordboxAnalysis.bars(beats: beats(entries), low: low, mid: mid, perSecond: 150))
         XCTAssertEqual(map.bars.map(\.bass), [10, 100, 40])
+        XCTAssertEqual(map.bars.map(\.mid), [201, 201, 201])
         // The waveform's own rate is used.
         let slow = file([waveform(low: columns([(150, 10), (150, 100), (150, 40)]), perSecond: 75)])
         XCTAssertEqual(RekordboxAnalysis.map(dat: dat, twoEX: slow)?.bars.map(\.bass), [10, 100, 40])

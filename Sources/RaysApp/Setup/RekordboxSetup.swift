@@ -47,7 +47,7 @@ struct RekordboxStatusView: View {
                             "rekordbox must be re-signed once: quit it and run Scripts/resign-rekordbox.sh (see docs/rekordbox.md)."
                     )
                 )
-                Text(String(localized: "The scene follows the bass of each bar, and only while Auto is on."))
+                Text(String(localized: "The scene follows the bass and the mids of each bar, and only while Auto is on."))
             }
         }
     }
