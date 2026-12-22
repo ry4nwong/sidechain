@@ -296,6 +296,9 @@ final class RekordboxFollowerTests: XCTestCase {
         for output in run.held[..<27] {
             XCTAssertTrue(output.playing, "under a second it may be a coarse reading")
             XCTAssertEqual(output.part, .drop)
+            // A playhead that stands still is never compared with the timeline: from the first
+            // reading that did not move, nothing is sent, so the timeline is not dragged back.
+            XCTAssertEqual(output.beat, .ignore)
         }
         for output in run.held[32...] {
             XCTAssertFalse(output.playing)
@@ -306,6 +309,21 @@ final class RekordboxFollowerTests: XCTestCase {
         XCTAssertTrue(run.resumed.playing)
         XCTAssertEqual(run.resumed.part, .drop, "the bar's part again")
         XCTAssertNotEqual(run.resumed.beat, .ignore, "a beat decision is made")
+    }
+
+    /// The lights keep the tempo through a pause: the timeline is where it would have been without
+    /// one, whether the deck stands for a third of a second (a cue tap) or for five.
+    func testAPauseLeavesTheTimelineRunning() {
+        let track = map()
+        for heldTicks in [10, 150] {
+            var rig = Rig()
+            for step in 0...30 { rig.update(deck(at: 20 + Double(step) / 30), map: track) }
+            let pinned = rig.timeline
+            let before = rig.follows.count
+            for _ in 0..<heldTicks { rig.update(deck(at: 21), map: track) }
+            XCTAssertEqual(rig.follows.count, before, "nothing is pinned while the playhead stands for \(heldTicks) ticks")
+            XCTAssertEqual(rig.timeline.beat(at: rig.now), pinned.beat(at: rig.now), accuracy: 1e-9)
+        }
     }
 
     func testAPauseInTheBuildKeepsTheBuild() {
@@ -583,6 +601,7 @@ final class RekordboxFollowerTests: XCTestCase {
     func testConstantsAreDocumentedValues() {
         XCTAssertEqual(RekordboxFollower.pausedAfter, 1.0)
         XCTAssertEqual(RekordboxFollower.jumpMs, 60.0)
+        XCTAssertEqual(RekordboxFollower.carryFor, 0.1)
         XCTAssertEqual(RekordboxFollower.smoothing, 0.15)
         XCTAssertEqual(RekordboxFollower.phaseTolerance, 0.015)
         XCTAssertEqual(RekordboxFollower.tempoTolerance, AudioBeatFollower.tempoTolerance)

@@ -4,8 +4,10 @@ import Foundation
 /// the part of the track that plays. Pure: no clock, no Link, no rekordbox. A value, not thread-safe.
 ///
 /// Rules:
-/// - The deck *plays* while its position keeps changing. Once it has stood still for `pausedAfter`
-///   nothing is sent: the timeline runs on at the tempo it has, and a Drop steps down to Breakdown.
+/// - The deck *plays* while its position keeps changing. A beat is only ever taken from a reading
+///   whose position moved since the one before: a playhead that stands still (a pause, however
+///   short) is never compared with the timeline, so the timeline runs on at the tempo it has and is
+///   not dragged back. Once the playhead has stood still for `pausedAfter`, a Drop steps down to Breakdown.
 /// - Readings may be coarse (rekordbox may move the position once per audio buffer), so the playhead
 ///   is carried forward at the deck's speed and only pulled towards each reading by `smoothing`.
 ///   A reading further than `jumpMs` from where the playhead was expected is a jump and is taken as it is.
@@ -16,6 +18,9 @@ import Foundation
 public struct RekordboxFollower: Sendable {
     /// The playhead must not have moved for this long before the deck counts as stopped.
     public static let pausedAfter = 1.0
+    /// The playhead is carried forward between readings only while the position moved within this
+    /// long (three polls at thirty a second): after that it is where the reading says.
+    public static let carryFor = 0.1
     /// A reading this far (milliseconds of track) from where the playhead was expected is a jump:
     /// a seek, a cue, a loop or another track.
     public static let jumpMs = 60.0
@@ -107,9 +112,12 @@ public struct RekordboxFollower: Sendable {
         }
 
         // 2. Movement: the deck plays while its position keeps changing.
-        if let previousSamples, previousSamples != deck.positionSamples { lastMove = hostTime }
+        let movedNow = previousSamples.map { $0 != deck.positionSamples } ?? false
+        if movedNow { lastMove = hostTime }
         previousSamples = deck.positionSamples
-        let playing = lastMove.map { hostTime - $0 < Self.pausedAfter } ?? false
+        let sinceMove = lastMove.map { hostTime - $0 }
+        let playing = sinceMove.map { $0 < Self.pausedAfter } ?? false
+        let carried = sinceMove.map { $0 < Self.carryFor } ?? false
 
         // 3. How fast the track runs against its grid.
         let speed = Self.speed(deckBpm: deck.bpm, map: map, atMs: deck.positionMs)
@@ -117,7 +125,7 @@ public struct RekordboxFollower: Sendable {
         // 4. The playhead: carried forward from the last update and pulled towards the reading, or
         // the reading itself after a jump. Written so that a time that is not a number snaps too.
         var playhead = deck.positionMs
-        if playing, let anchor {
+        if carried, let anchor {
             let expected = anchor.ms + (hostTime - anchor.hostTime) * 1000 * speed
             let difference = deck.positionMs - expected
             if abs(difference) <= Self.jumpMs { playhead = expected + Self.smoothing * difference }
@@ -143,7 +151,9 @@ public struct RekordboxFollower: Sendable {
         let limited = min(max(offsetMs, AudioBeatFollower.offsetRange.lowerBound), AudioBeatFollower.offsetRange.upperBound)
         let offset = offsetMs.isFinite ? limited / 1000 : 0
         let time = hostTime + (pinned.timeMs - playhead) / 1000 / speed + offset
-        let beat = Self.decide(bpm: deck.bpm, beatInBar: pinned.numberInBar, time: time, link: link)
+        // Only a reading that moved says where the playhead is now: one that stands still is either
+        // a pause or a position rekordbox has not updated yet, and would pull the timeline back.
+        let beat = movedNow ? Self.decide(bpm: deck.bpm, beatInBar: pinned.numberInBar, time: time, link: link) : .ignore
 
         let place = Self.place(in: map, atMs: playhead, position: position)
         lastPart = place.part
