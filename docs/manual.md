@@ -120,6 +120,11 @@ Open **Setup → Controller** and choose the **Beat source**:
 - **MIDI Clock** (experimental): RAYS listens to MIDI Clock on every MIDI input; Start marks the first
   beat of the bar.
 - **Listen** (default): RAYS follows the music this Mac plays. See below.
+- **rekordbox** (experimental): while rekordbox 7.2.18 runs on the same Mac (Apple silicon), RAYS takes
+  the tempo, the beat and beat 1 of the bar from rekordbox's master deck, without listening. It also
+  knows which bars of the track are Breakdown, Build and Drop, from the bass in each bar, so **Auto**
+  changes scene exactly on the bar. rekordbox has to be re-signed once, which changes your copy of it:
+  read [The rekordbox beat source](rekordbox.md) first.
 
 With no source at all, the internal clock runs. Set it with **TAP**, the arrows next to the BPM, or by
 typing a value.
@@ -158,7 +163,9 @@ another speed, RAYS needs about 4–5 seconds. While you ride the tempo fader th
 little and settle a few seconds after you stop. The tempo is looked for between 100 and 190 BPM, so slower
 or faster music reads as a multiple (85 BPM as 170). Half-time dubstep at 140 reads as 140.
 
-**Auto** lets the music pick the scene as well. It needs Listen. RAYS reads three parts of a track from
+**Auto** lets the music pick the scene as well. It needs Listen, or rekordbox, which finds the parts in
+its own way, without the meter and the thresholds described here: see
+[The rekordbox beat source](rekordbox.md). With Listen, RAYS reads three parts of a track from
 how loud the music really is: **Breakdown**, **Build** and **Drop**. Each one starts a pad of the bank
 selected in the Live window. In the EDM bank those are its three scenes of the same names; in the House
 bank they are Amber, Pulse and Drop. Choose other pads in *Setup › Controller*, below the Listen settings
@@ -357,7 +364,7 @@ unplug the deck while RAYS runs. The keys go blank when you quit RAYS.
 - **Bank** shows the bank's name and steps to the next bank. The scene that plays keeps playing.
 - **Auto** hands the choice of scene to the music, or takes it back. While Auto follows the music the
   key is green and shows the part it reads (BREAKDOWN, BUILD or DROP). Amber lettering means Auto is on
-  with nothing to follow: WAITING for music, or NO LISTEN when the beat source is not *Listen*. Grey and OFF otherwise. A pad or Build → Drop on the deck turns Auto off, as on screen.
+  with nothing to follow: WAITING for music, or NO LISTEN when the beat source is neither *Listen* nor *rekordbox*. Grey and OFF otherwise. A pad or Build → Drop on the deck turns Auto off, as on screen.
 - **Flash** and **Build → Drop** act while you hold them. Releasing Build → Drop starts the Drop.
 - **First beat** shows the tempo and restarts the scene from its first beat, like the R key. With
   *Listen* as the beat source, a green dot means the beat is locked and an amber ring means RAYS is
