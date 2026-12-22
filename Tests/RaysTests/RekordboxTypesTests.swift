@@ -140,7 +140,8 @@ final class RekordboxTypesTests: XCTestCase {
     }
 
     func testTheFixturesAreWholeTracks() {
-        XCTAssertEqual(RekordboxBassFixtures.all.map(\.bass.count), [52, 100, 158, 100, 132])
+        XCTAssertEqual(RekordboxBassFixtures.all.map(\.bass.count), [52, 100, 158, 100, 132, 118])
+        XCTAssertEqual(RekordboxBassFixtures.all.map(\.mid.count), RekordboxBassFixtures.all.map(\.bass.count))
         for track in RekordboxBassFixtures.all {
             XCTAssertEqual(track.spans.first?.bar, 1, track.name)
             XCTAssertEqual(track.spans.map(\.bar), track.spans.map(\.bar).sorted(), track.name)

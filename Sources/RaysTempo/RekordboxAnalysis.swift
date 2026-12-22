@@ -70,20 +70,30 @@ public enum RekordboxAnalysis {
 
     /// The low band of an `ANLZ0000.2EX` (`PWV7`) and how many columns make a second; nil without one.
     public static func lowBand(twoEX: Data) -> (values: [UInt8], perSecond: Double)? {
+        bands(twoEX: twoEX).map { ($0.low, $0.perSecond) }
+    }
+
+    /// The low and the mid band of an `ANLZ0000.2EX` (`PWV7`), column by column, and how many columns
+    /// make a second; nil without one. The two have the same length.
+    public static func bands(twoEX: Data) -> (low: [UInt8], mid: [UInt8], perSecond: Double)? {
         let bytes = AnalysisBytes(data: twoEX)
         guard let tag = bytes.firstTag("PWV7"), tag.headerLength >= 24, tag.headerLength <= tag.length,
             let entrySize = bytes.u32(tag.start + 12), entrySize == 3,
             let declared = bytes.u32(tag.start + 16), let rate = bytes.u16(tag.start + 20)
         else { return nil }
         let count = min(declared, (tag.length - tag.headerLength) / 3)
-        var values: [UInt8] = []
-        values.reserveCapacity(count)
+        var low: [UInt8] = []
+        var mid: [UInt8] = []
+        low.reserveCapacity(count)
+        mid.reserveCapacity(count)
         for index in 0..<count {
-            // Mid, high, low: the bass is the third byte of an entry.
-            guard let low = bytes.byte(tag.start + tag.headerLength + index * 3 + 2) else { break }
-            values.append(UInt8(low))
+            // Mid, high, low: the mids are the first byte of an entry, the bass the third.
+            let entry = tag.start + tag.headerLength + index * 3
+            guard let first = bytes.byte(entry), let third = bytes.byte(entry + 2) else { break }
+            mid.append(UInt8(first))
+            low.append(UInt8(third))
         }
-        return (values, rate == 0 ? defaultColumnsPerSecond : Double(rate))
+        return (low, mid, rate == 0 ? defaultColumnsPerSecond : Double(rate))
     }
 
     /// The bars of a grid with the bass of each (all parts `.breakdown`).
@@ -97,7 +107,10 @@ public enum RekordboxAnalysis {
     ///
     /// With `low` empty there is no waveform to lie beyond: every bar that has a length is returned
     /// with bass 0, so a track has the same bars with and without its waveform.
-    public static func bars(beats: [RekordboxBeat], low: [UInt8], perSecond: Double) -> [RekordboxBar] {
+    ///
+    /// `mid` is the mid band of the same waveform: the mean over the same columns is the bar's
+    /// `mid`, 0 where `mid` has no column of the bar (and for a `mid` that is left out).
+    public static func bars(beats: [RekordboxBeat], low: [UInt8], mid: [UInt8] = [], perSecond: Double) -> [RekordboxBar] {
         guard let lastBeat = beats.indices.last else { return [] }
         let starts = beats.indices.filter { beats[$0].numberInBar == 1 }
         let rate = perSecond.isFinite && perSecond > 0 ? perSecond : defaultColumnsPerSecond
@@ -118,7 +131,13 @@ public enum RekordboxAnalysis {
             guard lower < upper else { continue }
             var sum = 0
             for index in lower..<upper { sum += Int(low[index]) }
-            bars.append(RekordboxBar(firstBeat: first, startMs: startMs, endMs: endMs, bass: Double(sum) / Double(upper - lower)))
+            let middle = min(upper, mid.count)
+            var midSum = 0
+            if lower < middle { for index in lower..<middle { midSum += Int(mid[index]) } }
+            bars.append(
+                RekordboxBar(
+                    firstBeat: first, startMs: startMs, endMs: endMs, bass: Double(sum) / Double(upper - lower),
+                    mid: lower < middle ? Double(midSum) / Double(middle - lower) : 0))
         }
         return bars
     }
@@ -128,10 +147,10 @@ public enum RekordboxAnalysis {
     public static func map(dat: Data, twoEX: Data?) -> RekordboxTrackMap? {
         let grid = beats(dat: dat)
         guard !grid.isEmpty else { return nil }
-        let waveform = twoEX.flatMap { lowBand(twoEX: $0) }
-        let low = waveform?.values ?? []
+        let waveform = twoEX.flatMap { bands(twoEX: $0) }
         let perSecond = waveform?.perSecond ?? defaultColumnsPerSecond
-        return RekordboxTrackMap(beats: grid, bars: bars(beats: grid, low: low, perSecond: perSecond))
+        return RekordboxTrackMap(
+            beats: grid, bars: bars(beats: grid, low: waveform?.low ?? [], mid: waveform?.mid ?? [], perSecond: perSecond))
     }
 
     /// The waveform column a time falls in, rounded down; a time before the start counts as the

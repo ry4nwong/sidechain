@@ -969,10 +969,10 @@
 "%@ in %@ bars" = "%@ tra %@ battute";
 "Needs rekordbox %@ open on this Mac." = "Serve rekordbox %@ aperto su questo Mac.";
 "rekordbox must be re-signed once: quit it and run Scripts/resign-rekordbox.sh (see docs/rekordbox.md)." = "rekordbox va rifirmato una volta: chiudilo ed esegui Scripts/resign-rekordbox.sh (vedi docs/rekordbox.md).";
-"The scene follows the bass of each bar, and only while Auto is on." = "La scena segue il basso di ogni battuta, e solo con Auto attivo.";
+"The scene follows the bass and the mids of each bar, and only while Auto is on." = "La scena segue i bassi e i medi di ogni battuta, e solo con Auto attivo.";
 "Auto: the music picks the scene. Breakdowns, builds and drops each play a pad of the selected bank. rekordbox says which part plays." = "Auto: la musica sceglie la scena. Breakdown, build e drop suonano ciascuno un pad del banco scelto. rekordbox dice quale parte suona.";
 "On the beat" = "Sul battito";
 "%@ ms earlier" = "%@ ms prima";
 "%@ ms later" = "%@ ms dopo";
-"rekordbox says which part of the track plays, bar by bar: heavy bass is a drop, the eight bars before it are the build." = "rekordbox dice quale parte del brano suona, battuta per battuta: bassi pesanti sono un drop, le otto battute prima sono il build.";
+"rekordbox says which part of the track plays, bar by bar: a drop is where bass and mids are both strong, the eight bars before it are the build." = "rekordbox dice quale parte del brano suona, battuta per battuta: un drop è dove bassi e medi sono entrambi forti, le otto battute prima sono il build.";
 "Energy boost: nothing in a breakdown, half of this amount in a build, all of it in a drop." = "Spinta di Energy: niente in un breakdown, metà di questa quantità in un build, tutta in un drop.";

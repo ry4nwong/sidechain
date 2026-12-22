@@ -197,7 +197,7 @@ final class LocalizationTests: XCTestCase {
 
         let keys = [
             "Auto scenes", "Breakdown plays", "Build plays", "Drop plays", "Energy boost", "Off",
-            "rekordbox says which part of the track plays, bar by bar: heavy bass is a drop, the eight bars before it are the build.",
+            "rekordbox says which part of the track plays, bar by bar: a drop is where bass and mids are both strong, the eight bars before it are the build.",
             "Energy boost: nothing in a breakdown, half of this amount in a build, all of it in a drop.",
         ]
         for key in keys {
@@ -223,7 +223,7 @@ final class LocalizationTests: XCTestCase {
             "No track on the master deck.", "No analysis found for this track. Analyse it in rekordbox, then load it again.",
             "a track without a title",
             "rekordbox must be re-signed once: quit it and run Scripts/resign-rekordbox.sh (see docs/rekordbox.md).",
-            "The scene follows the bass of each bar, and only while Auto is on.",
+            "The scene follows the bass and the mids of each bar, and only while Auto is on.",
             "Auto: the music picks the scene. Breakdowns, builds and drops each play a pad of the selected bank. rekordbox says which part plays.",
             "Light timing", "On the beat",
         ]

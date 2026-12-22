@@ -35,14 +35,18 @@ public struct RekordboxBar: Equatable, Sendable {
     /// The mean of the low band of rekordbox's stored waveform over the bar, 0...255. 0 for a
     /// track without that waveform.
     public var bass: Double
+    /// The mean of the mid band over the bar, 0...255: the body of the sound (leads, the growl of a
+    /// bass line, most of a drum kit). 0 for a track without that waveform.
+    public var mid: Double
     /// What RAYS plays for the bar (`RekordboxSections`). Breakdown until the rule has run.
     public var part: TrackPart
 
-    public init(firstBeat: Int, startMs: Double, endMs: Double, bass: Double, part: TrackPart = .breakdown) {
+    public init(firstBeat: Int, startMs: Double, endMs: Double, bass: Double, mid: Double = 0, part: TrackPart = .breakdown) {
         self.firstBeat = firstBeat
         self.startMs = startMs
         self.endMs = endMs
         self.bass = bass
+        self.mid = mid
         self.part = part
     }
 }

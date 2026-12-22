@@ -183,7 +183,7 @@ struct RekordboxAutoPanel: View {
                 title: String(localized: "Energy boost"), value: energyAmount, range: 0...1, step: 0.05, text: energyText, set: setEnergy)
             MoreInfo {
                 Text(
-                    "rekordbox says which part of the track plays, bar by bar: heavy bass is a drop, the eight bars before it are the build."
+                    "rekordbox says which part of the track plays, bar by bar: a drop is where bass and mids are both strong, the eight bars before it are the build."
                 )
                 Text("Energy boost: nothing in a breakdown, half of this amount in a build, all of it in a drop.")
             }
