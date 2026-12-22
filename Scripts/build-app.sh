@@ -18,6 +18,8 @@ REQUIRE_BEATLINK="${RAYS_REQUIRE_BEATLINK:-0}"
 # "Developer ID Application: Name (TEAMID)" from the keychain, or empty for an ad hoc signature.
 SIGN_IDENTITY="${RAYS_SIGN_IDENTITY:-}"
 HELPER_ENTITLEMENTS="$ROOT/Scripts/entitlements/beatlink-helper.entitlements"
+# For the app itself, never for the helper: the rekordbox beat source reads rekordbox's memory.
+APP_ENTITLEMENTS="$ROOT/Scripts/entitlements/rays.entitlements"
 HELPER="Vendor/BeatLinkHelper"
 HAS_BEATLINK=0
 if [ -x "$HELPER/Contents/MacOS/Beat Link Trigger" ]; then HAS_BEATLINK=1; fi
@@ -149,6 +151,9 @@ plutil -lint "$APP/Contents/Info.plist" >/dev/null
 if [ -z "$SIGN_IDENTITY" ]; then
   echo "==> Ad hoc signature"
   codesign --force --deep --sign - --timestamp=none "$APP"
+  # Once more without --deep, with the app's entitlements: this signs the app and its executable
+  # only, so nothing inside it (the Beat Link helper) gets them or is signed again.
+  codesign --force --sign - --timestamp=none --entitlements "$APP_ENTITLEMENTS" "$APP"
   codesign --verify --strict "$APP"
 else
   # Notarization needs every Mach-O signed with the Developer ID, a secure timestamp and the hardened
@@ -167,8 +172,19 @@ else
     if [ -d "$HELPER_APP/Contents/runtime" ]; then sign "$HELPER_APP/Contents/runtime"; fi
     sign --entitlements "$HELPER_ENTITLEMENTS" "$LAUNCHER"
   fi
-  sign "$APP"
+  sign --entitlements "$APP_ENTITLEMENTS" "$APP"
   codesign --verify --strict --deep --verbose=2 "$APP"
 fi
+
+# Without the debugger entitlement the rekordbox beat source cannot read rekordbox: stop here
+# instead of shipping an app that only says "re-sign needed".
+SIGNED_ENTITLEMENTS="$(codesign -d --entitlements - --xml "$APP" 2>/dev/null || true)"
+case "$SIGNED_ENTITLEMENTS" in
+  *com.apple.security.cs.debugger*) ;;
+  *)
+    echo "Error: the signed app lacks com.apple.security.cs.debugger (Scripts/entitlements/rays.entitlements)." >&2
+    exit 1
+    ;;
+esac
 
 echo "Done: $APP"
