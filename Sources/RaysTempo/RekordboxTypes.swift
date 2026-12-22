@@ -222,6 +222,33 @@ public struct RekordboxOffsets: Equatable, Sendable {
         known.first { $0.architecture == architecture && (version == $0.version || version.hasPrefix($0.version + ".")) }
     }
 
+    /// Whether any architecture of this version can be read.
+    public static func knows(version: String) -> Bool {
+        known.contains { version == $0.version || version.hasPrefix($0.version + ".") }
+    }
+
+    /// The architecture of a program from the first 16 bytes it is loaded with (its Mach-O header,
+    /// as stored in memory: little-endian on every Mac): "arm64" or "x86_64". nil when the bytes are
+    /// not the header of a 64-bit executable for one of the two, which is also what the image list
+    /// of a program running under Rosetta begins with (its first image is Rosetta's own).
+    ///
+    /// The offsets depend on which half of rekordbox runs, not on how RAYS itself was built: an
+    /// Intel build of RAYS running under Rosetta reads an Apple silicon rekordbox with the
+    /// "arm64" offsets.
+    public static func architecture(ofMachHeader bytes: [UInt8]) -> String? {
+        guard bytes.count >= 16 else { return nil }
+        func word(_ at: Int) -> UInt32 {
+            UInt32(bytes[at]) | UInt32(bytes[at + 1]) << 8 | UInt32(bytes[at + 2]) << 16 | UInt32(bytes[at + 3]) << 24
+        }
+        // MH_MAGIC_64, and MH_EXECUTE: the program itself, not a library or a loader.
+        guard word(0) == 0xFEED_FACF, word(12) == 2 else { return nil }
+        switch word(4) {
+        case 0x0100_000C: return "arm64"
+        case 0x0100_0007: return "x86_64"
+        default: return nil
+        }
+    }
+
     /// Title and artist out of a deck's track text ("Title: A\nArtist: B\nAlbum: C"). Lines without
     /// their label are ignored; missing ones are empty.
     public static func titleAndArtist(fromTrackText text: String) -> (title: String, artist: String) {

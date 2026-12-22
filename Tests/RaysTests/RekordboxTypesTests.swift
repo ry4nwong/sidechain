@@ -102,6 +102,32 @@ final class RekordboxTypesTests: XCTestCase {
         XCTAssertNil(RekordboxOffsets.find(version: "", architecture: "arm64"))
     }
 
+    /// The offsets follow the half of rekordbox that runs, read from the header it is loaded with.
+    func testTheArchitectureIsReadFromTheProgramsHeader() {
+        func header(cpu: UInt32, fileType: UInt32 = 2, magic: UInt32 = 0xFEED_FACF) -> [UInt8] {
+            [magic, cpu, 0, fileType].flatMap { word in (0..<4).map { UInt8(truncatingIfNeeded: word >> (8 * $0)) } }
+        }
+        XCTAssertEqual(RekordboxOffsets.architecture(ofMachHeader: header(cpu: 0x0100_000C)), "arm64")
+        XCTAssertEqual(RekordboxOffsets.architecture(ofMachHeader: header(cpu: 0x0100_0007)), "x86_64")
+        XCTAssertEqual(RekordboxOffsets.architecture(ofMachHeader: header(cpu: 0x0100_0007) + [9, 9, 9]), "x86_64", "more bytes are fine")
+        XCTAssertNil(RekordboxOffsets.architecture(ofMachHeader: header(cpu: 0x0100_000C, fileType: 6)), "a library, not the program")
+        XCTAssertNil(RekordboxOffsets.architecture(ofMachHeader: header(cpu: 0x0100_000C, fileType: 7)), "a loader")
+        XCTAssertNil(RekordboxOffsets.architecture(ofMachHeader: header(cpu: 7)), "32-bit Intel")
+        XCTAssertNil(RekordboxOffsets.architecture(ofMachHeader: header(cpu: 0x0100_000C, magic: 0xFEED_FACE)), "a 32-bit header")
+        XCTAssertNil(RekordboxOffsets.architecture(ofMachHeader: header(cpu: 0x0100_000C, magic: 0xCFFA_EDFE)), "the other byte order")
+        XCTAssertNil(RekordboxOffsets.architecture(ofMachHeader: Array(header(cpu: 0x0100_000C).prefix(15))))
+        XCTAssertNil(RekordboxOffsets.architecture(ofMachHeader: []))
+        // Every architecture the header can name has offsets for the supported version.
+        for architecture in ["arm64", "x86_64"] {
+            XCTAssertNotNil(RekordboxOffsets.find(version: "7.2.18.0311", architecture: architecture))
+        }
+        XCTAssertTrue(RekordboxOffsets.knows(version: "7.2.18.0311"))
+        XCTAssertTrue(RekordboxOffsets.knows(version: "7.2.18"))
+        XCTAssertFalse(RekordboxOffsets.knows(version: "7.2.180"))
+        XCTAssertFalse(RekordboxOffsets.knows(version: "7.3.0.0379"))
+        XCTAssertFalse(RekordboxOffsets.knows(version: ""))
+    }
+
     func testTitleAndArtistComeOutOfTheTrackText() {
         let text = "Title: his name is (VIP) 🅴\nArtist: Tynan\nAlbum: his name is (VIP)"
         XCTAssertEqual(RekordboxOffsets.titleAndArtist(fromTrackText: text).title, "his name is (VIP) 🅴")
