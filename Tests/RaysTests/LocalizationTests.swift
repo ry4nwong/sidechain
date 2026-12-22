@@ -183,10 +183,10 @@ final class LocalizationTests: XCTestCase {
         // An interpolated value is written `\(name)` in the source and `%@` in the table.
         let interpolated = [
             ("rekordbox · %@ not supported", #"rekordbox · \(name) not supported"#),
-            ("This rekordbox is not supported yet. RAYS reads rekordbox %@ on Apple silicon.", #"RAYS reads rekordbox \(supported) on"#),
+            ("This rekordbox is not supported yet. RAYS reads rekordbox %@.", #"RAYS reads rekordbox \(supported)."#),
             (
-                "rekordbox %@ is not supported yet. RAYS reads rekordbox %@ on Apple silicon.",
-                #"rekordbox \(name) is not supported yet. RAYS reads rekordbox \(supported) on Apple silicon."#
+                "rekordbox %@ is not supported yet. RAYS reads rekordbox %@.",
+                #"rekordbox \(name) is not supported yet. RAYS reads rekordbox \(supported)."#
             ),
             (
                 "No analysis found for %@. Analyse the track in rekordbox, then load it again.",

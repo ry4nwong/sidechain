@@ -158,6 +158,9 @@ public struct RekordboxReading: Equatable, Sendable {
 ///
 /// The numbers for rekordbox 7.2.18 on Apple silicon are from the rkbx_link project
 /// (github.com/grufkork/rkbx_link, `data/offsets-macos`) and were checked on a real installation.
+/// The ones for the Intel build of the same version were found on an Intel Mac by searching
+/// rekordbox's own data for the starting addresses of the same chains: only those three addresses
+/// differ, every step after them is the same.
 public struct RekordboxOffsets: Equatable, Sendable {
     /// "7.2.18": the start of rekordbox's `CFBundleShortVersionString` (which reads "7.2.18.0311").
     public var version: String
@@ -200,7 +203,17 @@ public struct RekordboxOffsets: Equatable, Sendable {
                 [0x4EB1588, 0x0, 0x270, 0x38, 0x88, 0x28, 0xF0, 0x6],
                 [0x4EB1588, 0x8, 0x270, 0x38, 0x70, 0x28, 0xF0, 0x6],
             ],
-            analysisPath: [[0x4EF7B58, 0x8, 0x3F0, 0x0], [0x4EF7B58, 0x10, 0x3F0, 0x0]])
+            analysisPath: [[0x4EF7B58, 0x8, 0x3F0, 0x0], [0x4EF7B58, 0x10, 0x3F0, 0x0]]),
+        RekordboxOffsets(
+            version: "7.2.18", architecture: "x86_64",
+            masterDeck: [0x53710A8, 0x20, 0x278, 0x124],
+            tempo: [[0x532AD90, 0x0, 0x2C8, 0x188], [0x532AD90, 0x8, 0x2C8, 0x188]],
+            position: [[0x532AD90, 0x0, 0x2C8, 0x120], [0x532AD90, 0x8, 0x2C8, 0x120]],
+            trackText: [
+                [0x532AD90, 0x0, 0x270, 0x38, 0x88, 0x28, 0xF0, 0x6],
+                [0x532AD90, 0x8, 0x270, 0x38, 0x70, 0x28, 0xF0, 0x6],
+            ],
+            analysisPath: [[0x5371AE8, 0x8, 0x3F0, 0x0], [0x5371AE8, 0x10, 0x3F0, 0x0]]),
     ]
 
     /// The offsets for a rekordbox whose version string starts with a known version, on this

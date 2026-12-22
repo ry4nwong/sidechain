@@ -88,7 +88,17 @@ final class RekordboxTypesTests: XCTestCase {
         XCTAssertNotNil(RekordboxOffsets.find(version: "7.2.18", architecture: "arm64"))
         XCTAssertNil(RekordboxOffsets.find(version: "7.2.180", architecture: "arm64"), "another version that starts alike")
         XCTAssertNil(RekordboxOffsets.find(version: "7.3.0.0379", architecture: "arm64"))
-        XCTAssertNil(RekordboxOffsets.find(version: "7.2.18.0311", architecture: "x86_64"), "Intel is not known yet")
+        // The Intel build of the same version: other starting addresses, the same steps after them.
+        let intel = try XCTUnwrap(RekordboxOffsets.find(version: "7.2.18.0311", architecture: "x86_64"))
+        XCTAssertEqual(intel.deckCount, 2)
+        XCTAssertEqual(intel.masterDeck, [0x53710A8, 0x20, 0x278, 0x124])
+        XCTAssertEqual(intel.tempo, [[0x532AD90, 0x0, 0x2C8, 0x188], [0x532AD90, 0x8, 0x2C8, 0x188]])
+        XCTAssertEqual(intel.position[1], [0x532AD90, 0x8, 0x2C8, 0x120])
+        XCTAssertEqual(intel.analysisPath, [[0x5371AE8, 0x8, 0x3F0, 0x0], [0x5371AE8, 0x10, 0x3F0, 0x0]])
+        XCTAssertEqual(intel.trackText.map { Array($0.dropFirst()) }, found.trackText.map { Array($0.dropFirst()) })
+        XCTAssertEqual(intel.masterDeck.dropFirst(), found.masterDeck.dropFirst())
+        XCTAssertNil(RekordboxOffsets.find(version: "7.3.0.0379", architecture: "x86_64"))
+        XCTAssertNil(RekordboxOffsets.find(version: "7.2.18.0311", architecture: "ppc"), "an architecture nobody has")
         XCTAssertNil(RekordboxOffsets.find(version: "", architecture: "arm64"))
     }
 

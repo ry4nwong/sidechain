@@ -4,7 +4,7 @@
 tempo, the beat, beat 1 of the bar and the part of the track (Breakdown, Build or Drop) from rekordbox
 itself. It does not listen to the music.
 
-It is experimental. It works with one version of rekordbox, on Apple silicon, and only after you
+It is experimental. It works with one version of rekordbox, and only after you
 re-sign rekordbox once. Re-signing changes your copy of rekordbox: read
 [What re-signing changes](#what-re-signing-changes) before you do it.
 
@@ -43,7 +43,7 @@ bar decides. Pressing a pad still turns Auto off and puts you in charge.
 
 - **rekordbox 7.2.18.** No other version works. rekordbox keeps things at other places in its memory in
   every version, and RAYS only knows where 7.2.18 keeps them.
-- **A Mac with Apple silicon.** Intel Macs are not supported yet.
+- **A Mac with Apple silicon or an Intel Mac,** on macOS 14 or later.
 - **rekordbox and RAYS on the same Mac.**
 - **RAYS built as an app** with `make build` (`Scripts/build-app.sh`), which makes `dist/RAYS.app`.
   A copy started with `swift run` cannot read rekordbox: it lacks the permission the app is signed with.
@@ -215,7 +215,7 @@ it is. RAYS does not switch to Listen by itself: choose Listen in Setup if you n
 - **Not measured yet:** how finely rekordbox updates the playback position, and what the tempo and the
   position do while you move the pitch fader. So how well the lights hold the beat during a pitch ride
   is not known yet.
-- **Intel Macs and other rekordbox versions** are not supported yet.
+- **Other rekordbox versions** are not supported yet.
 
 ## Credits
 
