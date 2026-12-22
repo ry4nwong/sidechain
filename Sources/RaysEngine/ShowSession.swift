@@ -58,14 +58,16 @@ public final class ShowSession {
     /// `laserSettings` changed since they were last written.
     private var laserDirty = false
 
-    /// Auto: the level the music is at, read from every report of the Listen beat source, also while
-    /// Auto is off (Setup shows it on its meter). Reported like the other published state.
+    /// Auto: the level the music is at, read from every report of the Listen beat source (or given by
+    /// rekordbox, see `feedAutoLevel`), also while Auto is off (Setup shows it on its meter). Reported
+    /// like the other published state.
     public private(set) var autoLevel: AutoLevel = .quiet { didSet { if autoLevel != oldValue { onChange?() } } }
     private var auto: AutoScenes
     /// Auto is on and the pad of `autoLevel` has still to be started: Auto was switched on without
     /// music, came on from the last run, or the level changed while the show was paused or edited.
     private var autoWaiting: Bool
-    /// Music was heard in the last report to `feedAutoScenes`.
+    /// Music was heard in the last report to `feedAutoScenes`, or the source of the last report to
+    /// `feedAutoLevel` followed a track.
     private var autoHearing = false
     /// Stop, Pause or the launch hold was the last show command. The engine's snapshot says the
     /// same a frame later; until then Auto must not start a pad over it.
@@ -827,6 +829,22 @@ public final class ShowSession {
         autoLevel = auto.level
         guard prefs.autoScenes else { return }
         if decided != nil { autoWaiting = true }
+        startAutoPadIfPossible()
+    }
+
+    /// The part of the track from a source that knows it (rekordbox): no thresholds and no holds.
+    /// Fed about thirty times a second: a report that changes nothing publishes and starts nothing.
+    /// - Parameters:
+    ///   - level: the level to play; nil leaves the level as it is.
+    ///   - active: the source follows a track. Without that Auto leaves the scene alone.
+    public func feedAutoLevel(_ level: AutoLevel?, active: Bool) {
+        autoHearing = active
+        if let level, level != autoLevel {
+            _ = auto.take(level: level)
+            autoLevel = level
+            if prefs.autoScenes { autoWaiting = true }
+        }
+        guard prefs.autoScenes else { return }
         startAutoPadIfPossible()
     }
 

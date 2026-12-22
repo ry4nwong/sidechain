@@ -46,6 +46,7 @@ struct ControllerSetup: View {
                 case .xdj: return String(localized: "Console")
                 case .midiClock: return String(localized: "MIDI Clock")
                 case .audio: return String(localized: "Listen")
+                case .rekordbox: return String(localized: "rekordbox")
                 }
             }
             .frame(width: 450)

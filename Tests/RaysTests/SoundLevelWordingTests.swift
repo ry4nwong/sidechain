@@ -19,6 +19,7 @@ final class SoundLevelWordingTests: XCTestCase {
             XCTAssertFalse(
                 StillInSilence.allowed(switchOn: true, beatSource: source, listening: true, editing: false), "\(source)")
         }
+        XCTAssertFalse(StillInSilence.allowed(switchOn: true, beatSource: .rekordbox, listening: true, editing: false), "rekordbox")
     }
 
     // MARK: Silence reaches the engine only when it begins or ends
