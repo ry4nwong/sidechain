@@ -1,0 +1,113 @@
+import XCTest
+@testable import RaysTempo
+
+/// The shared rekordbox types: the lookups of a track map and the table of memory locations.
+final class RekordboxTypesTests: XCTestCase {
+    /// 120 BPM, a beat every 500 ms from 100 ms, beat 1 first; a bar every four beats.
+    private func map(beats count: Int = 16, parts: [TrackPart] = [.breakdown, .build, .drop, .drop]) -> RekordboxTrackMap {
+        let beats = (0..<count).map { RekordboxBeat(numberInBar: $0 % 4 + 1, bpm: 120, timeMs: 100 + Double($0) * 500) }
+        let bars = stride(from: 0, to: count, by: 4).enumerated().map { index, first in
+            RekordboxBar(
+                firstBeat: first, startMs: beats[first].timeMs, endMs: beats[first].timeMs + 2000, bass: 0,
+                part: parts.indices.contains(index) ? parts[index] : .breakdown)
+        }
+        return RekordboxTrackMap(beats: beats, bars: bars)
+    }
+
+    func testBeatPositionCountsBeatsFromTheFirstOne() throws {
+        let track = map()
+        XCTAssertEqual(track.beatPosition(atMs: 100), 0)
+        XCTAssertEqual(track.beatPosition(atMs: 350), 0.5)
+        XCTAssertEqual(track.beatPosition(atMs: 600), 1)
+        XCTAssertEqual(try XCTUnwrap(track.beatPosition(atMs: 2225)), 4.25, accuracy: 1e-9)
+        XCTAssertEqual(track.beatPosition(atMs: 7600), 15, "the last beat")
+        // Outside the grid its tempo runs on: 500 ms a beat.
+        XCTAssertEqual(track.beatPosition(atMs: -150), -0.5)
+        XCTAssertEqual(track.beatPosition(atMs: 8100), 16)
+        XCTAssertNil(track.beatPosition(atMs: .nan))
+        XCTAssertNil(RekordboxTrackMap(beats: [], bars: []).beatPosition(atMs: 5))
+        // A grid whose tempo changes: the beats themselves say how long each one is.
+        let uneven = RekordboxTrackMap(
+            beats: [
+                RekordboxBeat(numberInBar: 1, bpm: 120, timeMs: 0), RekordboxBeat(numberInBar: 2, bpm: 60, timeMs: 500),
+                RekordboxBeat(numberInBar: 3, bpm: 60, timeMs: 1500),
+            ], bars: [])
+        XCTAssertEqual(uneven.beatPosition(atMs: 1000), 1.5)
+        XCTAssertEqual(uneven.beatPosition(atMs: 2500), 3, "after the last beat at its tempo, 60")
+        // One beat alone still counts, with its tempo both ways.
+        let single = RekordboxTrackMap(beats: [RekordboxBeat(numberInBar: 1, bpm: 150, timeMs: 1000)], bars: [])
+        XCTAssertEqual(single.beatPosition(atMs: 1400), 1)
+        XCTAssertEqual(single.beatPosition(atMs: 600), -1)
+    }
+
+    func testBarIndexIsTheLastBarThatHasStarted() {
+        let track = map()
+        XCTAssertNil(track.barIndex(atMs: 99), "before the first bar")
+        XCTAssertEqual(track.barIndex(atMs: 100), 0)
+        XCTAssertEqual(track.barIndex(atMs: 2099), 0)
+        XCTAssertEqual(track.barIndex(atMs: 2100), 1)
+        XCTAssertEqual(track.barIndex(atMs: 6100), 3)
+        XCTAssertEqual(track.barIndex(atMs: 99_000), 3, "past the end it is still the last bar")
+        XCTAssertNil(track.barIndex(atMs: .nan))
+        XCTAssertNil(RekordboxTrackMap(beats: [], bars: []).barIndex(atMs: 0))
+    }
+
+    func testBarsUntilThePartChanges() {
+        let track = map()
+        XCTAssertEqual(track.barsUntilPartChanges(from: 0), 1)
+        XCTAssertEqual(track.barsUntilPartChanges(from: 1), 1)
+        XCTAssertNil(track.barsUntilPartChanges(from: 2), "drop to the end")
+        XCTAssertNil(track.barsUntilPartChanges(from: 3))
+        XCTAssertNil(track.barsUntilPartChanges(from: 9))
+        XCTAssertNil(track.barsUntilPartChanges(from: -1))
+        let long = map(beats: 24, parts: [.breakdown, .breakdown, .breakdown, .build, .build, .drop])
+        XCTAssertEqual(long.barsUntilPartChanges(from: 0), 3)
+        XCTAssertEqual(long.barsUntilPartChanges(from: 2), 1)
+        XCTAssertEqual(long.barsUntilPartChanges(from: 3), 2)
+    }
+
+    func testADeckSaysWhereItIsInMilliseconds() {
+        let deck = RekordboxDeck(bpm: 145, positionSamples: 44_100 * 3 / 2, title: "T", artist: "A", analysisPath: "")
+        XCTAssertEqual(deck.positionMs, 1500)
+        XCTAssertFalse(deck.isEmpty)
+        XCTAssertTrue(RekordboxDeck(bpm: 0, positionSamples: 0, title: "", artist: "", analysisPath: "").isEmpty)
+        let reading = RekordboxReading(masterDeck: 1, decks: [deck, deck])
+        XCTAssertEqual(reading.master, deck)
+        XCTAssertNil(RekordboxReading(masterDeck: 2, decks: [deck, deck]).master)
+        XCTAssertNil(RekordboxReading(masterDeck: 0, decks: []).master)
+    }
+
+    func testOffsetsAreFoundByVersionAndArchitecture() throws {
+        let found = try XCTUnwrap(RekordboxOffsets.find(version: "7.2.18.0311", architecture: "arm64"))
+        XCTAssertEqual(found.version, "7.2.18")
+        XCTAssertEqual(found.deckCount, 2)
+        XCTAssertEqual(found.masterDeck, [0x4EF7128, 0x20, 0x278, 0x124])
+        XCTAssertEqual(found.tempo[1], [0x4EB1588, 0x8, 0x2C8, 0x188])
+        XCTAssertEqual(found.position[0], [0x4EB1588, 0x0, 0x2C8, 0x120])
+        XCTAssertEqual(found.analysisPath[0], [0x4EF7B58, 0x8, 0x3F0, 0x0])
+        XCTAssertNotNil(RekordboxOffsets.find(version: "7.2.18", architecture: "arm64"))
+        XCTAssertNil(RekordboxOffsets.find(version: "7.2.180", architecture: "arm64"), "another version that starts alike")
+        XCTAssertNil(RekordboxOffsets.find(version: "7.3.0.0379", architecture: "arm64"))
+        XCTAssertNil(RekordboxOffsets.find(version: "7.2.18.0311", architecture: "x86_64"), "Intel is not known yet")
+        XCTAssertNil(RekordboxOffsets.find(version: "", architecture: "arm64"))
+    }
+
+    func testTitleAndArtistComeOutOfTheTrackText() {
+        let text = "Title: his name is (VIP) 🅴\nArtist: Tynan\nAlbum: his name is (VIP)"
+        XCTAssertEqual(RekordboxOffsets.titleAndArtist(fromTrackText: text).title, "his name is (VIP) 🅴")
+        XCTAssertEqual(RekordboxOffsets.titleAndArtist(fromTrackText: text).artist, "Tynan")
+        let bare = RekordboxOffsets.titleAndArtist(fromTrackText: "Title: Robo Kitty (WOOLI FLIP)\r\nArtist: \nAlbum: ")
+        XCTAssertEqual(bare.title, "Robo Kitty (WOOLI FLIP)")
+        XCTAssertEqual(bare.artist, "")
+        XCTAssertEqual(RekordboxOffsets.titleAndArtist(fromTrackText: "").title, "")
+        XCTAssertEqual(RekordboxOffsets.titleAndArtist(fromTrackText: "garbage\nmore").artist, "")
+    }
+
+    func testTheFixturesAreWholeTracks() {
+        XCTAssertEqual(RekordboxBassFixtures.all.map(\.bass.count), [52, 100, 158, 100, 132])
+        for track in RekordboxBassFixtures.all {
+            XCTAssertEqual(track.spans.first?.bar, 1, track.name)
+            XCTAssertEqual(track.spans.map(\.bar), track.spans.map(\.bar).sorted(), track.name)
+        }
+    }
+}
