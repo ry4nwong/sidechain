@@ -156,6 +156,55 @@ final class LocalizationTests: XCTestCase {
         }
     }
 
+    /// The rekordbox beat source: the Tempo pill, the line and the notes in Setup › Controller, "Light
+    /// timing" (shown for Listen and for rekordbox) and the Auto button's help. Every text is
+    /// translated and still shown.
+    func testTheRekordboxSourceIsTranslated() throws {
+        let it = try table("it")
+        let shown =
+            try source("Sources/RaysEngine/RekordboxWording.swift") + source("Sources/RaysApp/Setup/RekordboxSetup.swift")
+            + source("Sources/RaysApp/Setup/ControllerSetup.swift") + source("Sources/RaysApp/Live/AutoScenesButton.swift")
+        let keys = [
+            "rekordbox", "rekordbox · off", "rekordbox · not running", "rekordbox · version not supported",
+            "rekordbox · re-sign needed", "rekordbox · no track", "rekordbox · no analysis", "rekordbox · paused",
+            "rekordbox · %.1f BPM", "rekordbox is not followed.", "rekordbox is not running. Open it on this Mac.",
+            "RAYS cannot read rekordbox yet. Quit rekordbox, run Scripts/resign-rekordbox.sh once, then open it again.",
+            "No track on the master deck.", "No analysis found for this track. Analyse it in rekordbox, then load it again.",
+            "a track without a title",
+            "rekordbox must be re-signed once: quit it and run Scripts/resign-rekordbox.sh (see docs/rekordbox.md).",
+            "The scene follows the bass of each bar, and only while Auto is on.",
+            "Auto: the music picks the scene. Breakdowns, builds and drops each play a pad of the selected bank. rekordbox says which part plays.",
+            "Light timing", "On the beat",
+        ]
+        for key in keys {
+            XCTAssertNotNil(it[key], "no Italian line for \(key)")
+            XCTAssertTrue(shown.contains("\"\(key)\""), "no longer shown: \(key)")
+        }
+        // An interpolated value is written `\(name)` in the source and `%@` in the table.
+        let interpolated = [
+            ("rekordbox · %@ not supported", #"rekordbox · \(name) not supported"#),
+            ("This rekordbox is not supported yet. RAYS reads rekordbox %@ on Apple silicon.", #"RAYS reads rekordbox \(supported) on"#),
+            (
+                "rekordbox %@ is not supported yet. RAYS reads rekordbox %@ on Apple silicon.",
+                #"rekordbox \(name) is not supported yet. RAYS reads rekordbox \(supported) on Apple silicon."#
+            ),
+            (
+                "No analysis found for %@. Analyse the track in rekordbox, then load it again.",
+                #"No analysis found for \(title). Analyse the track in rekordbox, then load it again."#
+            ),
+            ("%@ by %@", #"\(title) by \(info.artist)"#), ("Following %@", #"Following \(track)"#),
+            ("Paused on %@", #"Paused on \(track)"#), ("bar %@, beat %@", #"bar \(number), beat \(String(beat))"#),
+            ("bar %@", #"bar \(number)""#), ("%@ in 1 bar", #"\(name) in 1 bar"#),
+            ("%@ in %@ bars", #"\(name) in \(String(bars)) bars"#),
+            ("Needs rekordbox %@ open on this Mac.", #"Needs rekordbox \(RekordboxWording.supportedVersions) open on this Mac."#),
+            ("%@ ms earlier", #"\(size) ms earlier"#), ("%@ ms later", #"\(size) ms later"#),
+        ]
+        for (key, pattern) in interpolated {
+            XCTAssertNotNil(it[key], "no Italian line for \(key)")
+            XCTAssertTrue(shown.contains(pattern), "no longer shown: \(key)")
+        }
+    }
+
     /// The bank that was "Club 130–138" is "EDM" wherever the app names it, and texts that count
     /// keys or pads take the number from the bank, which shows three pads or six.
     func testNoTextNamesTheClubBankOrCountsSixPads() throws {
