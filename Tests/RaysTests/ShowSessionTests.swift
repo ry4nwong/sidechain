@@ -849,7 +849,7 @@ final class ShowSessionTests: XCTestCase {
     /// Preferences that were saved before (a folder copied to another Mac) keep their beat source:
     /// the first launch there chooses nothing over them.
     func testAutomaticSetupKeepsASavedBeatSource() {
-        for source in [BeatSource.auto, .link, .xdj, .midiClock, .audio] {
+        for source in [BeatSource.auto, .link, .xdj, .midiClock, .audio, .rekordbox] {
             let defaults = makeDefaults()
             var saved = Preferences()
             saved.beatSource = source

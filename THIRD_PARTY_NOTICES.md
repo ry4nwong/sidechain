@@ -10,6 +10,8 @@ which are **not** committed to this repository and keep their own licenses:
 | [Beat Link](https://github.com/Deep-Symmetry/beat-link) / [Beat Link Trigger](https://github.com/Deep-Symmetry/beat-link-trigger) | Pro DJ Link discovery and beats from CDJ/XDJ consoles, run as a separate helper process | EPL-2.0 (plus their bundled dependencies' licenses) | downloaded by `Scripts/bootstrap.sh` |
 | Java runtime bundled with Beat Link Trigger | Runs the helper | GPLv2 with Classpath Exception | inside the Beat Link Trigger download |
 | [Open Fixture Library](https://github.com/OpenLightingProject/open-fixture-library) | Channel maps of the fixture profiles in `Profiles/ofl/` (converted by `Scripts/import-ofl.py`) | MIT, Copyright (c) 2017 Florian & Felix Edelmann and contributors | converted data committed in `Profiles/ofl/`; each profile names its OFL fixture and commit |
+| [rkbx_link](https://github.com/grufkork/rkbx_link) | The rekordbox beat source: where rekordbox 7.2.18 for macOS keeps the master deck, tempo, playback position and track in memory (its `data/offsets-macos`), and the way of following those locations | GPL-3.0 | no code of the project is included; the memory locations are numbers in `Sources/RaysTempo/RekordboxTypes.swift` |
+| Deep Symmetry's [DJ Link Ecosystem Analysis](https://djl-analysis.deepsymmetry.org/) (analysis files, "ANLZ") | The rekordbox beat source: documentation used to read the beat grid and the waveform out of rekordbox's analysis files | documentation, © Deep Symmetry, LLC | no code and no text included; read as a reference |
 
 ### Open Fixture Library licence
 
@@ -39,7 +41,7 @@ under its MIT licence:
 - **Closed-source forks** that ship binaries need a commercial Link license from Ableton,
   or must build without Link.
 
-Product names (ENTTEC, Varytec, Allen & Heath Xone, Pioneer DJ, Ableton, and the fixture brands
+Product names (ENTTEC, Varytec, Allen & Heath Xone, Pioneer DJ, AlphaTheta rekordbox, Ableton, and the fixture brands
 in `Profiles/ofl/`) are trademarks of
 their owners and are used only to describe compatibility. RAYS is not affiliated with them.
 Manufacturer manuals are linked, never redistributed.

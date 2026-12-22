@@ -34,4 +34,9 @@ Scripts/build-app.sh` produces the same signed bundle from your own keychain.
 
 The Pro DJ Link helper is a Java runtime, so it is signed with the entitlements in
 [`Scripts/entitlements/beatlink-helper.entitlements`](../Scripts/entitlements/beatlink-helper.entitlements)
-(JIT and unsigned executable memory). The RAYS executable itself needs no entitlements.
+(JIT and unsigned executable memory). The RAYS executable itself is signed with one entitlement,
+`com.apple.security.cs.debugger`, in
+[`Scripts/entitlements/rays.entitlements`](../Scripts/entitlements/rays.entitlements): the
+[rekordbox beat source](rekordbox.md) reads rekordbox's memory, and macOS allows that only with it.
+The build fails when the signed app lacks it. Notarization of an app with this entitlement has not
+been tried yet.

@@ -10,9 +10,13 @@ struct AutoScenesButton: View {
         // The listener reports thirty times a second: it is observed only while Auto follows it.
         if model.prefs.autoScenes, model.prefs.beatSource == .audio {
             ListeningAutoScenesButton(tap: model.audioTap)
+        } else if model.prefs.autoScenes, model.prefs.beatSource == .rekordbox {
+            RekordboxAutoScenesButton(listener: model.rekordbox)
         } else {
+            // Auto off, or on with a source that does not follow the music ("Needs Listen").
             AutoScenesFace(
-                status: AutoScenesStatus(on: model.prefs.autoScenes, listening: false, hearing: false, level: model.autoLevel)
+                status: AutoScenesStatus(on: model.prefs.autoScenes, listening: false, hearing: false, level: model.autoLevel),
+                rekordbox: model.prefs.beatSource == .rekordbox
             ) { model.setAutoScenes(!model.autoScenesOn) }
         }
     }
@@ -31,8 +35,23 @@ private struct ListeningAutoScenesButton: View {
     }
 }
 
+/// Auto on with rekordbox: observes its listener for "waiting for music" (no track with a map, or a
+/// deck that stands still) against the part of the track that plays.
+private struct RekordboxAutoScenesButton: View {
+    @EnvironmentObject private var model: AppModel
+    @ObservedObject var listener: RekordboxListener
+
+    var body: some View {
+        AutoScenesFace(
+            status: AutoScenesStatus(on: true, listening: true, hearing: model.autoScenesHearing, level: model.autoLevel)
+        ) { model.setAutoScenes(false) }
+    }
+}
+
 private struct AutoScenesFace: View {
     let status: AutoScenesStatus
+    /// rekordbox is the beat source: Auto does not need Listen, and its help says so.
+    var rekordbox = false
     let action: () -> Void
 
     private var on: Bool { status != .off }
@@ -76,6 +95,12 @@ private struct AutoScenesFace: View {
     private var helpText: String {
         switch status {
         case .off:
+            if rekordbox {
+                return String(
+                    localized:
+                        "Auto: the music picks the scene. Breakdowns, builds and drops each play a pad of the selected bank. rekordbox says which part plays."
+                )
+            }
             return String(
                 localized:
                     "Auto: the music picks the scene. Breakdowns, builds and drops each play a pad of the selected bank. Choose the pads in Setup › Controller. Needs the Listen beat source."

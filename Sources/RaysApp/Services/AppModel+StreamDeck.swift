@@ -20,21 +20,28 @@ extension AppModel: StreamDeckHost {
         setSceneBank(banks[(current + 1) % banks.count])
     }
 
-    /// The tempo the First-beat key shows: what Listen hears while it is the beat source,
-    /// the show's tempo otherwise.
+    /// The tempo the First-beat key shows: what Listen hears while it is the beat source, the
+    /// master deck's tempo while rekordbox is followed, the show's tempo otherwise (also for a
+    /// rekordbox that is paused or cannot be read: the lights keep the tempo they have).
     private var streamDeckTempo: Double? {
-        prefs.beatSource == .audio ? audioTap.bpm : snapshot.tempo.bpm
+        switch prefs.beatSource {
+        case .audio: return audioTap.bpm
+        case .rekordbox: return (rekordbox.isFollowing ? rekordbox.bpm : nil) ?? snapshot.tempo.bpm
+        case .auto, .link, .xdj, .midiClock: return snapshot.tempo.bpm
+        }
     }
 
+    /// Listen's lock, for the key that shows it. Listen only: rekordbox has no lock to show.
     private var streamDeckListen: StreamDeckShowState.Listen? {
         guard prefs.beatSource == .audio else { return nil }
         return audioTap.locked ? .locked : .searching
     }
 
-    /// Auto as the top bar shows it: off, needing Listen, waiting for music, or following a level.
+    /// Auto as the top bar shows it: off, needing a source that follows the music (Listen or
+    /// rekordbox), waiting for music, or following a level.
     private var streamDeckAuto: AutoScenesStatus {
-        AutoScenesStatus(
-            on: prefs.autoScenes, listening: prefs.beatSource == .audio, hearing: autoScenesHearing, level: autoLevel)
+        let followsMusic = prefs.beatSource == .audio || prefs.beatSource == .rekordbox
+        return AutoScenesStatus(on: prefs.autoScenes, listening: followsMusic, hearing: autoScenesHearing, level: autoLevel)
     }
 
     var streamDeckState: StreamDeckShowState {
@@ -65,7 +72,7 @@ extension AppModel: StreamDeckHost {
         return state
     }
 
-    /// Called on every engine frame, Listen report and session change. Without a deck it
+    /// Called on every engine frame, Listen or rekordbox report and session change. Without a deck it
     /// costs two comparisons; with one, a small value is compared and the keys are looked at
     /// again only when it differs.
     func updateStreamDeck() {

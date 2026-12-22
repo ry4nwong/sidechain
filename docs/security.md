@@ -50,6 +50,23 @@ The interface name is checked byte by byte (`en` plus one to three ASCII digits)
 token is a constant, and macOS shows its own password prompt each time. RAYS never changes
 DHCP, DNS, routes or Wi-Fi, and refuses when the alias would overlap another network.
 
+## Reading rekordbox
+
+The rekordbox beat source reads another program's memory. macOS allows that only when both sides
+agree: the RAYS app is signed with `com.apple.security.cs.debugger`
+(`Scripts/entitlements/rays.entitlements`, in every build of the app), and the user has re-signed
+their rekordbox with `get-task-allow` using `Scripts/resign-rekordbox.sh`. RAYS never runs that
+script, and it is the only part that needs administrator rights.
+
+RAYS only reads: it never writes to rekordbox's memory and never suspends it, and it opens
+rekordbox only while rekordbox is the chosen beat source. It reads the master deck, and for each
+deck the tempo, the playback position, the track's title and artist and the path of its analysis
+files. The analysis files are parsed with a bounds check on every read
+(`RaysTempo/RekordboxAnalysis.swift`), so a damaged file gives no beat grid instead of a crash.
+
+A re-signed rekordbox can also be read by any other program that carries the debugger entitlement
+or runs as root. What re-signing changes, and how to undo it, is in [rekordbox](rekordbox.md).
+
 ## Helper process
 
 Release builds launch the Beat Link helper only from inside their own app bundle. Debug

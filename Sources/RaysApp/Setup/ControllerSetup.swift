@@ -20,6 +20,8 @@ struct ControllerSetup: View {
             StreamDeckSetup()
             SectionRule()
             beatSource
+            // Listen only: the loudness meter and its thresholds are what Listen hears. With
+            // rekordbox the bars decide, and there is nothing to set.
             if model.prefs.beatSource == .audio {
                 SectionRule()
                 AutoScenesSetup(tap: model.audioTap)
@@ -37,7 +39,7 @@ struct ControllerSetup: View {
             SectionLabel("Beat source")
         } content: {
             SegmentedChoice(
-                options: [BeatSource.auto, .link, .xdj, .midiClock, .audio],
+                options: [BeatSource.auto, .link, .xdj, .midiClock, .audio, .rekordbox],
                 selection: Binding(get: { model.prefs.beatSource }, set: { model.setBeatSource($0) })
             ) { source in
                 switch source {
@@ -46,9 +48,10 @@ struct ControllerSetup: View {
                 case .xdj: return String(localized: "Console")
                 case .midiClock: return String(localized: "MIDI Clock")
                 case .audio: return String(localized: "Listen")
+                case .rekordbox: return String(localized: "rekordbox")
                 }
             }
-            .frame(width: 450)
+            .frame(width: 540)
             .help(
                 String(
                     localized:
@@ -59,7 +62,10 @@ struct ControllerSetup: View {
                 MIDIClockStatus()
             } else if model.prefs.beatSource == .audio {
                 AudioListenStatus()
+            } else if model.prefs.beatSource == .rekordbox {
+                RekordboxSetup()
             } else if model.prefs.beatSource != .link {
+                // Automatic and Console: the deck of the Pro DJ Link console to follow.
                 HStack(spacing: 14) {
                     SegmentedChoice(
                         options: [0, 1, 2], selection: Binding(get: { model.prefs.xdjDeck }, set: { model.setXDJDeck($0) })
@@ -345,10 +351,9 @@ struct ListenPanel: View {
             if let error {
                 Text(error).font(note).foregroundStyle(Theme.warn).fixedSize(horizontal: false, vertical: true)
             }
-            setting(
-                String(localized: "Light timing"), value: offsetMs, in: Preferences.audioOffsetRange, step: 5, text: offsetText,
-                set: setOffset)
-            setting(String(localized: "Energy boost"), value: energyAmount, in: 0...1, step: 0.05, text: energyText, set: setEnergy)
+            LightTimingSetting(offsetMs: offsetMs, set: setOffset)
+            SettingSlider(
+                title: String(localized: "Energy boost"), value: energyAmount, range: 0...1, step: 0.05, text: energyText, set: setEnergy)
             Toggle(String(localized: "Hold still when the music stops"), isOn: Binding(get: { still }, set: setStill))
                 .font(small)
             MoreInfo {
@@ -372,32 +377,10 @@ struct ListenPanel: View {
         }
     }
 
-    /// One setting on a row: its name, a slider that moves in steps (without a tick mark for each
-    /// one) and what it is set to.
-    private func setting(
-        _ title: String, value: Double, in range: ClosedRange<Double>, step: Double, text: String, set: @escaping (Double) -> Void
-    ) -> some View {
-        HStack(spacing: 10) {
-            Text(title).font(small).frame(width: 150, alignment: .leading)
-            Slider(value: Binding(get: { value }, set: { set(($0 / step).rounded() * step) }), in: range)
-                .frame(width: 220)
-                .accessibilityLabel(title)
-                .accessibilityValue(text)
-            Text(text).font(small).monospacedDigit().foregroundStyle(Theme.secondary)
-        }
-    }
-
     /// A setting's name, then what it does.
     private func explained(_ title: String.LocalizationValue, _ text: String.LocalizationValue) -> some View {
         (Text(String(localized: title)).fontWeight(.semibold).foregroundColor(Theme.secondary) + Text(verbatim: ": ")
             + Text(String(localized: text)))
-    }
-
-    private var offsetText: String {
-        let ms = Int(offsetMs.rounded())
-        if ms == 0 { return String(localized: "On the beat") }
-        let size = String(abs(ms))
-        return ms < 0 ? String(localized: "\(size) ms earlier") : String(localized: "\(size) ms later")
     }
 
     /// "Up to +40 %", and while music plays how much of it the music adds right now.
@@ -409,6 +392,48 @@ struct ListenPanel: View {
         guard let energyNow else { return String(localized: "Up to +\(amount)") }
         let now = "\(Int((energyNow * 100).rounded())) %"
         return String(localized: "Up to +\(amount) · +\(now) now")
+    }
+}
+
+/// One setting on a row: its name, a slider that moves in steps (without a tick mark for each one)
+/// and what it is set to.
+struct SettingSlider: View {
+    let title: String
+    let value: Double
+    let range: ClosedRange<Double>
+    let step: Double
+    let text: String
+    let set: (Double) -> Void
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Text(title).font(small).frame(width: 150, alignment: .leading)
+            Slider(value: Binding(get: { value }, set: { set(($0 / step).rounded() * step) }), in: range)
+                .frame(width: 220)
+                .accessibilityLabel(title)
+                .accessibilityValue(text)
+            Text(text).font(small).monospacedDigit().foregroundStyle(Theme.secondary)
+        }
+    }
+}
+
+/// "Light timing": moves the lights against the beats of the music, in steps of 5 ms within
+/// `Preferences.audioOffsetRange`. One setting, shown for Listen and for rekordbox.
+struct LightTimingSetting: View {
+    /// Milliseconds; positive puts the lights later.
+    let offsetMs: Double
+    let set: (Double) -> Void
+
+    var body: some View {
+        SettingSlider(
+            title: String(localized: "Light timing"), value: offsetMs, range: Preferences.audioOffsetRange, step: 5, text: text, set: set)
+    }
+
+    private var text: String {
+        let ms = Int(offsetMs.rounded())
+        if ms == 0 { return String(localized: "On the beat") }
+        let size = String(abs(ms))
+        return ms < 0 ? String(localized: "\(size) ms earlier") : String(localized: "\(size) ms later")
     }
 }
 

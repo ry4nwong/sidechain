@@ -126,10 +126,13 @@ struct TopBar: View {
                 .help(s.network.target.map { "\($0.name) · \($0.displayAddress)" } ?? cable.status)
             if model.prefs.beatSource == .audio {
                 ListenTempoPill(tap: model.audioTap)
+            } else if model.prefs.beatSource == .rekordbox {
+                RekordboxTempoPill(listener: model.rekordbox)
             } else {
                 StatusPill(
                     title: String(localized: "Tempo"),
-                    value: TempoWording.status(s.tempo, source: model.prefs.beatSource, xdj: xdj, listen: model.audioTap),
+                    value: TempoWording.status(
+                        s.tempo, source: model.prefs.beatSource, xdj: xdj, listen: model.audioTap, rekordbox: model.rekordbox),
                     color: tempoColor(s.tempo))
             }
             LightsStatusPill(light: model.bluetoothLight, snapshot: s, text: dmxText(s), color: dmxColor(s))
@@ -194,6 +197,8 @@ struct TopBar: View {
     private func tempoColor(_ t: TempoSnapshot) -> Color {
         if model.prefs.beatSource == .midiClock { return t.externalClock ? Theme.good : Theme.warn }
         if model.prefs.beatSource == .audio { return TempoWording.listenColor(locked: model.audioTap.locked) }
+        if model.prefs.beatSource == .rekordbox { return TempoWording.rekordboxColor(model.rekordbox.status) }
+        // Automatic and Console: the Pro DJ Link console.
         if model.prefs.beatSource != .link {
             if xdj.isLive || (model.prefs.beatSource == .auto && t.peers > 0) { return Theme.good }
             return model.prefs.beatSource == .auto ? Theme.secondary : Theme.warn
@@ -328,9 +333,14 @@ struct TempoPanel: View {
                 if !compact {
                     if model.prefs.beatSource == .audio {
                         ListenTempoLine(tap: model.audioTap)
+                    } else if model.prefs.beatSource == .rekordbox {
+                        RekordboxTempoLine(listener: model.rekordbox)
                     } else {
-                        Text(TempoWording.status(t, source: model.prefs.beatSource, xdj: xdj, listen: model.audioTap))
-                            .font(.system(size: 12)).foregroundStyle(Theme.secondary)
+                        Text(
+                            TempoWording.status(
+                                t, source: model.prefs.beatSource, xdj: xdj, listen: model.audioTap, rekordbox: model.rekordbox)
+                        )
+                        .font(.system(size: 12)).foregroundStyle(Theme.secondary)
                     }
                 }
 
@@ -421,11 +431,15 @@ struct TempoReadout: View {
 
 enum TempoWording {
     @MainActor
-    static func status(_ t: TempoSnapshot, source: BeatSource, xdj: XDJBeatListener, listen: AudioTapListener) -> String {
+    static func status(
+        _ t: TempoSnapshot, source: BeatSource, xdj: XDJBeatListener, listen: AudioTapListener, rekordbox: RekordboxListener
+    ) -> String {
         if source == .midiClock {
             return t.externalClock ? String(format: "MIDI Clock · %.1f BPM", t.bpm) : String(localized: "MIDI Clock · waiting")
         }
         if source == .audio { return Self.listen(bpm: listen.bpm, locked: listen.locked, hearing: listen.hearsSound) }
+        if source == .rekordbox { return RekordboxWording.short(rekordbox.status) }
+        // Automatic and Console: the Pro DJ Link console.
         if source != .link {
             if xdj.isLive, let b = xdj.lastBeat {
                 return String(format: String(localized: "Console · deck %d · %.1f BPM"), b.deck, b.bpm)
@@ -447,6 +461,13 @@ enum TempoWording {
     }
 
     static func listenColor(locked: Bool) -> Color { locked ? Theme.good : Theme.warn }
+
+    /// "rekordbox": good while a track is followed and plays; a warning for everything else (a
+    /// paused deck, no track, no analysis, a rekordbox that is not open or cannot be read).
+    static func rekordboxColor(_ status: RekordboxStatus) -> Color {
+        if case .following(let info) = status, info.playing { return Theme.good }
+        return Theme.warn
+    }
 }
 
 /// The Tempo pill for "Listen". It observes the listener, which reports about thirty times a second,
@@ -469,6 +490,29 @@ private struct ListenTempoLine: View {
     var body: some View {
         Text(TempoWording.listen(bpm: tap.bpm, locked: tap.locked, hearing: tap.hearsSound))
             .font(.system(size: 12)).foregroundStyle(Theme.secondary)
+    }
+}
+
+/// The Tempo pill for "rekordbox". It observes rekordbox's listener, whose status changes without a
+/// lighting frame (a few times a second at most), the way `ListenTempoPill` observes the tap.
+private struct RekordboxTempoPill: View {
+    @ObservedObject var listener: RekordboxListener
+
+    var body: some View {
+        StatusPill(
+            title: String(localized: "Tempo"), value: RekordboxWording.short(listener.status),
+            color: TempoWording.rekordboxColor(listener.status)
+        )
+        .help(RekordboxWording.detail(listener.status))
+    }
+}
+
+/// The status line of the Tempo panel for "rekordbox"; observes the listener like `RekordboxTempoPill`.
+private struct RekordboxTempoLine: View {
+    @ObservedObject var listener: RekordboxListener
+
+    var body: some View {
+        Text(RekordboxWording.short(listener.status)).font(.system(size: 12)).foregroundStyle(Theme.secondary)
     }
 }
 

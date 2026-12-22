@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- The rekordbox beat source reads tempo and playback position out of rekordbox's memory (it only
+     reads). macOS allows that only to a program with this entitlement, and only for a rekordbox the
+     user re-signed with get-task-allow (Scripts/resign-rekordbox.sh, docs/rekordbox.md). -->
+<plist version="1.0">
+<dict>
+  <key>com.apple.security.cs.debugger</key><true/>
+</dict>
+</plist>

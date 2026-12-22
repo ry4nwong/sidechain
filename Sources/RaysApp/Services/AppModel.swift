@@ -60,6 +60,9 @@ final class AppModel: ObservableObject {
     /// "Listen": hears the music this Mac plays (only while that beat source is chosen) and sends
     /// its beats to the Link timeline.
     let audioTap = AudioTapListener()
+    /// "rekordbox": follows the master deck of rekordbox on this Mac (only while that beat source is
+    /// chosen) and sends its beats to the Link timeline (see `RekordboxListener`).
+    let rekordbox = RekordboxListener()
     /// The Energy boost last sent to the engine: the listener reports thirty times a second, the
     /// engine only hears about a value that changed.
     private var sentEnergyBoost = 0.0
@@ -156,6 +159,9 @@ final class AppModel: ObservableObject {
         // with the music and not a tenth of a second later with the listener's next report.
         let engine = self.engine
         audioTap.onSilence = { silent in engine.setSilence(silent) }
+        // rekordbox: beats go from its poll on the main thread to Link, each with its own time.
+        rekordbox.setTimeline(link)
+        rekordbox.onUpdate = { [weak self] in self?.rekordboxUpdated() }
         xdj.deck = p.xdjDeck
         session.onChange = { [weak self] in self?.publishSession() }
         session.onResetTakeover = { [weak self] action in self?.midi.resetTakeover(action) }
@@ -247,6 +253,7 @@ final class AppModel: ObservableObject {
         if prefs.beatSource.usesProDJLink { xdj.start() }
         if prefs.beatSource == .midiClock { midiClock.start() }
         if prefs.beatSource == .audio { startAudioTap() }
+        if prefs.beatSource == .rekordbox { startRekordbox() }
         // Cheap local check (getifaddrs); never changes settings by itself.
         cableTimer = Timer.scheduledTimer(withTimeInterval: 4, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated {
@@ -287,6 +294,8 @@ final class AppModel: ObservableObject {
         midiClock.stop()
         audioTap.onUpdate = nil
         audioTap.stop()  // removes the tap and its private audio device; no beat is sent afterwards
+        rekordbox.onUpdate = nil
+        rekordbox.stop()  // gives rekordbox's task port back; no beat is sent afterwards
         applyEnergyBoost(0)
         engine.shutdown()  // synchronous zero frames + close
         bluetoothLight.shutdown()  // black once more, a short wait, then the link is dropped
@@ -375,19 +384,34 @@ final class AppModel: ObservableObject {
     // MARK: Beat source
 
     func setBeatSource(_ source: BeatSource) {
-        let wasListening = session.prefs.beatSource == .audio
+        // Listen and rekordbox follow the music this Mac plays: which of the two it was, if either.
+        let musicBefore = Self.musicSource(session.prefs.beatSource)
+        let musicAfter = Self.musicSource(source)
         if source.usesProDJLink { xdj.start() } else { xdj.stop() }
         if source == .midiClock { midiClock.start() } else { midiClock.stop() }
         // `stop()` waits for the analysis queue: after it no beat from the music reaches Link.
         if source != .audio { audioTap.stop() }
-        // Console, MIDI Clock and Listen feed the Link timeline as an external clock. It is
-        // released for Link only, and when Listen is entered or left, so the beats of one source
-        // never count for the other. Choosing Listen again while it runs releases nothing.
-        let external = source.usesProDJLink || source == .midiClock || source == .audio
-        if !external || wasListening != (source == .audio) { link.clearExternalClock() }
-        if wasListening, source != .audio { applyEnergyBoost(0) }
+        // After `stop()` the poll is gone and rekordbox is let go: no beat of it reaches Link. Both
+        // stops report once more while the source they belong to is still the saved one, so Auto
+        // hears from it that nothing is followed (`listenUpdated`, `rekordboxUpdated`).
+        if source != .rekordbox { rekordbox.stop() }
+        // Console, MIDI Clock, Listen and rekordbox feed the Link timeline as an external clock.
+        // It is released for Link only, and when Listen or rekordbox is entered or left, so the
+        // beats of one source never count for the other. Choosing Listen or rekordbox again while
+        // it runs releases nothing.
+        let external = source.usesProDJLink || source == .midiClock || source == .audio || source == .rekordbox
+        if !external || musicBefore != musicAfter { link.clearExternalClock() }
+        // The music's push on Energy belongs to the source that is left.
+        if musicBefore != nil, musicBefore != musicAfter { applyEnergyBoost(0) }
         session.updatePreferences { $0.beatSource = source }
         if source == .audio { startAudioTap() }
+        if source == .rekordbox { startRekordbox() }
+    }
+
+    /// `source` when it follows the music this Mac plays (Listen, rekordbox): those feed the Link
+    /// timeline, Auto and the Energy boost, each in its own way. nil for every other source.
+    private static func musicSource(_ source: BeatSource) -> BeatSource? {
+        source == .audio || source == .rekordbox ? source : nil
     }
 
     /// The audio output "Listen" hears; nil follows the system output.
@@ -402,10 +426,12 @@ final class AppModel: ObservableObject {
         if prefs.beatSource == .audio { startAudioTap() }
     }
 
-    /// "Light timing" for Listen, in milliseconds (−150…150); positive = lights later.
+    /// "Light timing" for Listen and for rekordbox (one setting for both), in milliseconds
+    /// (−150…150); positive = lights later.
     func setAudioOffset(_ milliseconds: Double) {
         session.updatePreferences { $0.audioOffsetMs = milliseconds }
         audioTap.offsetMs = session.prefs.audioOffsetMs
+        rekordbox.offsetMs = session.prefs.audioOffsetMs
     }
 
     /// "Energy boost" for Listen: 0 (off) … 1.
@@ -451,7 +477,27 @@ final class AppModel: ObservableObject {
         if saved.beatSource == .audio, !audioTap.isRunning { link.clearExternalClock() }
         applyStillInSilence()
         applyEnergyBoost(musicEnergyBoost)
-        feedAutoScenes()
+        // Only the selected source feeds Auto: while rekordbox is the source its bars decide the
+        // level (`rekordboxUpdated`), and nothing Listen heard may speak for it.
+        if saved.beatSource != .rekordbox { feedAutoScenes() }
+        updateStreamDeck()
+    }
+
+    private func startRekordbox() {
+        rekordbox.offsetMs = session.prefs.audioOffsetMs
+        rekordbox.start()
+    }
+
+    /// rekordbox's report, about thirty times a second while it is read and once when following
+    /// stops: the part of the track pushes Energy (see `musicEnergyBoost`) and Auto takes its level.
+    /// A paused deck sends no beat and the Link timeline is not released for it, so the lights keep
+    /// the tempo; the timeline is released only when the source is left (`setBeatSource`).
+    /// Only the selected source feeds Auto: a report that arrives while another source is chosen
+    /// changes nothing.
+    private func rekordboxUpdated() {
+        guard session.prefs.beatSource == .rekordbox else { return }
+        applyEnergyBoost(musicEnergyBoost)
+        feedRekordboxAuto()
         updateStreamDeck()
     }
 

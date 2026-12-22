@@ -219,6 +219,9 @@ public struct AutoScenes: Sendable {
     private var candidateBeat = 0.0
     /// Beat of the previous change; nil before the first one and after a reset.
     private var lastChangeBeat: Double?
+    /// The previous change was a level taken from outside (`take(level:)`), which has no beat: the
+    /// beat of the next reading stands for it.
+    private var lastChangeBeatIsNext = false
 
     public init(thresholds: AutoThresholds = AutoThresholds()) { self.thresholds = thresholds }
 
@@ -227,6 +230,10 @@ public struct AutoScenes: Sendable {
     ///   Nothing changes then, nor while `sound.silent`, and a hold in progress starts again afterwards.
     /// - Returns: the level to switch to, or nil. `level` is already that level on return.
     public mutating func update(sound: SoundReading, beat: Double, active: Bool) -> AutoLevel? {
+        if lastChangeBeatIsNext, beat.isFinite {
+            lastChangeBeat = beat
+            lastChangeBeatIsNext = false
+        }
         guard active, !sound.silent, sound.loudness.isFinite, sound.bass.isFinite, beat.isFinite else {
             candidate = nil
             return nil
@@ -260,12 +267,27 @@ public struct AutoScenes: Sendable {
         level = thresholds.level(for: sound.level, bassPresent: bassPresent, from: .quiet)
         candidate = nil
         lastChangeBeat = nil
+        lastChangeBeatIsNext = false
+    }
+
+    /// Takes a level that was decided outside (rekordbox's bars): it becomes the level at once and
+    /// every hold starts afresh. Returns true when the level changed.
+    ///
+    /// A later `update` goes on as after a change of its own: a hold in progress is forgotten, and
+    /// the beats between two changes are counted from the first reading after this.
+    public mutating func take(level next: AutoLevel) -> Bool {
+        candidate = nil
+        guard next != level else { return false }
+        level = next
+        lastChangeBeatIsNext = true
+        return true
     }
 
     private mutating func change(to next: AutoLevel, beat: Double) -> AutoLevel {
         level = next
         candidate = nil
         lastChangeBeat = beat
+        lastChangeBeatIsNext = false
         return next
     }
 }

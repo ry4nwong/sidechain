@@ -1,6 +1,7 @@
 import Foundation
 import RaysCore
 import RaysEngine
+import RaysTempo
 
 // MARK: Auto scenes
 
@@ -24,19 +25,41 @@ extension AppModel {
     /// Pause: fades to dark like Stop, but leaves Auto as it is, so Play goes on with the music.
     func pauseShow() { session.pauseShow() }
 
-    /// Listen is the beat source and hears music (`AudioTapListener.hearsMusic`): the only time Auto
-    /// judges the music and the music pushes Energy. A locked beat is not needed.
-    var autoScenesHearing: Bool { session.prefs.beatSource == .audio && audioTap.hearsMusic }
+    /// The beat source follows music that plays: Listen hears music (`AudioTapListener.hearsMusic`,
+    /// a locked beat is not needed), or rekordbox's master deck plays a track whose bars are known
+    /// (`RekordboxListener.isFollowing`). The only time the music pushes Energy, and what the Auto
+    /// button shows as "following". No other source knows whether music plays.
+    var autoScenesHearing: Bool {
+        switch session.prefs.beatSource {
+        case .audio: return audioTap.hearsMusic
+        case .rekordbox: return rekordbox.isFollowing
+        case .auto, .link, .xdj, .midiClock: return false
+        }
+    }
 
-    /// How far the music pushes Energy now, 0…1 ("Energy boost"): nothing below "Build
-    /// starts at", the chosen amount at "Drop starts at" and above, and nothing while no music is heard.
+    /// How far the music pushes Energy now, 0…1 ("Energy boost"), and nothing while no music plays.
+    /// Listen: nothing below "Build starts at", the chosen amount at "Drop starts at" and above.
+    /// rekordbox: nothing in a breakdown, half the amount in a build, all of it in a drop.
     var musicEnergyBoost: Double {
         guard autoScenesHearing else { return 0 }
-        return session.prefs.autoThresholds.drive(for: audioTap.sound.level) * session.prefs.audioEnergyAmount
+        let amount = session.prefs.audioEnergyAmount
+        if session.prefs.beatSource == .rekordbox { return RekordboxWording.drive(rekordbox.part) * amount }
+        return session.prefs.autoThresholds.drive(for: audioTap.sound.level) * amount
     }
 
     /// Passes the listener's report on to Auto (about thirty times a second, and once when listening stops).
+    /// Listen only: `AppModel.listenUpdated` does not call it while rekordbox is the beat source.
     func feedAutoScenes() {
-        session.feedAutoScenes(sound: audioTap.sound, beat: session.snapshot.tempo.beat, active: autoScenesHearing)
+        let hearing = session.prefs.beatSource == .audio && audioTap.hearsMusic
+        session.feedAutoScenes(sound: audioTap.sound, beat: session.snapshot.tempo.beat, active: hearing)
+    }
+
+    /// Passes the part of the track rekordbox plays on to Auto (about thirty times a second, and once
+    /// when following stops). Auto takes the part while a track with a map is on the master deck,
+    /// playing or not, so a paused deck still steps a Drop down to Breakdown (the follower hands out
+    /// the stepped-down part) and otherwise keeps the scene. rekordbox only:
+    /// `AppModel.rekordboxUpdated` does not call it while another beat source is chosen.
+    func feedRekordboxAuto() {
+        session.feedAutoLevel(rekordbox.part.map(RekordboxWording.level), active: rekordbox.hasTrack)
     }
 }
