@@ -20,11 +20,15 @@ struct ControllerSetup: View {
             StreamDeckSetup()
             SectionRule()
             beatSource
-            // Listen only: the loudness meter and its thresholds are what Listen hears. With
-            // rekordbox the bars decide, and there is nothing to set.
+            // Auto's settings sit under the source that tells it the part of the track. Listen has
+            // the loudness meter and its thresholds; with rekordbox the bars decide, so only the
+            // pads and the Energy boost are left to choose.
             if model.prefs.beatSource == .audio {
                 SectionRule()
                 AutoScenesSetup(tap: model.audioTap)
+            } else if model.prefs.beatSource == .rekordbox {
+                SectionRule()
+                RekordboxAutoSetup()
             }
             SectionRule()
             midiControllers

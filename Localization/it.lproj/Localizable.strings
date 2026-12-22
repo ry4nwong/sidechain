@@ -974,3 +974,5 @@
 "On the beat" = "Sul battito";
 "%@ ms earlier" = "%@ ms prima";
 "%@ ms later" = "%@ ms dopo";
+"rekordbox says which part of the track plays, bar by bar: heavy bass is a drop, the eight bars before it are the build." = "rekordbox dice quale parte del brano suona, battuta per battuta: bassi pesanti sono un drop, le otto battute prima sono il build.";
+"Energy boost: nothing in a breakdown, half of this amount in a build, all of it in a drop." = "Spinta di Energy: niente in un breakdown, metà di questa quantità in un build, tutta in un drop.";

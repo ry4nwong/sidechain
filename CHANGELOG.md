@@ -7,6 +7,7 @@ project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- With rekordbox as the beat source, Setup › Controller shows Auto under it as well: the switch, the pad each part of a track plays (Breakdown, Build, Drop) and the Energy boost. Before, those could only be changed with Listen selected.
 - Performance faders follow the rig: one level fader per group of lights in the patch, named after the group, and Warm light only when a light has a white channel. The classic three-position rig keeps today's six faders.
 - Customize faders: right-click the faders, or use the slider button in Layout mode, to hide faders or change their order. Master brightness always stays; hidden faders keep their level.
 - Your own scene banks: the **+** beside the bank picker adds one that starts from the House or EDM scenes; right-click it to rename or delete it. The number keys (1–6, or 1–4 in a bank that starts from EDM), the Xone pads and the Build → Drop gesture play the bank you pick; each pad is edited, restored and copied like the built-in ones.
