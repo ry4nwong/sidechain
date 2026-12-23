@@ -96,6 +96,54 @@ public enum RekordboxAnalysis {
         return (low, mid, rate == 0 ? defaultColumnsPerSecond : Double(rate))
     }
 
+    /// Columns a second of the thinned waveform: 10, so five minutes are 3000 columns.
+    public static let pictureColumnsPerSecond = 10.0
+
+    /// The three bands of an `ANLZ0000.2EX` (`PWV7`), thinned out for drawing; nil without a readable
+    /// one, and for one that holds no column. Same bounds checks as `bands(twoEX:)`.
+    ///
+    /// The file's columns are taken in groups of `rate / pictureColumnsPerSecond`, rounded, at least
+    /// one (15 at rekordbox's 150 columns a second). A column of the result is the loudest of its
+    /// group, band by band; a last group that is short still gives a column.
+    public static func waveform(twoEX: Data) -> RekordboxWaveform? {
+        let bytes = AnalysisBytes(data: twoEX)
+        guard let tag = bytes.firstTag("PWV7"), tag.headerLength >= 24, tag.headerLength <= tag.length,
+            let entrySize = bytes.u32(tag.start + 12), entrySize == 3,
+            let declared = bytes.u32(tag.start + 16), let declaredRate = bytes.u16(tag.start + 20)
+        else { return nil }
+        let count = min(declared, (tag.length - tag.headerLength) / 3)
+        let rate = declaredRate == 0 ? defaultColumnsPerSecond : Double(declaredRate)
+        let group = max(1, Int((rate / pictureColumnsPerSecond).rounded()))
+        var low: [UInt8] = []
+        var mid: [UInt8] = []
+        var high: [UInt8] = []
+        let columns = (count + group - 1) / group
+        low.reserveCapacity(columns)
+        mid.reserveCapacity(columns)
+        high.reserveCapacity(columns)
+        // The loudest of the group that is being read, and how many columns of it were read.
+        var peak = (low: 0, mid: 0, high: 0)
+        var held = 0
+        func closeGroup() {
+            low.append(UInt8(peak.low))
+            mid.append(UInt8(peak.mid))
+            high.append(UInt8(peak.high))
+            peak = (0, 0, 0)
+            held = 0
+        }
+        for index in 0..<count {
+            // Mid, high, low: the order of the three bytes of an entry.
+            let entry = tag.start + tag.headerLength + index * 3
+            guard let first = bytes.byte(entry), let second = bytes.byte(entry + 1), let third = bytes.byte(entry + 2) else { break }
+            peak = (max(peak.low, third), max(peak.mid, first), max(peak.high, second))
+            held += 1
+            if held == group { closeGroup() }
+        }
+        if held > 0 { closeGroup() }
+        guard !low.isEmpty else { return nil }
+        return RekordboxWaveform(low: low, mid: mid, high: high, columnsPerSecond: rate / Double(group))
+    }
+
     /// The bars of a grid with the bass of each (all parts `.breakdown`).
     ///
     /// A bar starts at every beat numbered 1 and runs to the next one; the last bar runs to the last
@@ -142,15 +190,17 @@ public enum RekordboxAnalysis {
         return bars
     }
 
-    /// Beats and bars of a track. nil when the `.DAT` holds no beat. Without a waveform the bars
-    /// are still made from the grid, each with bass 0. Parts are all `.breakdown`.
+    /// Beats and bars of a track, and its waveform for the screen. nil when the `.DAT` holds no beat.
+    /// Without a waveform the bars are still made from the grid, each with bass 0. Parts are all
+    /// `.breakdown`.
     public static func map(dat: Data, twoEX: Data?) -> RekordboxTrackMap? {
         let grid = beats(dat: dat)
         guard !grid.isEmpty else { return nil }
         let waveform = twoEX.flatMap { bands(twoEX: $0) }
         let perSecond = waveform?.perSecond ?? defaultColumnsPerSecond
         return RekordboxTrackMap(
-            beats: grid, bars: bars(beats: grid, low: waveform?.low ?? [], mid: waveform?.mid ?? [], perSecond: perSecond))
+            beats: grid, bars: bars(beats: grid, low: waveform?.low ?? [], mid: waveform?.mid ?? [], perSecond: perSecond),
+            waveform: twoEX.flatMap { Self.waveform(twoEX: $0) })
     }
 
     /// The waveform column a time falls in, rounded down; a time before the start counts as the

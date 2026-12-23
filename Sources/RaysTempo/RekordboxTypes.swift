@@ -51,15 +51,43 @@ public struct RekordboxBar: Equatable, Sendable {
     }
 }
 
+/// A track's waveform, thinned out for drawing: `columnsPerSecond` columns a second, each the
+/// loudest of the columns it stands for. The three bands have the same number of columns, each
+/// 0...255. Only for the screen: the bars and their parts are made from every column of the file.
+public struct RekordboxWaveform: Equatable, Sendable {
+    /// The bass.
+    public var low: [UInt8]
+    /// The body of the sound.
+    public var mid: [UInt8]
+    /// The top end: hats, cymbals, air.
+    public var high: [UInt8]
+    public var columnsPerSecond: Double
+
+    public init(low: [UInt8], mid: [UInt8], high: [UInt8], columnsPerSecond: Double) {
+        self.low = low
+        self.mid = mid
+        self.high = high
+        self.columnsPerSecond = columnsPerSecond
+    }
+
+    /// How long the waveform is, in milliseconds of the track; 0 without a column or without a rate.
+    public var durationMs: Double {
+        low.isEmpty || !columnsPerSecond.isFinite || columnsPerSecond <= 0 ? 0 : Double(low.count) / columnsPerSecond * 1000
+    }
+}
+
 /// A track as rekordbox analysed it: every beat, and every bar with its bass and its part.
 /// `beats` ascend by `timeMs`; `bars` ascend by `startMs`. Either may be empty.
 public struct RekordboxTrackMap: Equatable, Sendable {
     public var beats: [RekordboxBeat]
     public var bars: [RekordboxBar]
+    /// The track's waveform for the screen; nil for a track without one.
+    public var waveform: RekordboxWaveform?
 
-    public init(beats: [RekordboxBeat], bars: [RekordboxBar]) {
+    public init(beats: [RekordboxBeat], bars: [RekordboxBar], waveform: RekordboxWaveform? = nil) {
         self.beats = beats
         self.bars = bars
+        self.waveform = waveform
     }
 
     /// Where `ms` is on the beat grid, counted in beats from the first one: 0 on the first beat, 1.5
