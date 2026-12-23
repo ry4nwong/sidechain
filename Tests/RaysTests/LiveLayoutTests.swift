@@ -16,7 +16,8 @@ final class LiveLayoutTests: XCTestCase {
             .init(.performance, span: 12),
         ])
         XCTAssertEqual(layout.rows.map { $0.map(\.panel) }, [[.stage, .tempo], [.scenes], [.customScenes], [.performance]])
-        for row in layout.rows { XCTAssertLessThanOrEqual(row.map(\.span).reduce(0, +), LiveLayout.columns) }
+        for row in layout.rows { XCTAssertEqual(row.map(\.span).reduce(0, +), LiveLayout.columns, "every row is full") }
+        XCTAssertEqual(layout.span(of: .scenes), 12, "alone in its row: widened to fill it")
     }
 
     func testMoveAndShiftReorderPanels() {
@@ -31,15 +32,17 @@ final class LiveLayoutTests: XCTestCase {
         XCTAssertEqual(layout.visiblePanels.first, .tempo, "Shifting past the start is ignored")
     }
 
-    func testResizeStepsThroughAllowedWidthsAndStopsAtTheEnds() {
+    /// The − and + buttons are gone: the edge between two panels of a row is dragged (`setSpan`, see
+    /// `LiveLayoutPlacementTests`). A span is still kept between three columns and the whole row.
+    func testSpansStayBetweenThreeColumnsAndTheWholeRow() {
         var layout = LiveLayout.standard
-        layout.resize(.tempo, step: 1)
+        layout.setSpan(4, of: .tempo)
         XCTAssertEqual(layout.span(of: .tempo), 4)
-        layout.resize(.tempo, step: -1)
-        layout.resize(.tempo, step: -1)
+        XCTAssertEqual(layout.span(of: .stage), 8, "the neighbour gives the column")
+        layout.setSpan(0, of: .tempo)
         XCTAssertEqual(layout.span(of: .tempo), 3)
-        XCTAssertFalse(layout.canResize(.tempo, step: -1))
-        XCTAssertFalse(layout.canResize(.performance, step: 1))
+        XCTAssertEqual(layout.spanRange(of: .tempo), 3...9)
+        XCTAssertNil(layout.spanRange(of: .performance), "alone in its row: nothing to drag")
         XCTAssertEqual(LivePanelSlot(.stage, span: 40).span, 12)
         XCTAssertEqual(LivePanelSlot(.stage, span: 0).span, 3)
     }
@@ -64,7 +67,8 @@ final class LiveLayoutTests: XCTestCase {
 
     func testRoundTripAndTolerantDecoding() throws {
         var layout = LiveLayout.Preset.bigStage.layout
-        layout.resize(.scenes, step: -1)
+        layout.place(.scenes, .trailing, of: .stage)
+        layout.setSpan(8, of: .stage)
         let data = try JSONEncoder().encode(layout)
         XCTAssertEqual(try JSONDecoder().decode(LiveLayout.self, from: data), layout)
 

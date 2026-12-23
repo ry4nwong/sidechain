@@ -167,12 +167,6 @@ private struct PanelTools: View {
             tool("chevron.right", label: String(localized: "Move \(panel.title) later"), enabled: layout.canShift(panel, by: 1)) {
                 $0.shift(panel, by: 1)
             }
-            tool("minus", label: String(localized: "Make \(panel.title) narrower"), enabled: layout.canResize(panel, step: -1)) {
-                $0.resize(panel, step: -1)
-            }
-            tool("plus", label: String(localized: "Make \(panel.title) wider"), enabled: layout.canResize(panel, step: 1)) {
-                $0.resize(panel, step: 1)
-            }
             if panel == .performance {
                 Button {
                     faders.showingSettings = true
@@ -216,7 +210,7 @@ struct LayoutEditBar: View {
     var body: some View {
         HStack(spacing: 10) {
             Text("Layout").font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.lavender)
-            Text("Drag ≡ or use the arrows to reorder, − and + to resize. The lights keep running.")
+            Text("Drag ≡ or use the arrows to reorder. The lights keep running.")
                 .font(.system(size: 12)).foregroundStyle(Theme.secondary).lineLimit(1)
             Spacer(minLength: 8)
             ForEach(store.layout.hiddenPanels) { panel in

@@ -34,12 +34,18 @@ public struct LivePanelSlot: Codable, Equatable, Sendable, Identifiable {
 /// The user's arrangement of the Live window: an ordered list of panels on a 12-column grid.
 /// Panels flow left to right and wrap to a new row when the next one does not fit.
 ///
+/// Every row is full: its spans add up to 12. So wrapping the list always gives the same rows back, and
+/// no panel moves to another row unless it is put there. Editing works on the rows (a panel is placed
+/// beside, above or below another one; the edge between two panels of a row is moved) and writes the
+/// list back.
+///
 /// Pure value type: the app edits it in Layout mode and saves it as JSON in the preferences.
 /// Decoding is tolerant, so a layout saved by a newer or older RAYS always opens.
 public struct LiveLayout: Codable, Equatable, Sendable {
     public static let columns = 12
-    /// Widths offered by the narrower / wider buttons, in columns.
-    public static let spanSteps = [3, 4, 6, 8, 9, 12]
+    /// The narrowest a panel can be, so a row holds four panels at most.
+    public static let minSpan = 3
+    public static let maxPanelsInRow = columns / minSpan
     /// Written with a saved layout. A layout saved without one is version 1, from before the Track
     /// panel existed: it gets that panel at the top, once. From version 2 on a layout without the
     /// panel is one whose user hid it.
@@ -86,9 +92,12 @@ public struct LiveLayout: Codable, Equatable, Sendable {
     public static let standard = Preset.classic.layout
 
     /// This layout without `panels`, for a window that has nothing to show in them right now. The
-    /// saved layout keeps them.
+    /// saved layout keeps them. Each one leaves its row as a hidden panel does, so the others stay in
+    /// their rows.
     public func hiding(_ panels: Set<LivePanel>) -> LiveLayout {
-        LiveLayout(slots.filter { !panels.contains($0.panel) || !$0.panel.canHide })
+        var rows = rows
+        for panel in visiblePanels where panels.contains(panel) && panel.canHide { Self.take(panel, outOf: &rows) }
+        return LiveLayout(rows.flatMap { $0 })
     }
 
     // MARK: Queries
@@ -99,12 +108,142 @@ public struct LiveLayout: Codable, Equatable, Sendable {
     public func span(of panel: LivePanel) -> Int? { slots.first { $0.panel == panel }?.span }
 
     /// Slots grouped in rows, left to right, wrapping when the next panel does not fit in 12 columns.
-    public var rows: [[LivePanelSlot]] {
+    /// Every row is full, so these are the rows the layout was edited in.
+    public var rows: [[LivePanelSlot]] { Self.wrapped(slots) }
+
+    // MARK: Placing
+
+    /// A side of a panel: beside it in its row, or a row of its own over or under its row.
+    public enum Edge: Sendable, Equatable { case leading, trailing, above, below }
+
+    /// Puts `panel` beside `target` (sharing its row) or in a row of its own above or below `target`'s
+    /// row. Does nothing when `canPlace` is false.
+    ///
+    /// The panel leaves its row first (see `hide`). Beside the target it takes half of the target's
+    /// columns, rounded down and three at least; a target too narrow for that keeps three, and the
+    /// missing columns come from the widest other panels of the row.
+    public mutating func place(_ panel: LivePanel, _ edge: Edge, of target: LivePanel) {
+        guard let rows = placing(panel, edge, of: target) else { return }
+        slots = Self.normalized(rows.flatMap { $0 })
+    }
+
+    /// False for a panel onto itself, for a hidden panel or target, for a side of a row that already
+    /// holds four other panels, and for a move that would leave every panel where it is.
+    public func canPlace(_ panel: LivePanel, _ edge: Edge, of target: LivePanel) -> Bool {
+        placing(panel, edge, of: target) != nil
+    }
+
+    /// The rows after `place`, or nil where `canPlace` is false.
+    private func placing(_ panel: LivePanel, _ edge: Edge, of target: LivePanel) -> [[LivePanelSlot]]? {
+        guard panel != target, contains(panel), contains(target) else { return nil }
+        let before = rows
+        var rows = before
+        Self.take(panel, outOf: &rows)
+        guard let (row, column) = Self.position(of: target, in: rows) else { return nil }
+        switch edge {
+        case .leading, .trailing:
+            guard rows[row].count < Self.maxPanelsInRow else { return nil }
+            let share = max(Self.minSpan, rows[row][column].span / 2)
+            rows[row][column].span -= share
+            rows[row].insert(LivePanelSlot(panel, span: share), at: edge == .leading ? column : column + 1)
+            Self.liftToMinSpan(&rows[row])
+        case .above, .below:
+            rows.insert([LivePanelSlot(panel, span: Self.columns)], at: edge == .above ? row : row + 1)
+        }
+        // Spans may differ after the round trip (out of the row and back in): that is not a move.
+        guard rows.map({ $0.map(\.panel) }) != before.map({ $0.map(\.panel) }) else { return nil }
+        return rows
+    }
+
+    // MARK: Resizing
+
+    /// The edge between `panel` and its right-hand neighbour in the same row moves so that `panel` is
+    /// `span` columns wide; the neighbour gives or takes the difference. Clamped so both stay at
+    /// `minSpan` or more. Does nothing for the last panel of a row.
+    public mutating func setSpan(_ span: Int, of panel: LivePanel) {
+        // The rows are the list cut in pieces: the right-hand neighbour is the next slot.
+        guard let range = spanRange(of: panel), let i = index(of: panel) else { return }
+        let next = min(max(span, range.lowerBound), range.upperBound)
+        slots[i + 1].span += slots[i].span - next
+        slots[i].span = next
+    }
+
+    /// The spans `setSpan` accepts for `panel`; nil for the last panel of a row and for a hidden one.
+    public func spanRange(of panel: LivePanel) -> ClosedRange<Int>? {
+        let rows = rows
+        guard let (row, column) = Self.position(of: panel, in: rows), column + 1 < rows[row].count else { return nil }
+        return Self.minSpan...(rows[row][column].span + rows[row][column + 1].span - Self.minSpan)
+    }
+
+    // MARK: Hiding and showing
+
+    /// Takes `panel` out of the window. Its columns go to the neighbour on its left, or on its right
+    /// when it was the first of its row; a row left empty disappears.
+    public mutating func hide(_ panel: LivePanel) {
+        guard panel.canHide, contains(panel) else { return }
+        var rows = rows
+        Self.take(panel, outOf: &rows)
+        slots = Self.normalized(rows.flatMap { $0 })
+    }
+
+    /// Shows a hidden panel at the end, at full width.
+    public mutating func show(_ panel: LivePanel) {
+        guard !contains(panel) else { return }
+        slots = Self.normalized(slots + [LivePanelSlot(panel, span: Self.columns)])
+    }
+
+    // MARK: Reading order
+
+    /// Moves `panel` to the position of `target` in the reading order. Rows are wrapped again and
+    /// filled: use `place` to choose a row.
+    public mutating func move(_ panel: LivePanel, to target: LivePanel) {
+        guard panel != target, let from = index(of: panel), let to = index(of: target) else { return }
+        var list = slots
+        list.insert(list.remove(at: from), at: to)
+        slots = Self.normalized(list)
+    }
+
+    /// Moves `panel` one place earlier (-1) or later (+1) in the reading order. Rows are wrapped again
+    /// and filled, like `move`.
+    public mutating func shift(_ panel: LivePanel, by offset: Int) {
+        guard let from = index(of: panel) else { return }
+        let to = min(max(from + offset, 0), slots.count - 1)
+        guard to != from else { return }
+        var list = slots
+        list.swapAt(from, to)
+        slots = Self.normalized(list)
+    }
+
+    public func canShift(_ panel: LivePanel, by offset: Int) -> Bool {
+        guard let i = index(of: panel) else { return false }
+        return slots.indices.contains(i + offset)
+    }
+
+    // MARK: Rules
+
+    static func clampSpan(_ span: Int) -> Int { min(max(span, minSpan), columns) }
+
+    /// One slot per panel, spans in range, the performance panel always present, and every row full:
+    /// the last panel of a row that falls short is widened. Normalising a second time changes nothing.
+    static func normalized(_ slots: [LivePanelSlot]) -> [LivePanelSlot] {
+        var seen = Set<LivePanel>()
+        var result = slots.filter { seen.insert($0.panel).inserted }.map { LivePanelSlot($0.panel, span: $0.span) }
+        if !seen.contains(.performance) { result.append(LivePanelSlot(.performance, span: columns)) }
+        return wrapped(result).flatMap { row in
+            var row = row
+            // A wrapped row never holds more than 12 columns, so this only ever widens.
+            row[row.count - 1].span += columns - row.reduce(0) { $0 + $1.span }
+            return row
+        }
+    }
+
+    /// The list cut in rows: a new row starts when the next panel does not fit. No row is empty.
+    private static func wrapped(_ slots: [LivePanelSlot]) -> [[LivePanelSlot]] {
         var rows: [[LivePanelSlot]] = []
         var current: [LivePanelSlot] = []
         var used = 0
         for slot in slots {
-            if used + slot.span > Self.columns, !current.isEmpty {
+            if used + slot.span > columns, !current.isEmpty {
                 rows.append(current)
                 current = []
                 used = 0
@@ -116,66 +255,35 @@ public struct LiveLayout: Codable, Equatable, Sendable {
         return rows
     }
 
-    // MARK: Editing
-
-    /// Moves `panel` to the position of `target` (dropping a panel onto another one).
-    public mutating func move(_ panel: LivePanel, to target: LivePanel) {
-        guard panel != target, let from = index(of: panel), let to = index(of: target) else { return }
-        let slot = slots.remove(at: from)
-        slots.insert(slot, at: to)
+    /// Takes `panel` out of its row. Its columns go to the neighbour on its left, or on its right when
+    /// it was the first; a row left empty disappears. The other rows are not touched.
+    private static func take(_ panel: LivePanel, outOf rows: inout [[LivePanelSlot]]) {
+        guard let (row, column) = position(of: panel, in: rows) else { return }
+        let freed = rows[row].remove(at: column).span
+        if rows[row].isEmpty {
+            rows.remove(at: row)
+        } else {
+            rows[row][max(column - 1, 0)].span += freed
+        }
     }
 
-    /// Moves `panel` one place earlier (-1) or later (+1) in the reading order.
-    public mutating func shift(_ panel: LivePanel, by offset: Int) {
-        guard let from = index(of: panel) else { return }
-        let to = min(max(from + offset, 0), slots.count - 1)
-        guard to != from else { return }
-        slots.swapAt(from, to)
+    /// Brings every panel of a full row up to `minSpan`, a column at a time from the widest one (the
+    /// leftmost of two that are as wide). Ends at once for a row of four panels or fewer.
+    private static func liftToMinSpan(_ row: inout [LivePanelSlot]) {
+        while let short = row.firstIndex(where: { $0.span < minSpan }) {
+            var widest = 0
+            for i in row.indices where row[i].span > row[widest].span { widest = i }
+            guard row[widest].span > minSpan else { return }
+            row[widest].span -= 1
+            row[short].span += 1
+        }
     }
 
-    public func canShift(_ panel: LivePanel, by offset: Int) -> Bool {
-        guard let i = index(of: panel) else { return false }
-        return slots.indices.contains(i + offset)
-    }
-
-    /// Next wider (+1) or narrower (-1) step of `spanSteps`.
-    public mutating func resize(_ panel: LivePanel, step: Int) {
-        guard let i = index(of: panel) else { return }
-        slots[i].span = Self.steppedSpan(from: slots[i].span, step: step)
-    }
-
-    public func canResize(_ panel: LivePanel, step: Int) -> Bool {
-        guard let span = span(of: panel) else { return false }
-        return Self.steppedSpan(from: span, step: step) != span
-    }
-
-    public mutating func hide(_ panel: LivePanel) {
-        guard panel.canHide else { return }
-        slots.removeAll { $0.panel == panel }
-    }
-
-    /// Shows a hidden panel at the end, at full width.
-    public mutating func show(_ panel: LivePanel) {
-        guard !contains(panel) else { return }
-        slots.append(LivePanelSlot(panel, span: Self.columns))
-    }
-
-    // MARK: Rules
-
-    static func clampSpan(_ span: Int) -> Int { min(max(span, spanSteps[0]), columns) }
-
-    static func steppedSpan(from span: Int, step: Int) -> Int {
-        if step > 0 { return spanSteps.first { $0 > span } ?? span }
-        if step < 0 { return spanSteps.last { $0 < span } ?? span }
-        return span
-    }
-
-    /// One slot per panel, spans in range, and the performance panel always present.
-    static func normalized(_ slots: [LivePanelSlot]) -> [LivePanelSlot] {
-        var seen = Set<LivePanel>()
-        var result = slots.filter { seen.insert($0.panel).inserted }.map { LivePanelSlot($0.panel, span: $0.span) }
-        if !seen.contains(.performance) { result.append(LivePanelSlot(.performance, span: columns)) }
-        return result
+    private static func position(of panel: LivePanel, in rows: [[LivePanelSlot]]) -> (row: Int, column: Int)? {
+        for (row, slots) in rows.enumerated() {
+            if let column = slots.firstIndex(where: { $0.panel == panel }) { return (row, column) }
+        }
+        return nil
     }
 
     private func index(of panel: LivePanel) -> Int? { slots.firstIndex { $0.panel == panel } }
