@@ -116,24 +116,50 @@ struct LayoutBarControls: View {
     @EnvironmentObject private var layout: LiveLayoutStore
 
     var body: some View {
+        // One button per hidden panel; in a window too narrow for them, one menu that lists them.
+        ViewThatFits(in: .horizontal) {
+            row {
+                ForEach(layout.layout.hiddenPanels) { panel in
+                    Button {
+                        show(panel)
+                    } label: {
+                        Label(panel.title, systemImage: "plus")
+                    }
+                    .buttonStyle(BarButtonStyle())
+                    .fixedSize()
+                    .help("Shows this panel again, in a row of its own at the bottom")
+                    .accessibilityLabel("Show \(panel.title)")
+                }
+            }
+            row {
+                Menu {
+                    ForEach(layout.layout.hiddenPanels) { panel in
+                        Button(panel.title) { show(panel) }
+                    }
+                } label: {
+                    Label("Add panel", systemImage: "plus")
+                }
+                .menuStyle(.button)
+                .buttonStyle(BarButtonStyle())
+                .menuIndicator(.hidden)
+                .fixedSize()
+                .help("Shows a hidden panel again, in a row of its own at the bottom")
+            }
+        }
+    }
+
+    private func show(_ panel: LivePanel) { layout.update { $0.show(panel) } }
+
+    private func row<Hidden: View>(@ViewBuilder hidden: () -> Hidden) -> some View {
         HStack(spacing: 10) {
             Text("Layout").font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.lavender)
                 .fixedSize()
                 .padding(.leading, 8)
+            // Takes the room that is left and no more: the hint is cut short before a button is.
             Text("Drag a panel to move it. Drag between two panels to resize.")
                 .font(.system(size: 12)).foregroundStyle(Theme.secondary).lineLimit(1)
-            Spacer(minLength: 0)
-            ForEach(layout.layout.hiddenPanels) { panel in
-                Button {
-                    layout.update { $0.show(panel) }
-                } label: {
-                    Label(panel.title, systemImage: "plus")
-                }
-                .buttonStyle(BarButtonStyle())
-                .fixedSize()
-                .help("Shows this panel again, in a row of its own at the bottom")
-                .accessibilityLabel("Show \(panel.title)")
-            }
+                .frame(minWidth: 0, idealWidth: 0, maxWidth: .infinity, alignment: .leading)
+            hidden()
             Menu {
                 ForEach(LiveLayout.Preset.allCases) { preset in
                     Button(preset.title) { layout.apply(preset) }
