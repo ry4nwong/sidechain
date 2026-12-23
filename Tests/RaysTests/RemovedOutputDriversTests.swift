@@ -58,13 +58,16 @@ final class RemovedOutputDriversTests: XCTestCase {
     }
 
     /// Everything in `oldFile` outside `output`.
-    private func assertTheRestIsRead(_ p: Preferences, _ what: String, file: StaticString = #filePath, line: UInt = #line) {
+    private func assertTheRestIsRead(
+        _ p: Preferences, _ what: String, outputEnabled: Bool = false, file: StaticString = #filePath, line: UInt = #line
+    ) {
         XCTAssertEqual(p.scene, .chase, what, file: file, line: line)
         XCTAssertEqual(p.master, 0.6, what, file: file, line: line)
         XCTAssertEqual(p.energy, 0.7, what, file: file, line: line)
         XCTAssertTrue(p.startStopSync, what, file: file, line: line)
         XCTAssertEqual(p.beatSource, .rekordbox, what, file: file, line: line)
-        XCTAssertTrue(p.outputEnabled, what, file: file, line: line)
+        // A removed driver became another one: the lights are off until the user turns them on.
+        XCTAssertEqual(p.outputEnabled, outputEnabled, what, file: file, line: line)
         XCTAssertTrue(p.blackout, what, file: file, line: line)
         XCTAssertEqual(p.preferredNodeIdentity, "00:50:c2:11:22:33", what, file: file, line: line)
         XCTAssertEqual(p.audioDeviceUID, "BuiltInSpeakerDevice", what, file: file, line: line)
@@ -98,7 +101,7 @@ final class RemovedOutputDriversTests: XCTestCase {
         XCTAssertEqual(p.output.driverID, OpenDMXDriver.driverID)
         XCTAssertEqual(p.output.openDMX.devicePath, "/dev/cu.usbserial-B001A2CD")
         XCTAssertNil(p.output.openDMX.universe)
-        assertTheRestIsRead(p, "cable")
+        assertTheRestIsRead(p, "cable", outputEnabled: true)
 
         let driver = p.output.registry.make(id: p.output.driverID, transport: FakeTransport(), interfaces: { [] })
         XCTAssertEqual((driver as? OpenDMXDriver)?.configuration.devicePath, "/dev/cu.usbserial-B001A2CD")
@@ -145,6 +148,30 @@ final class RemovedOutputDriversTests: XCTestCase {
         XCTAssertEqual(bare.master, 0.4)
     }
 
+    /// The lights were on for the driver that is gone. They must not come on by themselves on the
+    /// cable that takes its place: it may be another device, on a rig that is confirmed.
+    func testLightsLeftOnWithARemovedDriverStartSwitchedOff() throws {
+        func load(_ json: String) throws -> Preferences { try JSONDecoder().decode(Preferences.self, from: Data(json.utf8)) }
+        for output in [Self.sacnOutput, Self.usbProOutput] {
+            let p = try load(oldFile(output: output))
+            XCTAssertEqual(p.output.driverID, OutputSettings.startingDriverID)
+            XCTAssertFalse(p.outputEnabled, "switched off with \(output.prefix(24))")
+            // Saved again it is an Open DMX file like any other, and turning the lights on sticks.
+            var on = p
+            on.outputEnabled = true
+            XCTAssertTrue(try load(String(decoding: JSONEncoder().encode(on), as: UTF8.self)).outputEnabled)
+        }
+        // A driver that still exists keeps the lights as they were left, on or off.
+        XCTAssertTrue(try load(oldFile(output: Self.cableOutput)).outputEnabled)
+        XCTAssertTrue(try load(#"{"outputEnabled":true,"output":{"driverID":"artnet"}}"#).outputEnabled)
+        XCTAssertTrue(try load(#"{"outputEnabled":true}"#).outputEnabled, "no output named: nothing was replaced")
+        XCTAssertFalse(try load(#"{"outputEnabled":false,"output":{"driverID":"sacn"}}"#).outputEnabled)
+        // An id nobody knows is kept as written, as before: it is not one of the removed ones.
+        XCTAssertTrue(try load(#"{"outputEnabled":true,"output":{"driverID":"someday"}}"#).outputEnabled)
+        let withCable = #"{"outputEnabled":true,"output":{"driverID":"dmxusbpro","openDMX":{"devicePath":"/dev/cu.x"}}}"#
+        XCTAssertFalse(try load(withCable).outputEnabled)
+    }
+
     /// Whatever is under the removed drivers' keys, the file loads.
     func testTheRemovedDriversSettingsAreIgnoredWhateverTheyHold() throws {
         for odd in ["9", #""multicast""#, "null", "[1, 2]", "{}", #"{"priority":250,"universeOffset":7,"mode":"broadcast"}"#] {
@@ -165,7 +192,7 @@ final class RemovedOutputDriversTests: XCTestCase {
             XCTAssertNil(issue, what)
             XCTAssertEqual(p.output.driverID, OpenDMXDriver.driverID, what)
             XCTAssertEqual(p.output.openDMX.devicePath, "/dev/cu.usbserial-B001A2CD", what)
-            assertTheRestIsRead(p, what)
+            assertTheRestIsRead(p, what, outputEnabled: what == "cable")
             XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: directory.path), ["preferences.json"], what)
         }
     }

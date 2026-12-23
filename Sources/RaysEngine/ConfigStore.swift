@@ -12,8 +12,9 @@ import RaysControl
 /// `OutputDriverRegistry.defaultDriverID` is something else: the driver built for an id nobody knows.
 ///
 /// Files saved by older builds may name the sACN or the ENTTEC DMX USB Pro driver, which no longer
-/// exist (`removedDriverIDs`): either loads as the starting driver. Their settings (the `sacn` and
-/// `dmxUSBPro` keys, which every older build wrote) are ignored and not written back.
+/// exist (`removedDriverIDs`): either loads as the starting driver, with the lights switched off
+/// (`Preferences.outputEnabled`), since they were switched on for another output. Their settings
+/// (the `sacn` and `dmxUSBPro` keys, which every older build wrote) are ignored and not written back.
 public struct OutputSettings: Codable, Equatable, Sendable {
     /// The driver of a fresh install: the USB-to-DMX cable (FTDI) this fork is used with.
     public static let startingDriverID = OpenDMXDriver.driverID
@@ -25,6 +26,16 @@ public struct OutputSettings: Codable, Equatable, Sendable {
     public var openDMX = OpenDMXDriver.Configuration()
 
     public init() {}
+
+    /// Only the driver a saved `output` names, as it was written.
+    struct SavedDriver: Decodable {
+        var driverID: String?
+    }
+
+    /// The saved `output` names a driver that no longer exists (and so loads as another one).
+    static func namesRemovedDriver(_ saved: SavedDriver?) -> Bool {
+        saved?.driverID.map(removedDriverIDs.contains) ?? false
+    }
 
     enum CodingKeys: String, CodingKey { case driverID, openDMX }
 
@@ -226,6 +237,12 @@ public struct Preferences: Codable, Equatable, Sendable {
         outputEnabled = (try? c.decodeIfPresent(Bool.self, forKey: .outputEnabled)) ?? d.outputEnabled
         blackout = (try? c.decodeIfPresent(Bool.self, forKey: .blackout)) ?? d.blackout
         output = (try? c.decodeIfPresent(OutputSettings.self, forKey: .output)) ?? d.output
+        // A file that named a removed driver now names another one (the Open DMX cable). The lights
+        // were switched on for the old driver, not for this one: they stay off until the user
+        // turns them on, so nothing is sent down a cable nobody chose.
+        if OutputSettings.namesRemovedDriver(try? c.decodeIfPresent(OutputSettings.SavedDriver.self, forKey: .output)) {
+            outputEnabled = false
+        }
         let device = try? c.decodeIfPresent(String.self, forKey: .audioDeviceUID)
         audioDeviceUID = device?.isEmpty == false ? device : nil
         audioChannel = (try? c.decodeIfPresent(Int.self, forKey: .storedAudioChannel)) ?? d.audioChannel
