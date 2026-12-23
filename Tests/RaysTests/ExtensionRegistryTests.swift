@@ -4,34 +4,35 @@ import XCTest
 @testable import RaysEngine
 
 final class ExtensionRegistryTests: XCTestCase {
-    func testBuiltInOutputDriverIsArtNetAndUnknownIDsFallBackToIt() {
+    func testBuiltInOutputDriverIsTheCableAndUnknownIDsFallBackToIt() {
         let registry = OutputDriverRegistry.builtIn
-        XCTAssertEqual(registry.descriptors.map(\.id), ["artnet"])
-        let driver = registry.make(transport: FakeTransport(), interfaces: { [] })
-        XCTAssertTrue(driver is ArtNetController)
-        XCTAssertEqual(driver.reopenInterval, ArtNetController.pollInterval)
-        XCTAssertTrue(registry.make(id: "missing", transport: FakeTransport(), interfaces: { [] }) is ArtNetController)
+        XCTAssertEqual(registry.descriptors.map(\.id), ["opendmx"])
+        let driver = registry.make()
+        XCTAssertTrue(driver is OpenDMXDriver)
+        XCTAssertFalse(driver.isOpen, "building a driver opens nothing")
+        XCTAssertTrue(registry.make(id: "missing") is OpenDMXDriver)
+        XCTAssertTrue(OutputDriverRegistry().make(id: "missing") is OpenDMXDriver, "also from a registry with no driver at all")
     }
 
     func testRegisteringADriverReplacesOnlyThatID() {
         var registry = OutputDriverRegistry.builtIn
-        let alt = OutputDriverRegistry.Descriptor(id: "artnet-alt", name: "Alt") { ArtNetController(transport: $0, interfaces: $1) }
+        let alt = OutputDriverRegistry.Descriptor(id: "alt", name: "Alt") { FakeOutput(id: "alt") }
         registry.register(alt)
         registry.register(alt)
-        XCTAssertEqual(registry.descriptors.map(\.id), ["artnet", "artnet-alt"])
-        XCTAssertEqual(registry.descriptor(id: "artnet-alt")?.name, "Alt")
+        XCTAssertEqual(registry.descriptors.map(\.id), ["opendmx", "alt"])
+        XCTAssertEqual(registry.descriptor(id: "alt")?.name, "Alt")
     }
 
     func testEngineUsesTheDriverFromTheRegistry() {
         let made = Locked(0)
         var registry = OutputDriverRegistry()
         registry.register(
-            .init(id: "probe", name: "Probe") { transport, interfaces in
+            .init(id: "probe", name: "Probe") {
                 made.withValue { $0 += 1 }
-                return ArtNetController(transport: transport, interfaces: interfaces)
+                return FakeOutput(id: "probe")
             })
         _ = LightEngine(
-            tempo: LocalTempoClock(), transport: FakeTransport(), interfaces: { [] },
+            tempo: LocalTempoClock(),
             runsTimer: false, outputDrivers: registry, outputDriverID: "probe")
         XCTAssertEqual(made.current, 1)
     }

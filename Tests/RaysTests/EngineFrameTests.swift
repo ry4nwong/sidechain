@@ -5,7 +5,7 @@ import XCTest
 @testable import RaysEngine
 
 /// The 30 Hz frame: one tempo capture and one readiness per frame, cached patch data, and the
-/// network part of the snapshot refreshed at a low rate but right away after user actions.
+/// output part of the snapshot refreshed at a low rate but right away when something changes.
 final class EngineFrameTests: XCTestCase {
     /// Each capture is a new instant: the beat counts captures and Link peers come and go.
     private final class CountingTempo: TempoSource {
@@ -20,17 +20,15 @@ final class EngineFrameTests: XCTestCase {
 
     private func makeEngine(
         tempo: TempoSource? = nil, patch: Patch? = nil, start: Bool = true
-    ) -> (LightEngine, FakeTransport, ManualClock) {
-        let transport = FakeTransport()
+    ) -> (LightEngine, FakeOutput, ManualClock) {
+        let output = FakeOutput()
         let clock = ManualClock()
         let engine = LightEngine(
-            tempo: tempo ?? LocalTempoClock(bpm: 120, now: { clock.now }), transport: transport,
-            interfaces: { [Fixture.lan] }, clock: { clock.now }, runsTimer: false)
+            tempo: tempo ?? LocalTempoClock(bpm: 120, now: { clock.now }), output: output, clock: { clock.now }, runsTimer: false)
         if start { engine.start() }
         if let patch { engine.setPatch(patch) }
         engine.setMaster(1)
-        if start { engine.sync { transport.receive?(Fixture.pollReply(), .init(192, 168, 1, 50)) } }
-        return (engine, transport, clock)
+        return (engine, output, clock)
     }
 
     private func confirmed(_ fixtures: [PatchedFixture]) -> Patch {
@@ -50,9 +48,6 @@ final class EngineFrameTests: XCTestCase {
         return snapshot
     }
 
-    private static let otherNode = Fixture.pollReply(
-        ip: IPv4Address(192, 168, 1, 80), shortName: "Other", longName: "Other node", esta: 0, mac: [1, 2, 3, 4, 5, 6])
-
     func testOneTempoCapturePerFrameAndTheSnapshotDescribesIt() {
         let tempo = CountingTempo()
         let (engine, _, _) = makeEngine(tempo: tempo, patch: onePatch())
@@ -66,73 +61,65 @@ final class EngineFrameTests: XCTestCase {
     }
 
     func testSnapshotReadinessMatchesTheFrameTarget() {
-        let (engine, _, clock) = makeEngine(patch: onePatch())
+        let (engine, output, _) = makeEngine(patch: onePatch())
         engine.setArmed(true)
         let live = state(engine)
         XCTAssertEqual(live.readiness, .ready)
-        XCTAssertEqual(live.network.target?.fresh, true)
+        XCTAssertEqual(live.output.target?.endpoint, "/dev/fake")
+        XCTAssertEqual(live.output.target?.universes, [PortAddress(0)!])
         XCTAssertTrue(live.isLive)
-        clock.now += 10.5
-        let stale = state(engine)
-        XCTAssertEqual(stale.readiness, .noDevice)
-        XCTAssertEqual(stale.network.target?.fresh, false, "readiness and target come from the same lookup")
-        XCTAssertFalse(stale.armed)
-        XCTAssertTrue(stale.outputRequested)
+        engine.sync { output.connected = false }
+        let lost = state(engine)
+        XCTAssertEqual(lost.readiness, .noDevice)
+        XCTAssertNil(lost.output.target, "readiness and target come from the same lookup")
+        XCTAssertFalse(lost.armed)
+        XCTAssertTrue(lost.outputRequested)
     }
 
-    func testNetworkStatusIsThrottledButFollowsUserActionsAtOnce() throws {
-        let (engine, transport, clock) = makeEngine(patch: onePatch())
-        let first = state(engine)
-        XCTAssertEqual(first.network.nodes.count, 1)
-        XCTAssertNotNil(first.network.selectedID, "the only ENTTEC node is auto-selected")
+    func testOutputStatusIsThrottledButFollowsChangesAtOnce() {
+        let (engine, output, clock) = makeEngine(patch: onePatch())
+        engine.setArmed(true)
+        XCTAssertEqual(state(engine).output.diagnosis, [])
+        let built = engine.sync { output.diagnoses }
+        for _ in 0..<5 {
+            clock.now += 1 / 30
+            _ = state(engine)
+        }
+        XCTAssertEqual(engine.sync { output.diagnoses }, built, "the diagnosis is not rebuilt every frame")
 
-        engine.sync { transport.receive?(Self.otherNode, IPv4Address(192, 168, 1, 80)) }
-        XCTAssertEqual(state(engine).network.nodes.count, 1, "node lists are not rebuilt every frame")
-        engine.rediscover()
-        let rediscovered = state(engine)
-        XCTAssertEqual(rediscovered.network.nodes.count, 2, "rediscovery refreshes at once")
+        engine.sync { output.sendRefusal = "write failed" }
+        let failing = state(engine)
+        XCTAssertEqual(failing.output.sendError, "write failed", "an error is shown at once")
+        XCTAssertEqual(failing.output.diagnosis, ["write failed"])
+        let afterError = engine.sync { output.diagnoses }
+        XCTAssertEqual(afterError, built + 1)
 
-        let other = try XCTUnwrap(rediscovered.network.nodes.first { $0.ip == IPv4Address(192, 168, 1, 80) }?.id)
-        engine.selectNode(other)
-        let selected = state(engine)
-        XCTAssertEqual(selected.network.selectedID, other)
-        XCTAssertEqual(selected.network.target?.ip, IPv4Address(192, 168, 1, 80))
-
-        engine.setManualIP(IPv4Address(192, 168, 1, 99))
-        XCTAssertEqual(state(engine).network.manualIP, IPv4Address(192, 168, 1, 99))
-
-        let third = Fixture.pollReply(
-            ip: IPv4Address(192, 168, 1, 81), shortName: "Third", longName: "Third node", esta: 0, mac: [1, 2, 3, 4, 5, 7])
-        engine.sync { transport.receive?(third, IPv4Address(192, 168, 1, 81)) }
-        XCTAssertEqual(state(engine).network.nodes.count, 2)
-        clock.now += LightEngine.networkRefreshInterval
-        XCTAssertEqual(state(engine).network.nodes.count, 3, "and still at a low rate on its own")
+        clock.now += LightEngine.outputRefreshInterval
+        _ = state(engine)
+        XCTAssertEqual(engine.sync { output.diagnoses }, afterError + 1, "and still at a low rate on its own")
     }
 
-    func testNetworkStatusFollowsDriverChangeAndSocketErrors() {
-        let (engine, transport, clock) = makeEngine(patch: onePatch())
-        XCTAssertEqual(state(engine).network.nodes.count, 1)
-        // A driver without discovery, so the test opens no serial device of this Mac.
-        var registry = OutputSettings().registry
-        registry.register(.init(id: CoreOnlyDriver.id, name: "Core only") { _, _ in CoreOnlyDriver() })
-        engine.useOutputDriver(CoreOnlyDriver.id, registry: registry)
-        let other = state(engine)
-        XCTAssertEqual(engine.outputDriverID, CoreOnlyDriver.id)
-        XCTAssertEqual(other.network.nodes, [], "the new driver's status is shown at once")
+    func testOutputStatusFollowsDriverChangeAndOpenErrors() {
+        let (engine, _, clock) = makeEngine(patch: onePatch())
+        XCTAssertEqual(state(engine).output.target?.endpoint, "/dev/fake")
+        let other = FakeOutput(id: "other")
+        engine.useOutputDriver(other.driverID, registry: other.registry)
+        let changed = state(engine)
+        XCTAssertEqual(engine.outputDriverID, "other")
+        XCTAssertEqual(changed.output.target?.endpoint, "/dev/other", "the new driver's status is shown at once")
 
-        engine.useOutputDriver("artnet", registry: OutputSettings().registry)
         engine.shutdown()
-        engine.sync { transport.failBind = true }
+        engine.sync { other.refusal = "No cable" }
         engine.start()
-        XCTAssertNotNil(state(engine).network.socketError)
-        engine.sync { transport.failBind = false }
-        clock.now += 3.1
-        XCTAssertNil(state(engine).network.socketError, "a reopened socket clears the error")
+        XCTAssertEqual(state(engine).output.openError, "No cable")
+        engine.sync { other.refusal = nil }
+        clock.now += other.reopenInterval + 0.1
+        XCTAssertNil(state(engine).output.openError, "a reopened output clears the error")
     }
 
-    func testClosedOutputMessageIsNotArtNetSpecific() {
+    func testAnOutputThatWasNeverOpenedSaysSo() {
         let (engine, _, _) = makeEngine(patch: onePatch(), start: false)
-        XCTAssertEqual(state(engine).readiness, .socketUnavailable("Output closed"))
+        XCTAssertEqual(state(engine).readiness, .outputUnavailable("Output closed"))
     }
 
     func testVisualsKeepTheirOrderIdsAndStatus() {

@@ -59,7 +59,7 @@ public enum DMXComposer {
         scales: [Double], controls: [[UInt8]?] = [], blackout: Bool
     ) -> [PortAddress: [UInt8]] {
         var universes: [PortAddress: [UInt8]] = [:]
-        for u in patch.universes { universes[u] = [UInt8](repeating: 0, count: ArtNet.dmxSlots) }
+        for u in patch.universes { universes[u] = [UInt8](repeating: 0, count: DMX.slots) }
         guard !blackout else { return universes }
         let lib = patch.library(base: library)
         for (index, fixture) in patch.fixtures.enumerated() {

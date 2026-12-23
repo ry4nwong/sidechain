@@ -40,7 +40,7 @@ final class PresetEditingTests: XCTestCase {
     func testHeldBuildAndReleasedDropUseEditedLooksWithoutLosingBeatRateLock() {
         let clock = ManualClock()
         clock.now = 0 // Start the timeline before advancing to 4 s; never jump backwards from 1000.
-        let engine = LightEngine(tempo: LocalTempoClock(bpm: 120, now: { clock.now }), transport: FakeTransport(),
+        let engine = LightEngine(tempo: LocalTempoClock(bpm: 120, now: { clock.now }), output: FakeOutput(),
                                  clock: { clock.now }, runsTimer: false)
         var patch = VarytecRig.referenceRig()
         patch.setConfirmed(true, library: ProfileLibrary())

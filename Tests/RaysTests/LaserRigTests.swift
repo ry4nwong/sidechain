@@ -59,10 +59,10 @@ final class LaserRigTests: XCTestCase {
 
     /// The engine draws exactly one light for the saved patch: the laser, with its bytes for the stage.
     func testTheEngineShowsOneLaserAndNothingElse() {
-        let transport = FakeTransport()
+        let output = FakeOutput()
         let clock = ManualClock()
         let engine = LightEngine(
-            tempo: LocalTempoClock(bpm: 120, now: { clock.now }), transport: transport, interfaces: { [Fixture.lan] },
+            tempo: LocalTempoClock(bpm: 120, now: { clock.now }), output: output,
             library: library, clock: { clock.now }, runsTimer: false)
         engine.start()
         engine.setPatch(LaserRig.laserOnlyPatch())

@@ -5,15 +5,15 @@
 ```
 Tempo sources                Engine (30 Hz, serial queue)              Outputs
 ─────────────                ────────────────────────────              ───────
-Ableton Link ──┬─► Tempo ─► SceneSequencer ─► Choreography/SceneProgram ─► DMXComposer ─► OutputDriver (Art-Net) ─► node
+Ableton Link ──┬─► Tempo ─► SceneSequencer ─► Choreography/SceneProgram ─► DMXComposer ─► OutputDriver (Open DMX cable) ─► lights
 Internal clock ┘                 ▲                                         │
 Stream Deck, keyboard ───────────┘                                         └─► LatestMailbox ─► Stage preview
 ```
 
 - **One source of truth for light.** The preview decodes the same composed DMX universes that
   are sent on the wire, so what you see is what the fixtures receive.
-- **Engine never blocks.** UI receives only the latest frame (`LatestMailbox`); the network
-  runs on its own queue.
+- **Engine never blocks.** UI receives only the latest frame (`LatestMailbox`); the cable's
+  serial port is written from its own queue.
 - **Data is plain JSON** in `~/Library/Application Support/RAYS/`, written atomically.
 
 ## Modules
@@ -24,7 +24,7 @@ Foundation-only and runs in `swift test` without hardware.
 ```
 RaysOutput   RaysTempo        leaves
     ▲            │
-RaysCore         │            uses RaysOutput addresses (PortAddress, ArtNet.dmxSlots)
+RaysCore         │            uses RaysOutput addresses (PortAddress, DMX.slots)
     ▲            │
 RaysControl      │
     ▲            ▼
@@ -35,7 +35,7 @@ RaysApp  ◄── LinkBridge       SwiftUI app, executable "LightSystem"
 
 | Target | Depends on | Responsibility |
 |---|---|---|
-| `RaysOutput` | Foundation | Art-Net packets, `ArtNetController`, Open DMX + serial port, `NodeRegistry`, UDP transport, direct-cable policy, `OutputActivity`, `LatestMailbox`, `OutputDriver` + registry |
+| `RaysOutput` | Foundation | Open DMX + serial port, `OutputDriver` + registry, `PortAddress`, the Bluetooth light's protocol, `OutputActivity`, `LatestMailbox` |
 | `RaysTempo` | Foundation | `TempoSource`, `TempoSnapshot`, internal clock, downbeat alignment, tap tempo, `TempoSourceRegistry` |
 | `RaysCore` | RaysOutput | Fixtures, patch, profiles, Varytec rig, scenes, choreography, scene programs and editing, custom scenes, sequencer, DMX composer, stage geometry |
 | `RaysControl` | RaysCore | Stream Deck MK.2: HID reports, key edges, the key layout (`StreamDeckKeys`) and key faces |
@@ -50,34 +50,31 @@ Cross-module helpers that are not public API use Swift's `package` access level.
 | Extend | Where | Format |
 |---|---|---|
 | Fixtures | `Profiles/*.json` | `FixtureProfile` JSON, no code ([guide](adding-a-fixture.md)) |
-| Outputs | `OutputDriver` in `RaysOutput` | Swift: conform, then `OutputDriverRegistry.register` ([guide](adding-an-output.md)) |
+| Outputs | `OutputDriver` in `RaysOutput` | Swift: conform, then `OutputDriverRegistry.register` |
 | Tempo | `TempoSource` in `RaysTempo` | Swift: conform, then `TempoSourceRegistry.register` |
 | Scenes | `SceneProgram` / `CustomScene` | JSON, editable in-app |
 
 ### Output drivers
 
-`OutputDriver` is the surface `LightEngine` uses. It has a small core every driver implements:
-`driverID`, `isOpen`, `open`/`close`, `target(now:patchUniverses:)`, `sendDMX` per universe,
-`socketError`/`sendError` and `diagnosis` for Setup. Discovery and node selection (`pollIfDue`,
-`forcePoll`, `nodes`, `preferredIdentity`, `manualIP`, `onPreferredIdentityChanged`, `select`,
-`interfaces`, `pollError`, `reopenInterval`) are requirements too, with inert defaults in a
-protocol extension, so a driver without discovery leaves them out and one with discovery still
-gets its own versions called through the protocol. [Adding an output](adding-an-output.md)
-walks through a new driver.
+`OutputDriver` is the surface `LightEngine` uses: `driverID`, `isOpen`, `open`/`close`,
+`target(patchUniverses:)`, `sendDMX` per universe, `openError`/`sendError` and `diagnosis` for
+Setup. `reopenInterval`, `pollIfDue` and `forcePoll` (looking after the device, every frame) have
+inert defaults in a protocol extension.
 
-Drivers: `ArtNetController` (default, ArtPoll discovery) and `OpenDMXDriver` (FTDI cables
-without a processor, over a POSIX serial port: RAYS makes the DMX512 frame itself, break
-included; experimental). `LightEngine(…, outputDrivers:, outputDriverID:)` builds its driver from a registry;
-unknown ids fall back to Art-Net. `useOutputDriver(_:registry:)` swaps it at runtime after
-disarming output. `OutputSettings` (in `Preferences`) stores the choice and each driver's
+There is one driver, `OpenDMXDriver` (FTDI cables without a processor, over a POSIX serial port:
+RAYS makes the DMX512 frame itself, break included). The protocol stays so tests can put a
+recording output in its place (`FakeOutput` in `Tests/RaysTests/TestSupport.swift`).
+`LightEngine(…, outputDrivers:, outputDriverID:)` builds its driver from a registry; unknown ids
+get the cable. `useOutputDriver(_:registry:)` rebuilds it at runtime (another device or universe
+was chosen) after disarming output. `OutputSettings` (in `Preferences`) stores the cable's
 settings and builds the registry.
 
 Drivers are only ever called from the engine's serial queue, and `sendDMX` must not block it.
-UDP sends are non-blocking already; `OpenDMXDriver` hands each frame to
+`OpenDMXDriver` hands each frame to
 its own serial writer queue (latest frame only, through `LatestMailbox`) and returns at once. A write error is
 reported as `sendError` on the next frame, which closes the driver so the engine reopens it;
 `close()` writes the last queued frame before closing the port, so the black frames sent on
-disarm, sleep and quit reach the widget. An Open DMX cable has no memory, so `OpenDMXDriver`'s
+disarm, sleep and quit reach the cable. An Open DMX cable has no memory, so `OpenDMXDriver`'s
 writer also sends the last frame again when the engine has sent nothing for 38 ms, from the
 first frame until `close()`: with output off the fixtures keep receiving black.
 
@@ -110,8 +107,7 @@ tested without it: the HID reports (`StreamDeckMK2`), key edges, the layout the 
 
 Contributions welcome on any of these. Open an issue to coordinate before large work.
 
-- [x] `OutputDriver` protocol and registry (Art-Net)
-- [x] More drivers: Open DMX cable, driver choice in Setup
+- [x] `OutputDriver` protocol and registry; one driver, the Open DMX cable
 - [x] `TempoSource` registry (internal clock, Ableton Link)
 - [ ] Audio onset as fallback
 - [ ] Scene sharing: export/import a `.rays-scene` file, community scene gallery

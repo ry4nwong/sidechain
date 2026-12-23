@@ -12,7 +12,7 @@ final class LivePreviewRelaunchTests: XCTestCase {
     }
 
     private func makeEngine(_ clock: ManualClock) -> (LightEngine, () -> EngineSnapshot) {
-        let engine = LightEngine(tempo: LocalTempoClock(bpm: 120, now: { clock.now }), transport: FakeTransport(),
+        let engine = LightEngine(tempo: LocalTempoClock(bpm: 120, now: { clock.now }), output: FakeOutput(),
                                  clock: { clock.now }, runsTimer: false)
         engine.setExternalBeatGrid(true) // trusted grid: phrase scenes wait for a downbeat
         var snap = EngineSnapshot()

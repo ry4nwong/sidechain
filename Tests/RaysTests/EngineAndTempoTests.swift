@@ -5,11 +5,11 @@ import XCTest
 @testable import RaysEngine
 
 final class EngineAndTempoTests: XCTestCase {
-    private func makeEngine() -> (LightEngine, FakeTransport, ManualClock, LocalTempoClock) {
-        let t = FakeTransport()
+    private func makeEngine() -> (LightEngine, FakeOutput, ManualClock, LocalTempoClock) {
+        let t = FakeOutput()
         let clock = ManualClock()
         let tempo = LocalTempoClock(bpm: 120, now: { clock.now })
-        let engine = LightEngine(tempo: tempo, transport: t, interfaces: { [Fixture.lan] },
+        let engine = LightEngine(tempo: tempo, output: t,
                                  clock: { clock.now }, runsTimer: false)
         return (engine, t, clock, tempo)
     }
@@ -32,7 +32,6 @@ final class EngineAndTempoTests: XCTestCase {
     func testDemoModeNeverSendsDMX() {
         let (engine, t, clock, _) = makeEngine()
         engine.start()
-        engine.sync { t.receive?(Fixture.pollReply(), IPv4Address(192, 168, 1, 50)) }
         engine.setArmed(true)
         for _ in 0..<10 { clock.now += 1 / 30; engine.stepForTesting() }
         let s = latest(engine)
@@ -40,14 +39,13 @@ final class EngineAndTempoTests: XCTestCase {
         XCTAssertEqual(s.fixtures.count, 3)
         XCTAssertFalse(s.armed)
         XCTAssertEqual(s.readiness, .noPatch)
-        XCTAssertTrue(t.dmxPackets.isEmpty)
-        XCTAssertFalse(t.pollPackets.isEmpty, "discovery starts immediately")
+        XCTAssertTrue(t.frames.isEmpty)
+        XCTAssertTrue(t.isOpen, "the output opens as soon as the engine starts")
     }
 
     func testUnconfirmedOrUnknownProfileCannotArm() {
         let (engine, t, _, _) = makeEngine()
         engine.start()
-        engine.sync { t.receive?(Fixture.pollReply(), IPv4Address(192, 168, 1, 50)) }
         var p = confirmedPatch()
         p.confirmedFingerprint = nil
         engine.setPatch(p)
@@ -61,15 +59,16 @@ final class EngineAndTempoTests: XCTestCase {
         let s = latest(engine)
         XCTAssertFalse(s.armed)
         if case .invalidPatch = s.readiness {} else { XCTFail("expected invalid patch, got \(s.readiness)") }
-        XCTAssertTrue(t.dmxPackets.isEmpty)
+        XCTAssertTrue(t.frames.isEmpty)
     }
 
     func testArmedOutputMatchesPreviewAndBlackoutAndDisarmSendZeros() {
         let (engine, t, clock, _) = makeEngine()
+        t.connected = false
         engine.start()
         engine.setPatch(confirmedPatch())
         XCTAssertEqual(latest(engine).readiness, .noDevice)
-        engine.sync { t.receive?(Fixture.pollReply(), IPv4Address(192, 168, 1, 50)) }
+        engine.sync { t.connected = true }
         engine.setMaster(1)
         engine.setArmed(true)
         clock.now += 0.2
@@ -77,41 +76,40 @@ final class EngineAndTempoTests: XCTestCase {
         XCTAssertTrue(s.armed)
         XCTAssertFalse(s.isDemo)
         XCTAssertEqual(s.fixtures.count, 3)
-        let pkt = t.dmxPackets.last!
-        XCTAssertEqual(pkt.to, IPv4Address(192, 168, 1, 50))
-        XCTAssertEqual(pkt.bytes[14], 0, "universe 0")
-        XCTAssertTrue(t.dmxPackets.allSatisfy { $0.bytes[14] == 0 }, "universe 1 is not in the patch")
+        let pkt = t.frames.last!
+        XCTAssertEqual(pkt.bytes.count, DMX.slots, "a whole universe")
+        XCTAssertEqual(pkt.universe, PortAddress(0))
+        XCTAssertTrue(t.frames.allSatisfy { $0.universe == PortAddress(0) }, "universe 1 is not in the patch")
         // Fixture 1 red channel equals the preview's red (RGBW: white is reported separately).
-        XCTAssertGreaterThan(Int(pkt.bytes[18]) + Int(pkt.bytes[19]) + Int(pkt.bytes[20]), 0)
+        XCTAssertGreaterThan(Int(pkt.bytes[0]) + Int(pkt.bytes[1]) + Int(pkt.bytes[2]), 0)
 
         engine.setBlackout(true)
         _ = latest(engine)
-        XCTAssertTrue(t.dmxPackets.last!.bytes[18...].allSatisfy { $0 == 0 })
+        XCTAssertTrue(t.frames.last!.bytes.allSatisfy { $0 == 0 })
         XCTAssertTrue(latest(engine).fixtures.allSatisfy { $0.r == 0 && $0.g == 0 && $0.b == 0 })
 
         engine.setBlackout(false)
         _ = latest(engine)
-        let before = t.dmxPackets.count
+        let before = t.frames.count
         engine.setArmed(false)
         engine.sync {}
-        XCTAssertEqual(t.dmxPackets.count, before + 3)
-        XCTAssertTrue(t.dmxPackets.suffix(3).allSatisfy { $0.bytes[18...].allSatisfy { $0 == 0 } })
-        let afterDisarm = t.dmxPackets.count
+        XCTAssertEqual(t.frames.count, before + 3)
+        XCTAssertTrue(t.frames.suffix(3).allSatisfy { $0.bytes.allSatisfy { $0 == 0 } })
+        let afterDisarm = t.frames.count
         _ = latest(engine)
-        XCTAssertEqual(t.dmxPackets.count, afterDisarm, "no DMX once disarmed")
+        XCTAssertEqual(t.frames.count, afterDisarm, "no DMX once disarmed")
     }
 
     func testShutdownSendsZeroFramesAndCloses() {
         let (engine, t, _, _) = makeEngine()
         engine.start()
         engine.setPatch(confirmedPatch())
-        engine.sync { t.receive?(Fixture.pollReply(), IPv4Address(192, 168, 1, 50)) }
         engine.setArmed(true)
         _ = latest(engine)
-        let n = t.dmxPackets.count
+        let n = t.frames.count
         engine.shutdown()
-        XCTAssertEqual(t.dmxPackets.count, n + 3)
-        XCTAssertTrue(t.dmxPackets.suffix(3).allSatisfy { $0.bytes[18...].allSatisfy { $0 == 0 } })
+        XCTAssertEqual(t.frames.count, n + 3)
+        XCTAssertTrue(t.frames.suffix(3).allSatisfy { $0.bytes.allSatisfy { $0 == 0 } })
         XCTAssertFalse(t.isOpen)
     }
 
@@ -119,7 +117,6 @@ final class EngineAndTempoTests: XCTestCase {
         let (engine, t, _, _) = makeEngine()
         engine.start()
         engine.setPatch(confirmedPatch())
-        engine.sync { t.receive?(Fixture.pollReply(), IPv4Address(192, 168, 1, 50)) }
         engine.setArmed(true)
         XCTAssertTrue(latest(engine).armed)
         engine.setPatch(confirmedPatch(profile: "generic.rgb3"))

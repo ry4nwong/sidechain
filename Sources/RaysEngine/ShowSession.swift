@@ -110,7 +110,6 @@ public final class ShowSession {
         engine.setEnergy(p.energy)
         engine.setSubdivision(p.subdivision, immediate: true)
         engine.setStartStopSync(p.startStopSync)
-        applyArtNetSelection(p)
         engine.setOutputRequested(p.outputEnabled)
         if p.blackout { engine.setBlackout(true) }
         engine.setShowSettings(showSettings)
@@ -596,60 +595,14 @@ public final class ShowSession {
         scheduleSave()
     }
 
-    // MARK: Output target
+    // MARK: Output
 
-    /// Node selection and manual IP belong to Art-Net; other drivers keep their own settings.
-    private func applyArtNetSelection(_ p: Preferences) {
-        guard p.output.driverID == OutputDriverRegistry.defaultDriverID else { return }
-        if let ip = p.manualIP.flatMap(IPv4Address.init(string:)) {
-            engine.setManualIP(ip)
-        } else {
-            engine.setPreferredIdentity(p.preferredNodeIdentity)
-        }
-    }
-
-    /// Changes the output driver or its settings. Output is switched off first.
+    /// Changes the output's settings (the cable's device or universe). Output is switched off first.
     public func setOutput(_ settings: OutputSettings) {
         guard settings != prefs.output else { return }
         prefs.output = settings
         prefs.outputEnabled = false
         engine.useOutputDriver(settings.driverID, registry: settings.registry)
-        applyArtNetSelection(prefs)
-        scheduleSave()
-    }
-
-    public func selectNode(_ id: String?) {
-        prefs.outputEnabled = false
-        prefs.preferredNodeIdentity = id
-        prefs.manualIP = nil
-        engine.setManualIP(nil)
-        engine.selectNode(id)
-        scheduleSave()
-    }
-
-    /// Returns an error message for invalid input.
-    public func useManualIP(_ text: String) -> String? {
-        guard let ip = IPv4Address(string: text), !ip.isUnspecified, !ip.isLoopback, ip.octets[3] != 255 else {
-            return String(localized: "Invalid IPv4 address.")
-        }
-        prefs.manualIP = ip.description
-        prefs.outputEnabled = false
-        prefs.preferredNodeIdentity = nil
-        engine.setManualIP(ip)
-        scheduleSave()
-        return nil
-    }
-
-    public func clearManualIP() {
-        prefs.outputEnabled = false
-        prefs.manualIP = nil
-        engine.setManualIP(nil)
-        scheduleSave()
-    }
-
-    /// The engine picked a node by itself: remember it for the next launch.
-    public func rememberAutoSelectedNode(_ id: String?) {
-        prefs.preferredNodeIdentity = id
         scheduleSave()
     }
 

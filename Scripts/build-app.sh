@@ -93,7 +93,7 @@ cat > "$APP/Contents/Info.plist" <<EOF
   <key>NSSupportsAutomaticTermination</key><false/>
   <key>NSSupportsSuddenTermination</key><false/>
   <key>NSLocalNetworkUsageDescription</key>
-  <string>RAYS uses the local network to find your DMX interface and send it light data (Art-Net) and to stay in time with other apps through Ableton Link.</string>
+  <string>RAYS uses the local network to stay in time with other apps through Ableton Link.</string>
   <key>NSAudioCaptureUsageDescription</key>
   <string>RAYS listens to the music this Mac is playing to keep the lights in time. Nothing is recorded or sent anywhere.</string>
   <key>NSBluetoothAlwaysUsageDescription</key>

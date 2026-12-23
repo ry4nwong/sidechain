@@ -23,8 +23,8 @@ public enum BluetoothLightHold: Equatable, Sendable, CaseIterable {
         guard hasLight else { return .noLight }
         switch s.readiness {
         case .noPatch, .invalidPatch, .notConfirmed: return .lightsNotConfirmed
-        // What is left concerns the DMX interface only: the mirror does not need one.
-        case .ready, .socketUnavailable, .noDevice, .noMatchingUniverse: break
+        // What is left concerns the DMX cable only: the mirror does not need one.
+        case .ready, .outputUnavailable, .noDevice, .noMatchingUniverse: break
         }
         guard s.outputRequested || s.armed else { return .lightsOff }
         if s.blackout { return .blackout }

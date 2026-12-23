@@ -2,7 +2,7 @@ import SwiftUI
 import RaysCore
 import RaysEngine
 
-/// Short main-window wording for the engine's readiness (details live in Configurazione).
+/// Short main-window wording for the engine's readiness (details live in Setup).
 extension OutputReadiness {
     var shortText: String {
         switch self {
@@ -10,9 +10,9 @@ extension OutputReadiness {
         case .noPatch: return String(localized: "No lights set up")
         case .invalidPatch: return String(localized: "Check the lights in Setup")
         case .notConfirmed: return String(localized: "Confirm the lights in Setup")
-        case .socketUnavailable: return String(localized: "Network unavailable")
-        case .noDevice: return String(localized: "DMX interface not found")
-        case .noMatchingUniverse: return String(localized: "Universe differs from the interface")
+        case .outputUnavailable: return String(localized: "DMX cable not found")
+        case .noDevice: return String(localized: "DMX cable not found")
+        case .noMatchingUniverse: return String(localized: "Universe differs from the cable")
         }
     }
 }

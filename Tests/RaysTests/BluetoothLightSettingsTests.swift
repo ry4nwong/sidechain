@@ -78,8 +78,10 @@ final class BluetoothLightSettingsTests: XCTestCase {
         let written = Set(try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any]).keys)
         let source = Set(try XCTUnwrap(JSONSerialization.jsonObject(with: Data(old.utf8)) as? [String: Any]).keys)
         // Thresholds saved as `autoThresholds` were on another scale: that key is left behind.
-        // So is `xdjDeck`, which belonged to the Pro DJ Link source.
-        XCTAssertEqual(written, source.subtracting(["autoThresholds", "xdjDeck"]), "the other keys the file had, and no new one")
+        // So are `xdjDeck`, which belonged to the Pro DJ Link source, and Art-Net's remembered node.
+        XCTAssertEqual(
+            written, source.subtracting(["autoThresholds", "xdjDeck", "preferredNodeIdentity"]),
+            "the other keys the file had, and no new one")
         XCTAssertFalse(written.contains("bluetoothLight"))
         XCTAssertEqual(try JSONDecoder().decode(Preferences.self, from: data), p)
     }

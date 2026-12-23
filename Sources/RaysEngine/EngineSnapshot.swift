@@ -9,7 +9,7 @@ public enum OutputReadiness: Equatable, Sendable {
     case noPatch
     case invalidPatch(String)
     case notConfirmed
-    case socketUnavailable(String)
+    case outputUnavailable(String)
     case noDevice
     case noMatchingUniverse
 
@@ -19,9 +19,9 @@ public enum OutputReadiness: Equatable, Sendable {
         case .noPatch: return String(localized: "Set up your lights (the patch is empty)")
         case .invalidPatch(let m): return String(localized: "Invalid patch: \(String(describing: m))")
         case .notConfirmed: return String(localized: "Confirm model, mode and addresses in Setup")
-        case .socketUnavailable(let m): return m
-        case .noDevice: return String(localized: "No DMX interface selected")
-        case .noMatchingUniverse: return String(localized: "The node doesn't output the patch's universes")
+        case .outputUnavailable(let m): return m
+        case .noDevice: return String(localized: "No DMX cable")
+        case .noMatchingUniverse: return String(localized: "The cable carries one universe, and the lights are on another")
         }
     }
 }
@@ -84,15 +84,10 @@ public struct FixtureVisual: Equatable, Identifiable, Sendable {
     public var isDark: Bool { rgb.allSatisfy { $0.peak < 1e-9 } && cob.allSatisfy { $0 < 1e-9 } }
 }
 
-/// Output driver state shown in Setup (nodes, target, errors, diagnosis).
-public struct NetworkStatus: Equatable, Sendable {
-    public var nodes: [DiscoveredNode] = []
-    public var selectedID: String?
-    public var manualIP: IPv4Address?
+/// Output driver state shown in Setup (target, errors, diagnosis).
+public struct OutputStatus: Equatable, Sendable {
     public var target: OutputTarget?
-    public var interfaces: [NetworkInterface] = []
-    public var socketError: String?
-    public var pollError: String?
+    public var openError: String?
     public var sendError: String?
     public var diagnosis: [String] = []
 }
@@ -116,11 +111,11 @@ public struct EngineSnapshot: Equatable, Sendable {
     public var subdivision: Subdivision = .one
     public var blackout = false
     public var armed = false
-    /// User requested output; stays true while waiting for the selected node to return.
+    /// User requested output; stays true while waiting for the cable to return.
     public var outputRequested = false
     public var sending = false
     public var readiness: OutputReadiness = .noPatch
-    public var network = NetworkStatus()
+    public var output = OutputStatus()
     public var framesSent: UInt64 = 0
     public var suspended = false
     public var isTesting = false
@@ -147,7 +142,7 @@ public struct EngineSnapshot: Equatable, Sendable {
     public init() {}
 
     /// Change key for controls and static rig overlays. Keep fixture identity/geometry/status,
-    /// but ignore clock frames, brightness and discovery timestamps. The full snapshot still goes
+    /// but ignore clock frames and brightness. The full snapshot still goes
     /// to the renderer; this key is only used to avoid relaying out static controls.
     public var controlState: EngineSnapshot {
         var key = self
@@ -163,11 +158,6 @@ public struct EngineSnapshot: Equatable, Sendable {
         key.tempo.phase = 0
         key.patternBeat = nil
         key.pendingProgress = pendingProgress == nil ? nil : 0
-        key.network.nodes = network.nodes.map { node in
-            var node = node
-            node.lastSeen = 0
-            return node
-        }
         return key
     }
 
@@ -185,4 +175,4 @@ public enum DiagnosticTarget: Equatable, Sendable {
 }
 
 /// 30 Hz lighting engine on its own serial queue, independent from the UI.
-/// The same composed DMX bytes feed both the preview snapshot and the Art-Net frames.
+/// The same composed DMX bytes feed both the preview snapshot and the DMX frames.

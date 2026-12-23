@@ -3,10 +3,10 @@ import RaysEngine
 import RaysOutput
 import XCTest
 
-/// Output drivers this fork no longer has: sACN (E1.31) sent to receivers on the network, and the
-/// ENTTEC DMX USB Pro protocol on a serial port. A `preferences.json` written while they existed
-/// carries their settings under `output.sacn` and `output.dmxUSBPro`, whatever driver was chosen,
-/// and may name one of them as the driver. Such a file must keep loading: the settings of the
+/// Output drivers this fork no longer has: Art-Net and sACN (E1.31), sent to boxes on the network,
+/// and the ENTTEC DMX USB Pro protocol on a serial port. A `preferences.json` written while they
+/// existed carries settings under `output.sacn` and `output.dmxUSBPro`, whatever driver was chosen,
+/// the Art-Net node under `preferredNodeIdentity`, and may name one of them as the driver. Such a file must keep loading: the settings of the
 /// removed drivers are read past, a removed driver becomes the driver of a fresh install, and
 /// everything else in the file is still read.
 final class RemovedOutputDriversTests: XCTestCase {
@@ -39,6 +39,12 @@ final class RemovedOutputDriversTests: XCTestCase {
          "openDMX":{"devicePath":"/dev/cu.usbserial-B001A2CD","universe":1}}
         """#
 
+    /// The same for somebody who sent Art-Net to a node on the network.
+    private static let artNetOutput = #"""
+        {"driverID":"artnet","sacn":{"mode":"multicast","priority":100,"sourceName":"RAYS","universeOffset":1},
+         "dmxUSBPro":{},"openDMX":{"devicePath":"/dev/cu.usbserial-B001A2CD","universe":1}}
+        """#
+
     /// The same for somebody on a DMX USB Pro, with its own device and universe.
     private static let usbProOutput = #"""
         {"driverID":"dmxusbpro","sacn":{"mode":"multicast","priority":100,"sourceName":"RAYS","universeOffset":1},
@@ -69,7 +75,6 @@ final class RemovedOutputDriversTests: XCTestCase {
         // A removed driver became another one: the lights are off until the user turns them on.
         XCTAssertEqual(p.outputEnabled, outputEnabled, what, file: file, line: line)
         XCTAssertTrue(p.blackout, what, file: file, line: line)
-        XCTAssertEqual(p.preferredNodeIdentity, "00:50:c2:11:22:33", what, file: file, line: line)
         XCTAssertEqual(p.audioDeviceUID, "BuiltInSpeakerDevice", what, file: file, line: line)
         XCTAssertEqual(p.audioOffsetMs, -35, what, file: file, line: line)
         XCTAssertTrue(p.autoScenes, what, file: file, line: line)
@@ -85,11 +90,12 @@ final class RemovedOutputDriversTests: XCTestCase {
 
     func testTheOutputDriversThatAreLeft() {
         let registry = OutputSettings().registry
-        XCTAssertEqual(registry.descriptors.map(\.id), ["artnet", "opendmx"])
-        XCTAssertEqual(registry.descriptors.map(\.name), ["Art-Net", "Open DMX cable (FTDI)"])
+        XCTAssertEqual(registry.descriptors.map(\.id), ["opendmx"])
+        XCTAssertEqual(registry.descriptors.map(\.name), ["Open DMX cable"])
+        XCTAssertNil(registry.descriptor(id: "artnet"))
         XCTAssertNil(registry.descriptor(id: "sacn"))
         XCTAssertNil(registry.descriptor(id: "dmxusbpro"))
-        XCTAssertEqual(OutputSettings.removedDriverIDs, ["sacn", "dmxusbpro"])
+        XCTAssertEqual(OutputSettings.removedDriverIDs, ["artnet", "sacn", "dmxusbpro"])
         XCTAssertEqual(OutputSettings.startingDriverID, "opendmx", "a fresh install still starts on the Open DMX cable")
         XCTAssertEqual(OutputSettings().driverID, "opendmx")
     }
@@ -103,7 +109,7 @@ final class RemovedOutputDriversTests: XCTestCase {
         XCTAssertNil(p.output.openDMX.universe)
         assertTheRestIsRead(p, "cable", outputEnabled: true)
 
-        let driver = p.output.registry.make(id: p.output.driverID, transport: FakeTransport(), interfaces: { [] })
+        let driver = p.output.registry.make(id: p.output.driverID)
         XCTAssertEqual((driver as? OpenDMXDriver)?.configuration.devicePath, "/dev/cu.usbserial-B001A2CD")
 
         let again = try written(p.output)
@@ -152,7 +158,7 @@ final class RemovedOutputDriversTests: XCTestCase {
     /// cable that takes its place: it may be another device, on a rig that is confirmed.
     func testLightsLeftOnWithARemovedDriverStartSwitchedOff() throws {
         func load(_ json: String) throws -> Preferences { try JSONDecoder().decode(Preferences.self, from: Data(json.utf8)) }
-        for output in [Self.sacnOutput, Self.usbProOutput] {
+        for output in [Self.artNetOutput, Self.sacnOutput, Self.usbProOutput] {
             let p = try load(oldFile(output: output))
             XCTAssertEqual(p.output.driverID, OutputSettings.startingDriverID)
             XCTAssertFalse(p.outputEnabled, "switched off with \(output.prefix(24))")
@@ -161,9 +167,9 @@ final class RemovedOutputDriversTests: XCTestCase {
             on.outputEnabled = true
             XCTAssertTrue(try load(String(decoding: JSONEncoder().encode(on), as: UTF8.self)).outputEnabled)
         }
-        // A driver that still exists keeps the lights as they were left, on or off.
+        // The driver that still exists keeps the lights as they were left, on or off.
         XCTAssertTrue(try load(oldFile(output: Self.cableOutput)).outputEnabled)
-        XCTAssertTrue(try load(#"{"outputEnabled":true,"output":{"driverID":"artnet"}}"#).outputEnabled)
+        XCTAssertFalse(try load(#"{"outputEnabled":true,"output":{"driverID":"artnet"}}"#).outputEnabled)
         XCTAssertTrue(try load(#"{"outputEnabled":true}"#).outputEnabled, "no output named: nothing was replaced")
         XCTAssertFalse(try load(#"{"outputEnabled":false,"output":{"driverID":"sacn"}}"#).outputEnabled)
         // An id nobody knows is kept as written, as before: it is not one of the removed ones.
@@ -175,17 +181,20 @@ final class RemovedOutputDriversTests: XCTestCase {
     /// Whatever is under the removed drivers' keys, the file loads.
     func testTheRemovedDriversSettingsAreIgnoredWhateverTheyHold() throws {
         for odd in ["9", #""multicast""#, "null", "[1, 2]", "{}", #"{"priority":250,"universeOffset":7,"mode":"broadcast"}"#] {
-            let file = #"{"master":0.4,"output":{"driverID":"artnet","sacn":\#(odd),"dmxUSBPro":\#(odd)}}"#
+            let file = #"{"master":0.4,"output":{"driverID":"opendmx","sacn":\#(odd),"dmxUSBPro":\#(odd)}}"#
             let read = try JSONDecoder().decode(Preferences.self, from: Data(file.utf8))
             XCTAssertEqual(read.master, 0.4, odd)
-            XCTAssertEqual(read.output.driverID, "artnet", odd)
+            XCTAssertEqual(read.output.driverID, "opendmx", odd)
             XCTAssertEqual(read.output.openDMX, OpenDMXDriver.Configuration(), odd)
         }
     }
 
     /// Through the store, as the app loads it: no issue is reported and nothing is copied aside.
     func testTheStoreLoadsSuchFilesWithoutAnIssue() throws {
-        for (what, output) in [("cable", Self.cableOutput), ("sacn", Self.sacnOutput), ("dmxusbpro", Self.usbProOutput)] {
+        let files = [
+            ("cable", Self.cableOutput), ("artnet", Self.artNetOutput), ("sacn", Self.sacnOutput), ("dmxusbpro", Self.usbProOutput),
+        ]
+        for (what, output) in files {
             try Data(oldFile(output: output).utf8).write(to: store.preferencesURL)
             var issue: String?
             let p = store.loadPreferences(issue: &issue)
@@ -197,28 +206,43 @@ final class RemovedOutputDriversTests: XCTestCase {
         }
     }
 
-    /// `RaysApp` has no test target, so this reads the source: Setup › DMX output offers the drivers
-    /// that are left, and no file of the app or the libraries still names a removed one.
-    func testTheAppOffersOnlyTheDriversThatAreLeft() throws {
+    /// `RaysApp` has no test target, so this reads the source: Setup › DMX output has the cable's
+    /// two controls and no choice of driver, the top bar has no pill for a network box, and no file
+    /// of the app or the libraries still names a removed driver.
+    func testTheAppOffersOnlyTheCable() throws {
         let sources = Self.root.appendingPathComponent("Sources")
         let setup = try String(contentsOf: sources.appendingPathComponent("RaysApp/Setup/OutputDriverSetup.swift"), encoding: .utf8)
-        XCTAssertTrue(setup.contains("options: [ArtNetController.driverID, OpenDMXDriver.driverID],"))
-        for driver in ["SACN", "DMXUSBPro"] {
-            XCTAssertFalse(
-                FileManager.default.fileExists(atPath: sources.appendingPathComponent("RaysOutput/\(driver).swift").path), driver)
+        XCTAssertTrue(setup.contains("path: output.openDMX.devicePath, universe: output.openDMX.universe,"))
+        XCTAssertFalse(setup.contains("SegmentedChoice"), "one driver: nothing to choose")
+        XCTAssertFalse(setup.contains("driverID"))
+        let gone = [
+            "RaysOutput/SACN.swift", "RaysOutput/DMXUSBPro.swift", "RaysOutput/ArtNet.swift", "RaysOutput/ArtNetController.swift",
+            "RaysOutput/NodeRegistry.swift", "RaysOutput/UDPTransport.swift", "RaysOutput/DirectCablePolicy.swift",
+            "RaysApp/Setup/NetworkSetup.swift", "RaysApp/Setup/DirectCableNetwork.swift",
+        ]
+        for file in gone {
+            XCTAssertFalse(FileManager.default.fileExists(atPath: sources.appendingPathComponent(file).path), file)
         }
+        let window = try String(contentsOf: sources.appendingPathComponent("RaysApp/Live/ContentView.swift"), encoding: .utf8)
+        XCTAssertFalse(window.contains("ENTTEC"), "the top bar's pill for a network box is gone")
+        XCTAssertFalse(window.contains("Prepare light network"))
 
         let files = try XCTUnwrap(FileManager.default.enumerator(at: sources, includingPropertiesForKeys: nil)).compactMap { $0 as? URL }
             .filter { $0.pathExtension == "swift" }
         XCTAssertGreaterThan(files.count, 60)
         for file in files {
             let text = try String(contentsOf: file, encoding: .utf8)
-            for gone in ["SACN", "E1.31", "E131", "DMXUSBPro", "SerialFrameWriter", "DMXking", "ultraDMX"] {
+            let words = [
+                "SACN", "E1.31", "E131", "DMXUSBPro", "SerialFrameWriter", "DMXking", "ultraDMX",
+                "ArtNet", "ArtPoll", "ArtDmx", "IPv4Address", "NetworkInterface", "DatagramTransport", "DirectCable",
+                "with administrator privileges",
+            ]
+            for gone in words {
                 XCTAssertFalse(text.contains(gone), "\(file.lastPathComponent) still says \(gone)")
             }
             // The one place that may: the list of removed driver ids, and the comment above it.
             if file.lastPathComponent != "ConfigStore.swift" {
-                for gone in ["sACN", "sacn", "USB Pro", "dmxusbpro", "dmxUSBPro"] {
+                for gone in ["sACN", "sacn", "USB Pro", "dmxusbpro", "dmxUSBPro", "Art-Net", "artnet", "manualIP"] {
                     XCTAssertFalse(text.contains(gone), "\(file.lastPathComponent) still says \(gone)")
                 }
             }

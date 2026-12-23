@@ -178,10 +178,10 @@ final class StartingDefaultsTests: XCTestCase {
 
     /// The stage shows the laser at once; the wire stays silent until the owner confirmed the rig.
     func testTheStartingRigIsDrawnButNothingIsSentUntilItIsConfirmed() throws {
-        let transport = FakeTransport()
+        let output = FakeOutput()
         let clock = ManualClock()
         let engine = LightEngine(
-            tempo: LocalTempoClock(bpm: 120, now: { clock.now }), transport: transport, interfaces: { [Fixture.lan] },
+            tempo: LocalTempoClock(bpm: 120, now: { clock.now }), output: output,
             library: library, clock: { clock.now }, runsTimer: false)
         engine.start()
         defer { engine.shutdown() }
@@ -201,7 +201,7 @@ final class StartingDefaultsTests: XCTestCase {
         XCTAssertFalse(state.isDemo)
         XCTAssertEqual(state.readiness, .notConfirmed)
         XCTAssertFalse(state.armed)
-        XCTAssertTrue(transport.dmxPackets.isEmpty)
+        XCTAssertTrue(output.frames.isEmpty)
 
         patch.setConfirmed(true, library: library)
         engine.setPatch(patch)
@@ -225,12 +225,12 @@ final class StartingDefaultsTests: XCTestCase {
         XCTAssertNil(fresh.audioDeviceUID, "Listen follows the system output")
     }
 
-    /// The registry's own default is the safety net for an id nobody knows, not the starting choice.
-    func testAnUnknownDriverStillFallsBackToArtNet() {
-        XCTAssertEqual(OutputDriverRegistry.defaultDriverID, ArtNetController.driverID)
+    /// An id nobody knows still gets the cable: there is nothing else to build.
+    func testAnUnknownDriverFallsBackToTheCable() {
+        XCTAssertEqual(OutputDriverRegistry.defaultDriverID, OpenDMXDriver.driverID)
         let registry = Preferences().output.registry
-        XCTAssertTrue(registry.make(id: "laserlink", transport: FakeTransport(), interfaces: { [] }) is ArtNetController)
-        XCTAssertTrue(registry.make(id: Preferences().output.driverID, transport: FakeTransport(), interfaces: { [] }) is OpenDMXDriver)
+        XCTAssertTrue(registry.make(id: "laserlink") is OpenDMXDriver)
+        XCTAssertTrue(registry.make(id: Preferences().output.driverID) is OpenDMXDriver)
     }
 
     func testAMissingPreferencesFileLoadsTheStartingDefaults() {
@@ -249,23 +249,26 @@ final class StartingDefaultsTests: XCTestCase {
             XCTAssertEqual(p.beatSource, source)
             XCTAssertEqual(try JSONDecoder().decode(Preferences.self, from: JSONEncoder().encode(p)).beatSource, source)
         }
-        // preferences.json of an install that followed Ableton Link only.
+        // preferences.json of an install that followed Ableton Link only and sent Art-Net.
         let old = #"""
             {"scene":"pulse","master":0.4,"energy":0.7,"subdivision":"one","startStopSync":false,"beatSource":"link",
+             "preferredNodeIdentity":"00:50:c2:11:22:33","manualIP":"192.168.0.10",
              "xdjDeck":0,"outputEnabled":true,"blackout":false,"output":{"driverID":"artnet","sacn":{},"dmxUSBPro":{}}}
             """#
         let p = try preferences(old)
         XCTAssertEqual(p.beatSource, .link)
-        XCTAssertEqual(p.output.driverID, "artnet")
-        XCTAssertTrue(p.outputEnabled)
+        XCTAssertEqual(p.output.driverID, OpenDMXDriver.driverID, "Art-Net is gone: the file loads as the cable")
+        XCTAssertFalse(p.outputEnabled, "and the lights, switched on for Art-Net, stay off until turned on for the cable")
         let again = try JSONDecoder().decode(Preferences.self, from: JSONEncoder().encode(p))
         XCTAssertEqual(again, p)
         XCTAssertEqual(again.beatSource, .link, "a choice other than the starting one is still written")
-        XCTAssertEqual(again.output.driverID, "artnet")
+        XCTAssertEqual(again.output.driverID, OpenDMXDriver.driverID)
         let always: Set<String> = [
             "scene", "master", "energy", "subdivision", "startStopSync", "beatSource", "outputEnabled", "blackout", "output",
         ]
-        XCTAssertEqual(try keys(p), always, "untouched preferences gain no keys, and `xdjDeck` (Pro DJ Link) is not written back")
+        XCTAssertEqual(
+            try keys(p), always,
+            "untouched preferences gain no keys; `xdjDeck` (Pro DJ Link) and the Art-Net node and address are not written back")
         XCTAssertEqual(try keys(p.output), ["driverID"], "`sacn` and `dmxUSBPro` (the removed drivers) are not written back")
     }
 
@@ -283,19 +286,19 @@ final class StartingDefaultsTests: XCTestCase {
         XCTAssertEqual(try preferences(#"{"beatSource":7}"#).beatSource, .audio)
     }
 
-    func testASavedOutputDriverIsKept() throws {
-        for id in ["artnet", "opendmx"] {
-            let p = try preferences(#"{"output":{"driverID":"\#(id)"}}"#)
-            XCTAssertEqual(p.output.driverID, id)
-            let data = try JSONEncoder().encode(p)
-            XCTAssertEqual(try JSONDecoder().decode(Preferences.self, from: data).output.driverID, id)
-            let output = try XCTUnwrap((JSONSerialization.jsonObject(with: data) as? [String: Any])?["output"] as? [String: Any])
-            XCTAssertEqual(output["driverID"] as? String, id, "the driver is always written, also Art-Net and the starting one")
-        }
+    func testTheSavedCableKeepsTheLightsAsTheyWere() throws {
+        let p = try preferences(#"{"outputEnabled":true,"output":{"driverID":"opendmx","openDMX":{"devicePath":"/dev/cu.usbserial-A"}}}"#)
+        XCTAssertEqual(p.output.driverID, OpenDMXDriver.driverID)
+        XCTAssertEqual(p.output.openDMX.devicePath, "/dev/cu.usbserial-A")
+        XCTAssertTrue(p.outputEnabled, "nothing changed for a file that already named the cable")
+        let data = try JSONEncoder().encode(p)
+        XCTAssertEqual(try JSONDecoder().decode(Preferences.self, from: data), p)
+        let output = try XCTUnwrap((JSONSerialization.jsonObject(with: data) as? [String: Any])?["output"] as? [String: Any])
+        XCTAssertEqual(output["driverID"] as? String, "opendmx", "the driver is always written")
     }
 
-    /// A file from before output drivers could be chosen has no `output` key. It used to mean
-    /// Art-Net; in this fork it means the starting driver, like a file that never existed.
+    /// A file from before output drivers could be chosen has no `output` key: it gets the cable,
+    /// like a file that never existed.
     func testPreferencesWithoutAnOutputChoiceGetTheStartingDriver() throws {
         XCTAssertEqual(try preferences(#"{"master":0.4,"outputEnabled":true}"#).output, OutputSettings())
         XCTAssertEqual(try preferences(#"{"output":{"sacn":{"priority":120}}}"#).output.driverID, OpenDMXDriver.driverID)
@@ -324,10 +327,10 @@ final class StartingDefaultsTests: XCTestCase {
         XCTAssertEqual(store.loadPreferences(), Preferences())
         var chosen = Preferences()
         chosen.beatSource = .link
-        chosen.output.driverID = ArtNetController.driverID
+        chosen.output.openDMX.devicePath = "/dev/cu.usbserial-A"
         try store.savePreferences(chosen)
         let loaded = store.loadPreferences()
         XCTAssertEqual(loaded.beatSource, .link)
-        XCTAssertEqual(loaded.output.driverID, "artnet")
+        XCTAssertEqual(loaded.output.openDMX.devicePath, "/dev/cu.usbserial-A")
     }
 }

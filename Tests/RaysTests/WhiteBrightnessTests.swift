@@ -26,7 +26,7 @@ final class WhiteBrightnessTests: XCTestCase {
 
     func testWhiteFaderIsIndependentAndAlwaysBelowMasterIncludingAccent() throws {
         let clock = ManualClock()
-        let engine = LightEngine(tempo: LocalTempoClock(now: { clock.now }), transport: FakeTransport(),
+        let engine = LightEngine(tempo: LocalTempoClock(now: { clock.now }), output: FakeOutput(),
                                  clock: { clock.now }, runsTimer: false)
         var patch = VarytecRig.referenceRig()
         patch.setConfirmed(true, library: ProfileLibrary())
@@ -54,7 +54,7 @@ final class WhiteBrightnessTests: XCTestCase {
 
     func testGreenCustomSceneReachesMasterWithHalfEnergyAndQuarterSpeed() {
         let clock = ManualClock()
-        let engine = LightEngine(tempo: LocalTempoClock(now: { clock.now }), transport: FakeTransport(),
+        let engine = LightEngine(tempo: LocalTempoClock(now: { clock.now }), output: FakeOutput(),
                                  clock: { clock.now }, runsTimer: false)
         var patch = VarytecRig.referenceRig()
         patch.setConfirmed(true, library: ProfileLibrary())

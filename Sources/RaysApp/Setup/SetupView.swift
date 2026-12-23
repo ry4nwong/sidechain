@@ -16,7 +16,7 @@ struct SetupView: View {
 
     private var progress: SetupProgress {
         SetupProgress(
-            network: live.snapshot.network,
+            output: live.snapshot.output,
             lightsReady: !model.usingDefaultPatch && !model.patch.fixtures.isEmpty && model.patch.isConfirmed(library: model.library))
     }
 
@@ -37,7 +37,7 @@ struct SetupView: View {
             ScrollView {
                 Group {
                     switch current {
-                    case .output: NetworkSetup()
+                    case .output: OutputSetup()
                     case .lights: PatchEditor(draft: $draft)
                     case .controller: ControllerSetup()
                     case .advanced: AdvancedSetup()

@@ -1,8 +1,8 @@
 # RAYS user guide
 
 RAYS plays lighting choreographies on real DMX fixtures, in time with the music. It takes the tempo
-and the downbeat from Ableton Link, and sends DMX over Art-Net
-or a USB DMX interface. This guide takes you from a fresh install to a show.
+and the downbeat from rekordbox, from the music the Mac plays or from Ableton Link, and sends DMX
+down a USB DMX cable. This guide takes you from a fresh install to a show.
 
 - [Install](#install)
 - [First launch without lights](#first-launch-without-lights)
@@ -25,8 +25,8 @@ in the README says. RAYS needs macOS 14 or later, on Apple silicon or Intel.
 The app is signed ad hoc, so macOS does not know its developer: the first time, open it with
 right-click › **Open** (or allow it once in System Settings → Privacy & Security).
 
-The first time RAYS looks for lights, macOS asks for permission to use the **local network**.
-Allow it: Art-Net and Ableton Link both need it.
+On first launch macOS asks for permission to use the **local network**. Ableton Link needs it to
+share the tempo with other apps; the lights themselves are on a USB cable, not on the network.
 
 ## First launch without lights
 
@@ -48,36 +48,31 @@ The status at the top tells you what the output is doing:
 | Status | Meaning |
 |---|---|
 | **Output off · preview only** | Nothing goes on the wire. The preview still plays. |
-| **Output on** | DMX is sent to the interface chosen in Setup. |
+| **Output on** | DMX is sent down the cable chosen in Setup. |
 | **BLACKOUT** | Every channel is at zero, whatever the scene. |
 
 **Lights on** (or Space) turns the output on; **Lights off** turns it off. RAYS remembers the choice for
-the next launch. Editing the patch or switching to another interface turns the output off, so a change
+the next launch. Editing the patch or choosing another cable turns the output off, so a change
 in Setup never lights up a stage by surprise.
 
 ## Connect your DMX output
 
-Open **Setup → Network** and pick a **Protocol**:
+RAYS sends DMX down one kind of interface: an **Open DMX cable**, a USB cable without its own
+processor (FTDI based, such as the DSD TECH SH-RS09B). Plug it in and open **Setup → DMX output**:
 
-- **Art-Net** for an ENTTEC ODE MK3 or any Art-Net node. RAYS discovers nodes on the network
-  and lists them under *ENTTEC nodes found*; choose yours with **Use this one**, or **Use manual IP** if
-  discovery is blocked. **Web page** opens the node's own configuration page.
-- **Open DMX cable** (default) for FTDI cables without a processor (ENTTEC Open DMX USB, DSD TECH
-  SH-RS09B).
-  Experimental and not yet tested on hardware: [docs/hardware.md](hardware.md#dmx-outputs) says what
-  to expect, and when the DMX line is silent.
+- **Device** is the cable. *Automatic* takes the first one found; pick one by name if several are
+  plugged in. **Refresh** looks again.
+- **Patch universe** is which universe of your patch the cable sends. A cable carries one.
 
-Changing protocol turns the output off. Turn it back on when you're ready.
+[docs/hardware.md](hardware.md#dmx-output) says what to expect from such a cable, and when the DMX
+line is silent.
 
-**Mac straight to the node with a cable, no router?** Choose the Ethernet **Adapter**. If the node sits
-on 192.168.0.x, RAYS can add the single address 192.168.0.20/24 to that adapter; macOS asks for an
-administrator password. DHCP, Wi-Fi, DNS and the gateway are left alone, and **Remove the lights
-address** takes it away again. With a switch or a router you don't need this.
+Choosing another device or universe turns the output off. Turn it back on when you're ready.
 
 ## Patch your lights
 
 Open **Setup → Lights**. The patch is the list of your fixtures: for each one a **Profile** (brand,
-model and DMX mode), a DMX **Address** and an Art-Net **Universe**.
+model and DMX mode), a DMX **Address** and a **Universe**.
 
 1. Press **Add light**: in the form that opens, pick each fixture's **Profile** (around 320 modes from 112 lights are built in),
    its universe and address, and **Add** it. **Quick presets** fill the reference Varytec rig in one click,
@@ -261,7 +256,7 @@ Under the tempo, the **scene miniature** shows the running scene's tracks and wh
 Click it to open that scene in the editor.
 
 RAYS keeps the Mac awake while the output is on (the screen may still sleep) and reconnects to the same
-interface by itself if it drops.
+cable by itself if it drops.
 
 ## Arrange the Live window
 
@@ -379,21 +374,21 @@ Everything is plain JSON in `~/Library/Application Support/RAYS/` (older version
 that can't be read is kept aside as `<name>.unreadable.json` and reported in Setup, never overwritten.
 Setup shows the exact folder (*Data saved in …*).
 
-RAYS has no account, no analytics and no update check. It only talks to your local network and, for
-Ableton Link, to the apps in the same Link session.
+RAYS has no account, no analytics and no update check. The only thing it does on your local network
+is Ableton Link, with the apps in the same Link session.
 
 ## Troubleshooting
 
 **The preview moves but the lights don't.** Check that the status says *Output on* and not blackout.
-In Setup → Network, check that the node is selected and reachable (**Web page** should open). Check that
-the universe in the patch matches the node's output port, and that the fixture is in DMX mode with the
-same channel count as its profile.
+In Setup → DMX output, check that the cable is listed under **Device** and that no error is shown
+under it. Check that the fixtures are patched on the universe the cable sends, and that each fixture
+is in DMX mode with the same channel count as its profile.
 
 **Colors are wrong or a light does something else.** The DMX mode on the fixture doesn't match the
 profile, or two fixtures overlap. Run the 5-second test on each light.
 
-**No node is found.** Discovery uses broadcast: some managed networks block it. Use **Use manual IP**,
-or connect the Mac directly to the node.
+**No cable is found.** The cable shows up as `/dev/cu.usbserial-…`. Unplug it and plug it in again,
+then press **Refresh**; try another USB port or leave out the hub.
 
 **The lights are a beat late or early.** Press **R** on the downbeat. If they are consistently late,
 check the latency compensation of your DJ software's Link settings.

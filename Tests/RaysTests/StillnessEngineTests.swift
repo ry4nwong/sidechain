@@ -27,19 +27,17 @@ final class StillnessEngineTests: XCTestCase {
 
     private final class Rig {
         let engine: LightEngine
-        let transport = FakeTransport()
+        let output = FakeOutput()
         let clock = ManualClock()
         let tempo = ManualTempo()
         let recorder = Recorder()
         /// Frames run so far: the clock and the beat are derived from it, so two rigs stay in step.
         var frames = 0
-        /// An Art-Net node answers (needed to arm the output and for setup tests).
-        var node = false
 
         init(library: ProfileLibrary) {
             let clock = clock
             engine = LightEngine(
-                tempo: tempo, transport: transport, interfaces: { [Fixture.lan] }, library: library, clock: { clock.now },
+                tempo: tempo, output: output, library: library, clock: { clock.now },
                 runsTimer: false)
         }
     }
@@ -114,15 +112,15 @@ final class StillnessEngineTests: XCTestCase {
 
     /// A started engine at master 1 with lights asked for, playing `scene` (nil: stopped), the rope
     /// mirrored into the recorder, and one frame already run.
-    private func makeRig(patch: Patch? = nil, scene: CustomScene?, node: Bool = false) -> Rig {
+    /// `cable`: the DMX cable is plugged in (needed to arm the output and for setup tests).
+    private func makeRig(patch: Patch? = nil, scene: CustomScene?, cable: Bool = false) -> Rig {
         let rig = Rig(library: library)
-        rig.node = node
+        if !cable { rig.output.refusal = "No cable" }
         rig.engine.start()
         rig.engine.setPatch(patch ?? ropePatch())
         rig.engine.setMaster(1)
         if let scene { rig.engine.setScene(.pulse, look: scene, immediate: true) } else { rig.engine.stopNow() }
-        if node {
-            answerPoll(rig)
+        if cable {
             rig.engine.setArmed(true)
         } else {
             rig.engine.setOutputRequested(true)
@@ -132,17 +130,12 @@ final class StillnessEngineTests: XCTestCase {
         return rig
     }
 
-    private func answerPoll(_ rig: Rig) {
-        rig.engine.sync { rig.transport.receive?(Fixture.pollReply(), .init(192, 168, 1, 50)) }
-    }
-
     /// Runs the next frame, a thirtieth of a second and a fifteenth of a beat later (120 BPM).
     @discardableResult
     private func frame(_ rig: Rig) -> EngineSnapshot {
         rig.frames += 1
         rig.clock.now = 1000 + Double(rig.frames) / LightEngine.frameRate
         rig.tempo.beat = Double(rig.frames) / 15
-        if rig.node { answerPoll(rig) }
         var state = EngineSnapshot()
         rig.engine.onSnapshot = { state = $0 }
         rig.engine.stepForTesting()
@@ -453,8 +446,8 @@ final class StillnessEngineTests: XCTestCase {
 
     func testASetupTestIsUntouched() {
         let patch = barsPatch()
-        let plain = makeRig(patch: patch, scene: steady(red), node: true)
-        let rig = makeRig(patch: patch, scene: steady(red), node: true)
+        let plain = makeRig(patch: patch, scene: steady(red), cable: true)
+        let rig = makeRig(patch: patch, scene: steady(red), cable: true)
         holdStill(rig)
         run(plain, seconds: LightEngine.stillFadeIn)
 
@@ -541,7 +534,7 @@ final class StillnessEngineTests: XCTestCase {
     }
 
     func testTheBenchAndASetupTestStillDriveTheLaser() {
-        let rig = makeRig(patch: laserPatch(), scene: steady(red), node: true)
+        let rig = makeRig(patch: laserPatch(), scene: steady(red), cable: true)
         rig.engine.setLaserLook(LaserLook(name: "Test", gate: .always, controls: [4: .fixed(12)]))
         holdStill(rig)
         XCTAssertEqual(laserBytes(frame(rig)).first, 0)

@@ -4,22 +4,19 @@ import RaysTempo
 import RaysCore
 import RaysControl
 
-/// Which output driver the engine uses and each driver's settings.
+/// The output driver and its settings. There is one driver, the Open DMX cable
+/// (`startingDriverID`); the id is still written, as every build has done.
 ///
-/// A fresh install starts on the Open DMX cable (`startingDriverID`). Saved preferences keep the
-/// driver they name, Art-Net included: the id is always written. Preferences without a driver id
-/// (no `output` key, written before drivers could be chosen) get the starting driver as well.
-/// `OutputDriverRegistry.defaultDriverID` is something else: the driver built for an id nobody knows.
-///
-/// Files saved by older builds may name the sACN or the ENTTEC DMX USB Pro driver, which no longer
-/// exist (`removedDriverIDs`): either loads as the starting driver, with the lights switched off
-/// (`Preferences.outputEnabled`), since they were switched on for another output. Their settings
-/// (the `sacn` and `dmxUSBPro` keys, which every older build wrote) are ignored and not written back.
+/// Files saved by older builds may name the Art-Net, the sACN or the ENTTEC DMX USB Pro driver,
+/// which no longer exist (`removedDriverIDs`): each loads as the Open DMX cable, with the lights
+/// switched off (`Preferences.outputEnabled`), since they were switched on for another output.
+/// Their settings (the `sacn` and `dmxUSBPro` keys, and the Art-Net node and address kept in
+/// `preferredNodeIdentity` and `manualIP`) are ignored and not written back.
 public struct OutputSettings: Codable, Equatable, Sendable {
-    /// The driver of a fresh install: the USB-to-DMX cable (FTDI) this fork is used with.
+    /// The only driver: the USB-to-DMX cable (FTDI) this fork is used with.
     public static let startingDriverID = OpenDMXDriver.driverID
     /// Drivers older builds offered: a saved choice of one of them becomes the starting driver.
-    public static let removedDriverIDs: Set<String> = ["sacn", "dmxusbpro"]
+    public static let removedDriverIDs: Set<String> = ["artnet", "sacn", "dmxusbpro"]
 
     public var driverID = OutputSettings.startingDriverID
     /// Open DMX cable (FTDI). Only written to the file once it differs from the defaults.
@@ -53,11 +50,11 @@ public struct OutputSettings: Codable, Equatable, Sendable {
         if openDMX != OpenDMXDriver.Configuration() { try c.encode(openDMX, forKey: .openDMX) }
     }
 
-    /// Registry with every driver the app offers, configured from these settings.
+    /// Registry that builds the cable's driver from these settings.
     public var registry: OutputDriverRegistry {
-        var r = OutputDriverRegistry.builtIn
+        var r = OutputDriverRegistry()
         let cable = self.openDMX
-        r.register(.init(id: OpenDMXDriver.driverID, name: "Open DMX cable (FTDI)") { _, _ in OpenDMXDriver(configuration: cable) })
+        r.register(.init(id: OpenDMXDriver.driverID, name: "Open DMX cable") { OpenDMXDriver(configuration: cable) })
         return r
     }
 }
@@ -80,13 +77,11 @@ public struct Preferences: Codable, Equatable, Sendable {
     public var master: Double = 0.25
     public var energy: Double = 0.5
     public var subdivision: Subdivision = .one
-    public var preferredNodeIdentity: String?
-    public var manualIP: String?
     public var startStopSync = false
     /// Fresh installs listen to the music (rekordbox with a controller sends no tempo). A saved
     /// source is kept: the value is always written.
     public var beatSource: BeatSource = .audio
-    /// Restore output after discovery on launch. Old preferences remain preview-only until enabled.
+    /// Restore output on launch. Old preferences remain preview-only until enabled.
     public var outputEnabled = false
     public var blackout = false
     public var output = OutputSettings()
@@ -205,9 +200,10 @@ public struct Preferences: Codable, Equatable, Sendable {
 
     /// Listed by hand because the `stored…` values are saved under the names of their public
     /// properties. A value without a case here would be neither saved nor loaded: `xdjDeck`, which
-    /// older builds wrote for the Pro DJ Link source, is one of those on purpose.
+    /// older builds wrote for the Pro DJ Link source, and `preferredNodeIdentity` and `manualIP`,
+    /// which they wrote for Art-Net, are among those on purpose.
     enum CodingKeys: String, CodingKey {
-        case scene, master, energy, subdivision, preferredNodeIdentity, manualIP, startStopSync, beatSource
+        case scene, master, energy, subdivision, startStopSync, beatSource
         case outputEnabled, blackout, output, audioDeviceUID
         case storedAudioChannel = "audioChannel"
         case storedAudioOffsetMs = "audioOffsetMs"
@@ -230,8 +226,6 @@ public struct Preferences: Codable, Equatable, Sendable {
         master = (try? c.decodeIfPresent(Double.self, forKey: .master)) ?? d.master
         energy = (try? c.decodeIfPresent(Double.self, forKey: .energy)) ?? d.energy
         subdivision = (try? c.decodeIfPresent(Subdivision.self, forKey: .subdivision)) ?? d.subdivision
-        preferredNodeIdentity = try? c.decodeIfPresent(String.self, forKey: .preferredNodeIdentity)
-        manualIP = try? c.decodeIfPresent(String.self, forKey: .manualIP)
         startStopSync = (try? c.decodeIfPresent(Bool.self, forKey: .startStopSync)) ?? d.startStopSync
         beatSource = (try? c.decodeIfPresent(BeatSource.self, forKey: .beatSource)) ?? d.beatSource
         outputEnabled = (try? c.decodeIfPresent(Bool.self, forKey: .outputEnabled)) ?? d.outputEnabled

@@ -352,7 +352,7 @@ public struct PatchedFixture: Codable, Hashable, Identifiable, Sendable {
     public var id: UUID
     public var label: String
     public var profileID: String
-    /// Zero-based Art-Net Port-Address. The tested ODE sends wire universe 1 on both physical outputs.
+    /// Zero-based universe number (`PortAddress`).
     public var universe: Int
     /// DMX start address 1...512.
     public var address: Int

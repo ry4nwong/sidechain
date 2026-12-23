@@ -1,11 +1,11 @@
 // swift-tools-version:5.10
 import PackageDescription
 
-// RAYS — native macOS (SwiftUI) lighting console for ENTTEC ODE MK3 over Art-Net,
+// RAYS — native macOS (SwiftUI) lighting console for DMX lights on a USB (Open DMX) cable,
 // synchronised with Ableton Link (official SDK, GPLv2+, see README).
 //
 // Module layers (lower layers never import higher ones):
-//   RaysOutput, RaysTempo   Foundation-only leaves: Art-Net/UDP output, tempo maths
+//   RaysOutput, RaysTempo   Foundation-only leaves: DMX output, tempo maths
 //   RaysCore                fixtures, patch, scenes, choreography, sequencer (uses RaysOutput addresses)
 //   RaysControl             Stream Deck: reports, key layout and key faces
 //   RaysEngine              30 Hz engine, persisted configuration

@@ -1,21 +1,16 @@
 # Security model
 
-RAYS controls lights on a local network. It does not talk to the Internet: no telemetry, no
-update checks, no accounts. This page lists what RAYS trusts, what it doesn't, and the code
+RAYS controls lights on a USB cable and a Bluetooth light. It does not talk to the Internet: no
+telemetry, no update checks, no accounts. This page lists what RAYS trusts, what it doesn't, and the code
 that enforces each boundary. To report a problem, see [SECURITY.md](../SECURITY.md).
 
 ## Network input
 
-RAYS treats every packet as hostile. Lighting protocols carry no authentication, so the
-defence is careful parsing and bounded state, not trust in the sender.
+The lights are not on the network: nothing RAYS itself writes listens for packets.
 
-- **Art-Net discovery** (`RaysOutput/ArtNet.swift`, `NodeRegistry.swift`). `ArtPollReply.parse`
-  checks the header, OpCode and minimum length before reading any field, and every string
-  is read from a fixed slice. The node registry holds at most 64 nodes: a flood of fake
-  replies cannot grow memory, and it never evicts a node that is still answering or the
-  node the user selected. A generic Art-Net node is never selected automatically.
 - **Open DMX** only sends. Its serial port ignores incoming data.
-- **Ableton Link** is the official SDK (`Vendor/link`, a git submodule pinned to a commit).
+- **Ableton Link** is the one part that uses the local network, to share a tempo with other Link
+  apps. It is the official SDK (`Vendor/link`, a git submodule pinned to a commit).
 
 ## Files
 
@@ -31,17 +26,10 @@ defence is careful parsing and bounded state, not trust in the sender.
 
 ## Administrator rights
 
-To use the direct cable to an ENTTEC ODE, RAYS can add one temporary IP alias to a wired
-adapter. `DirectCablePolicy` builds the only two commands that ever run as root:
-
-```
-/sbin/ifconfig enN alias 192.168.0.20 netmask 255.255.255.0
-/sbin/ifconfig enN inet 192.168.0.20 -alias
-```
-
-The interface name is checked byte by byte (`en` plus one to three ASCII digits), every other
-token is a constant, and macOS shows its own password prompt each time. RAYS never changes
-DHCP, DNS, routes or Wi-Fi, and refuses when the alias would overlap another network.
+The app never asks for an administrator password and runs nothing as root. (The original project
+could add the address 192.168.0.20 to a network adapter for its Art-Net box; that went with
+Art-Net. An address it added is not permanent: it is gone after a restart, or at once with
+`sudo ifconfig enN inet 192.168.0.20 -alias`.)
 
 ## Reading rekordbox
 

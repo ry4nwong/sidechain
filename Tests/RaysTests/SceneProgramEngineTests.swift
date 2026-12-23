@@ -20,7 +20,7 @@ final class SceneProgramEngineTests: XCTestCase {
 
     func makeEngine(_ clock: ManualClock) -> (LightEngine, () -> EngineSnapshot) {
         clock.now = 0
-        let engine = LightEngine(tempo: LocalTempoClock(bpm: 120, now: { clock.now }), transport: FakeTransport(),
+        let engine = LightEngine(tempo: LocalTempoClock(bpm: 120, now: { clock.now }), output: FakeOutput(),
                                  clock: { clock.now }, runsTimer: false)
         var patch = VarytecRig.referenceRig()
         patch.setConfirmed(true, library: ProfileLibrary())

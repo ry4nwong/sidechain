@@ -31,7 +31,7 @@ final class LaserEngineTests: XCTestCase {
 
     private struct Rig {
         var engine: LightEngine
-        var transport: FakeTransport
+        var output: FakeOutput
         var clock: ManualClock
         var tempo: ManualTempo
     }
@@ -72,19 +72,18 @@ final class LaserEngineTests: XCTestCase {
 
     /// A started, armed engine at master 1 with `patch`, playing `scene` (nil: the plain Pulse scene).
     private func makeRig(patch: Patch? = nil, scene: CustomScene? = nil, playing: Bool = true) -> Rig {
-        let transport = FakeTransport()
+        let output = FakeOutput()
         let clock = ManualClock()
         let tempo = ManualTempo()
         let engine = LightEngine(
-            tempo: tempo, transport: transport, interfaces: { [Fixture.lan] }, library: library, clock: { clock.now },
+            tempo: tempo, output: output, library: library, clock: { clock.now },
             runsTimer: false)
         engine.start()
         engine.setPatch(patch ?? classicPatch())
         engine.setMaster(1)
-        engine.sync { transport.receive?(Fixture.pollReply(), .init(192, 168, 1, 50)) }
         if playing { engine.setScene(.pulse, look: scene ?? steady(red), immediate: true) } else { engine.stopNow() }
         engine.setArmed(true)
-        return Rig(engine: engine, transport: transport, clock: clock, tempo: tempo)
+        return Rig(engine: engine, output: output, clock: clock, tempo: tempo)
     }
 
     private func snapshot(_ rig: Rig) -> EngineSnapshot {
@@ -95,16 +94,16 @@ final class LaserEngineTests: XCTestCase {
         return state
     }
 
-    /// Runs one frame and returns the laser's 34 bytes from the Art-Net packet that frame sent.
+    /// Runs one frame and returns the laser's 34 bytes from the universe that frame sent.
     private func wire(_ rig: Rig, file: StaticString = #filePath, line: UInt = #line) -> [UInt8] {
-        let before = rig.engine.sync { rig.transport.dmxPackets.count }
+        let before = rig.engine.sync { rig.output.frames.count }
         rig.engine.stepForTesting()
-        let packets = rig.engine.sync { Array(rig.transport.dmxPackets.dropFirst(before)) }
+        let packets = rig.engine.sync { Array(rig.output.frames.dropFirst(before)) }
         guard let packet = packets.last else {
             XCTFail("the frame sent no DMX", file: file, line: line)
             return [UInt8](repeating: 255, count: LaserFixture.profile.footprint)
         }
-        return Array(packet.bytes.suffix(ArtNet.dmxSlots).prefix(LaserFixture.profile.footprint))
+        return Array(packet.bytes.suffix(DMX.slots).prefix(LaserFixture.profile.footprint))
     }
 
     /// Moves the music and the clock together (120 BPM: half a second per beat).
@@ -113,10 +112,9 @@ final class LaserEngineTests: XCTestCase {
         wait(rig, seconds: beats * 0.5)
     }
 
-    /// Lets time pass; the node answers a poll again, so it never goes stale during a long test.
+    /// Lets time pass.
     private func wait(_ rig: Rig, seconds: TimeInterval) {
         rig.clock.now += seconds
-        rig.engine.sync { rig.transport.receive?(Fixture.pollReply(), .init(192, 168, 1, 50)) }
     }
 
     private func look(_ controls: [Int: ControlSetting], gate: LaserGate = .always) -> LaserLook {
@@ -307,10 +305,10 @@ final class LaserEngineTests: XCTestCase {
     func testVisualChannelsEqualTheBytesSentAndAreEmptyForOtherFixtures() throws {
         let rig = makeRig()
         rig.engine.setLaserLook(LaserFixture.drop)
-        let before = rig.engine.sync { rig.transport.dmxPackets.count }
+        let before = rig.engine.sync { rig.output.frames.count }
         let state = snapshot(rig)
-        let packet = try XCTUnwrap(rig.engine.sync { Array(rig.transport.dmxPackets.dropFirst(before)) }.last)
-        let sent = Array(packet.bytes.suffix(ArtNet.dmxSlots).prefix(34))
+        let packet = try XCTUnwrap(rig.engine.sync { Array(rig.output.frames.dropFirst(before)) }.last)
+        let sent = Array(packet.bytes.suffix(DMX.slots).prefix(34))
         let laser = try XCTUnwrap(state.fixtures.first { $0.profileID == LaserFixture.profileID })
         XCTAssertEqual(laser.channels, sent, "the preview shows the bytes on the wire")
         XCTAssertEqual(laser.channels[0], 225)
@@ -344,10 +342,10 @@ final class LaserEngineTests: XCTestCase {
     }
 
     func testPreviewOnlyLightsNeverCarryControlBytes() {
-        let transport = FakeTransport()
+        let output = FakeOutput()
         let clock = ManualClock()
         let engine = LightEngine(
-            tempo: ManualTempo(), transport: transport, interfaces: { [Fixture.lan] }, library: library, clock: { clock.now },
+            tempo: ManualTempo(), output: output, library: library, clock: { clock.now },
             runsTimer: false)
         engine.setLaserLook(LaserFixture.drop)
         engine.setLaserBench([225, 1, 2, 3])

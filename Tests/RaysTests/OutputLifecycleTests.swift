@@ -5,21 +5,21 @@ import XCTest
 @testable import RaysEngine
 
 final class OutputLifecycleTests: XCTestCase {
-    private func rig(universes: [Int] = [0]) -> (LightEngine, FakeTransport, ManualClock) {
-        let transport = FakeTransport()
+    /// How long after a failed open the engine tries again, with a little to spare.
+    private let retry = FakeOutput().reopenInterval + 0.1
+
+    private func rig(universes: [Int] = [0]) -> (LightEngine, FakeOutput, ManualClock) {
+        let output = FakeOutput()
         let clock = ManualClock()
         let source = LocalTempoClock(bpm: 120, now: { clock.now })
-        let engine = LightEngine(
-            tempo: source, transport: transport, interfaces: { [Fixture.lan] },
-            clock: { clock.now }, runsTimer: false)
+        let engine = LightEngine(tempo: source, output: output, clock: { clock.now }, runsTimer: false)
         var patch = Patch(
             fixtures: universes.map {
                 .init(label: "Test U\($0)", profileID: "generic.rgb3", universe: $0, address: 1)
             })
         patch.setConfirmed(true, library: ProfileLibrary())
         engine.start(); engine.setPatch(patch); engine.setMaster(1)
-        engine.sync { transport.receive?(Fixture.pollReply(), .init(192, 168, 1, 50)) }
-        return (engine, transport, clock)
+        return (engine, output, clock)
     }
 
     private func state(_ engine: LightEngine) -> EngineSnapshot {
@@ -29,22 +29,24 @@ final class OutputLifecycleTests: XCTestCase {
         return snapshot
     }
 
+    private func isBlack(_ frame: FakeOutput.Frame?) -> Bool { frame?.bytes.allSatisfy { $0 == 0 } ?? false }
+
     func testDiagnosticUsesValidatedOutputAndAutomaticallyBlacksOut() {
-        let (engine, transport, clock) = rig()
+        let (engine, output, clock) = rig()
         engine.runDiagnostic(.init(1, 0, 0), duration: 5)
         let test = state(engine)
         XCTAssertTrue(test.armed)
         XCTAssertTrue(test.isTesting)
-        XCTAssertEqual(Array(transport.dmxPackets.last!.bytes[18..<21]), [255, 0, 0])
+        XCTAssertEqual(Array(output.frames.last!.bytes[0..<3]), [255, 0, 0])
         clock.now += 5.1
         let done = state(engine)
         XCTAssertFalse(done.armed)
         XCTAssertFalse(done.isTesting)
-        XCTAssertTrue(transport.dmxPackets.suffix(3).allSatisfy { $0.bytes[18...].allSatisfy { $0 == 0 } })
+        XCTAssertTrue(output.frames.suffix(3).allSatisfy(isBlack))
     }
 
     func testBlackoutImmediatelyCancelsDiagnostic() {
-        let (engine, transport, _) = rig()
+        let (engine, output, _) = rig()
         engine.runDiagnostic(.init(0, 1, 0))
         XCTAssertTrue(state(engine).isTesting)
         engine.setBlackout(true)
@@ -52,13 +54,13 @@ final class OutputLifecycleTests: XCTestCase {
         XCTAssertTrue(black.blackout)
         XCTAssertFalse(black.isTesting)
         XCTAssertFalse(black.armed, "Cancelling a diagnostic must preserve the original off state")
-        XCTAssertTrue(transport.dmxPackets.last!.bytes[18...].allSatisfy { $0 == 0 })
+        XCTAssertTrue(isBlack(output.frames.last))
         engine.setBlackout(false)
         XCTAssertFalse(state(engine).armed, "Clearing blackout must not arm a cancelled diagnostic")
     }
 
     func testDiagnosticIsIgnoredDuringBlackout() {
-        let (engine, transport, clock) = rig()
+        let (engine, output, clock) = rig()
         engine.setArmed(true)
         engine.setBlackout(true)
         XCTAssertTrue(state(engine).blackout)
@@ -66,165 +68,196 @@ final class OutputLifecycleTests: XCTestCase {
         let during = state(engine)
         XCTAssertTrue(during.blackout, "A diagnostic must never clear blackout")
         XCTAssertFalse(during.isTesting)
-        XCTAssertTrue(transport.dmxPackets.last!.bytes[18...].allSatisfy { $0 == 0 })
+        XCTAssertTrue(isBlack(output.frames.last))
         clock.now += 5.1
         let after = state(engine)
         XCTAssertTrue(after.blackout)
         XCTAssertTrue(after.armed, "The output the user turned on stays on, still blacked out")
-        XCTAssertTrue(transport.dmxPackets.last!.bytes[18...].allSatisfy { $0 == 0 })
+        XCTAssertTrue(isBlack(output.frames.last))
     }
 
     func testDiagnosticIsIgnoredDuringBlackoutWithOutputOff() {
-        let (engine, transport, _) = rig()
+        let (engine, output, _) = rig()
         engine.setBlackout(true)
-        let sentBefore = transport.dmxPackets.count
+        let sentBefore = output.frames.count
         engine.runDiagnostic(.init(1, 0, 0))
         let s = state(engine)
         XCTAssertTrue(s.blackout)
         XCTAssertFalse(s.armed, "A diagnostic during blackout must not arm the output")
         XCTAssertFalse(s.isTesting)
-        XCTAssertTrue(transport.dmxPackets.dropFirst(sentBefore).allSatisfy { $0.bytes[18...].allSatisfy { $0 == 0 } })
+        XCTAssertTrue(output.frames.dropFirst(sentBefore).allSatisfy(isBlack))
     }
 
-    func testStaleNodePausesAndAttemptsFinalZeroFrame() {
-        let (engine, transport, clock) = rig()
+    func testAnUnpluggedCablePausesTheOutputAndKeepsTheRequest() {
+        let (engine, output, clock) = rig()
         engine.setArmed(true)
         XCTAssertTrue(state(engine).armed)
-        clock.now += 11
+        engine.sync { output.unplug() }
         let lost = state(engine)
         XCTAssertFalse(lost.armed)
         XCTAssertTrue(lost.outputRequested, "A temporary outage must retain the user's output request")
-        XCTAssertEqual(lost.readiness, .noDevice)
-        XCTAssertTrue(transport.dmxPackets.last!.bytes[18...].allSatisfy { $0 == 0 })
+        XCTAssertEqual(lost.readiness, .outputUnavailable("Output closed"))
+        let paused = output.frames.count
+        clock.now += retry
+        let retried = state(engine)
+        XCTAssertEqual(retried.readiness, .outputUnavailable("No cable"), "the failed attempt to reopen says why")
+        XCTAssertTrue(retried.outputRequested)
+        XCTAssertEqual(output.frames.count, paused, "Nothing is sent while the cable is out")
     }
 
-    func testReturningNodeAutomaticallyResumesAtItsNewIP() {
-        let (engine, transport, clock) = rig()
+    func testAnOpenCableWithNowhereToSendPausesToo() {
+        let (engine, output, _) = rig()
         engine.setArmed(true)
         XCTAssertTrue(state(engine).isLive)
-        clock.now += 11
-        XCTAssertFalse(state(engine).isLive)
-        let pausedCount = transport.dmxPackets.count
-        _ = state(engine)
-        XCTAssertEqual(transport.dmxPackets.count, pausedCount, "No continuing DMX while disconnected")
-        let ip = IPv4Address(192, 168, 1, 75)
-        engine.sync { transport.receive?(Fixture.pollReply(ip: ip), ip) }
+        engine.sync { output.connected = false }
+        let lost = state(engine)
+        XCTAssertFalse(lost.armed)
+        XCTAssertTrue(lost.outputRequested)
+        XCTAssertEqual(lost.readiness, .noDevice)
+        engine.sync { output.connected = true }
         XCTAssertTrue(state(engine).isLive)
-        XCTAssertEqual(transport.dmxPackets.last?.to, ip)
+    }
+
+    func testAReturningCableResumesByItself() {
+        let (engine, output, clock) = rig()
+        engine.setArmed(true)
+        XCTAssertTrue(state(engine).isLive)
+        engine.sync { output.unplug() }
+        XCTAssertFalse(state(engine).isLive)
+        engine.sync { output.plugIn() }
+        clock.now += retry
+        XCTAssertTrue(state(engine).isLive)
+        XCTAssertFalse(isBlack(output.frames.last), "the show is back on the lights")
     }
 
     func testExplicitOffDuringOutageCancelsReconnection() {
-        let (engine, transport, clock) = rig()
+        let (engine, output, clock) = rig()
         engine.setArmed(true)
         XCTAssertTrue(state(engine).isLive)
-        clock.now += 11
+        engine.sync { output.unplug() }
         XCTAssertFalse(state(engine).armed)
         engine.setOutputRequested(false)
-        engine.sync { transport.receive?(Fixture.pollReply(), .init(192, 168, 1, 50)) }
-        let count = transport.dmxPackets.count
+        engine.sync { output.plugIn() }
+        clock.now += retry
+        let count = output.frames.count
         let off = state(engine)
         XCTAssertFalse(off.outputRequested)
         XCTAssertFalse(off.armed)
-        XCTAssertEqual(transport.dmxPackets.count, count)
+        XCTAssertEqual(output.frames.count, count)
     }
 
-    func testSavedRequestWaitsForDiscoveryWithoutNeedingAButton() {
-        let (engine, transport, clock) = rig()
-        clock.now += 11
+    func testSavedRequestWaitsForTheCableWithoutNeedingAButton() {
+        let (engine, output, clock) = rig()
+        engine.sync { output.unplug() }
         engine.setOutputRequested(true)
         let pending = state(engine)
         XCTAssertTrue(pending.outputRequested)
         XCTAssertFalse(pending.armed)
-        XCTAssertTrue(transport.dmxPackets.isEmpty)
-        engine.sync { transport.receive?(Fixture.pollReply(), .init(192, 168, 1, 50)) }
+        XCTAssertTrue(output.frames.isEmpty)
+        engine.sync { output.plugIn() }
+        clock.now += retry
         XCTAssertTrue(state(engine).isLive)
     }
 
-    func testUnrelatedNodeDoesNotResumeSelectedDevice() {
-        let (engine, transport, clock) = rig()
-        engine.setArmed(true)
-        _ = state(engine)
-        clock.now += 11
-        _ = state(engine)
-        engine.sync {
-            transport.receive?(Fixture.pollReply(ip: .init(192, 168, 1, 80), mac: [1, 2, 3, 4, 5, 6]), .init(192, 168, 1, 80))
-        }
-        XCTAssertFalse(state(engine).armed)
-        XCTAssertTrue(state(engine).outputRequested)
-    }
-
     func testReconnectionDoesNotClearBlackoutOrSendDiagnosticColor() {
-        let (engine, transport, clock) = rig()
+        let (engine, output, clock) = rig()
         engine.setArmed(true)
         engine.runDiagnostic(.init(1, 0, 0), duration: 10)
         XCTAssertTrue(state(engine).isTesting)
-        clock.now += 11
+        engine.sync { output.unplug() }
         _ = state(engine)
         engine.setBlackout(true)
-        engine.sync { transport.receive?(Fixture.pollReply(), .init(192, 168, 1, 50)) }
+        engine.sync { output.plugIn() }
+        clock.now += retry
         let resumed = state(engine)
         XCTAssertTrue(resumed.isLive)
         XCTAssertTrue(resumed.blackout)
         XCTAssertFalse(resumed.isTesting)
-        XCTAssertTrue(transport.dmxPackets.last!.bytes[18...].allSatisfy { $0 == 0 })
+        XCTAssertTrue(isBlack(output.frames.last))
     }
 
     func testPatchChangeCancelsPendingOutputRequest() {
-        let (engine, transport, clock) = rig()
+        let (engine, output, clock) = rig()
         engine.setArmed(true)
         _ = state(engine)
-        clock.now += 11
+        engine.sync { output.unplug() }
         _ = state(engine)
         engine.setPatch(.empty)
-        engine.sync { transport.receive?(Fixture.pollReply(), .init(192, 168, 1, 50)) }
-        let count = transport.dmxPackets.count
+        engine.sync { output.plugIn() }
+        clock.now += retry
+        let count = output.frames.count
         let off = state(engine)
         XCTAssertFalse(off.outputRequested)
         XCTAssertFalse(off.armed)
         XCTAssertEqual(off.readiness, .noPatch)
-        XCTAssertEqual(transport.dmxPackets.count, count)
+        XCTAssertEqual(output.frames.count, count)
     }
 
-    func testBindFailureRetriesWithoutBusyLoopAndRecovers() {
-        let (engine, transport, clock) = rig()
+    func testAFailedOpenRetriesWithoutBusyLoopAndRecovers() {
+        let (engine, output, clock) = rig()
         engine.shutdown()
-        engine.sync { transport.failBind = true }
+        engine.sync { output.refusal = "No cable" }
         engine.start()
         engine.setOutputRequested(true)
         let offline = state(engine)
         XCTAssertFalse(offline.armed)
-        XCTAssertNotNil(offline.network.socketError)
-        engine.sync { transport.failBind = false }
+        XCTAssertEqual(offline.output.openError, "No cable")
+        XCTAssertEqual(offline.output.diagnosis, ["No cable"], "Setup shows why")
+        let opens = engine.sync { output.opens }
+        engine.sync { output.refusal = nil }
         clock.now += 1
         _ = state(engine)
-        engine.sync { XCTAssertFalse(transport.isOpen, "Retry at most once per poll interval") }
-        clock.now += 2.1
+        engine.sync {
+            XCTAssertFalse(output.isOpen, "Retry at most once per reopen interval")
+            XCTAssertEqual(output.opens, opens)
+        }
+        clock.now += retry
         let recovered = state(engine)
-        engine.sync { XCTAssertTrue(transport.isOpen) }
-        XCTAssertNil(recovered.network.socketError)
+        engine.sync { XCTAssertTrue(output.isOpen) }
+        XCTAssertNil(recovered.output.openError)
         XCTAssertTrue(recovered.isLive)
     }
 
-    func testSleepWakeRetainsOutputIntentAndRediscovers() {
-        let (engine, transport, clock) = rig()
+    func testAFrameTheCableRefusesIsReportedAndOutputGoesOnWhenItTakesFramesAgain() {
+        let (engine, output, _) = rig()
         engine.setArmed(true)
         XCTAssertTrue(state(engine).isLive)
+        engine.sync { output.sendRefusal = "write failed" }
+        let failing = state(engine)
+        XCTAssertTrue(failing.armed)
+        XCTAssertFalse(failing.sending)
+        XCTAssertFalse(failing.isLive)
+        XCTAssertEqual(failing.output.sendError, "write failed")
+        engine.sync { output.sendRefusal = nil }
+        let back = state(engine)
+        XCTAssertTrue(back.isLive)
+        XCTAssertNil(back.output.sendError)
+    }
+
+    func testSleepClosesTheOutputAndWakeResumesIt() {
+        let (engine, output, clock) = rig()
+        engine.setArmed(true)
+        XCTAssertTrue(state(engine).isLive)
+        let before = engine.sync { output.frames.count }
         engine.suspend()
-        engine.sync { XCTAssertFalse(transport.isOpen) }
+        engine.sync {
+            XCTAssertFalse(output.isOpen)
+            XCTAssertTrue(output.frames.dropFirst(before).allSatisfy(isBlack), "the lights go dark before the Mac sleeps")
+            XCTAssertFalse(output.frames.dropFirst(before).isEmpty)
+        }
         clock.now += 30
         engine.resume()
-        XCTAssertFalse(state(engine).armed)
-        engine.sync { transport.receive?(Fixture.pollReply(), .init(192, 168, 1, 50)) }
-        XCTAssertTrue(state(engine).isLive)
+        XCTAssertTrue(state(engine).isLive, "the output the user turned on comes back by itself")
     }
 
     func testDiagnosticFromOffDoesNotCreateAReconnectionRequest() {
-        let (engine, transport, clock) = rig()
+        let (engine, output, clock) = rig()
         engine.runDiagnostic(.init(1, 0, 0))
         XCTAssertFalse(state(engine).outputRequested)
-        clock.now += 11
+        engine.sync { output.unplug() }
         _ = state(engine)
-        engine.sync { transport.receive?(Fixture.pollReply(), .init(192, 168, 1, 50)) }
+        engine.sync { output.plugIn() }
+        clock.now += retry
         XCTAssertFalse(state(engine).armed)
         XCTAssertFalse(state(engine).outputRequested)
     }
@@ -241,69 +274,62 @@ final class OutputLifecycleTests: XCTestCase {
         XCTAssertFalse(try JSONDecoder().decode(Preferences.self, from: JSONEncoder().encode(prefs)).outputEnabled)
     }
 
-    func testEveryPatchedUniverseMustBeSubscribed() {
-        let (engine, transport, clock) = rig(universes: [0, 1])
-        clock.now += 0.1
-        // Both bind pages now advertise only universe zero.
-        engine.sync { transport.receive?(Fixture.pollReply(swOut: [0], portTypes: [0x80]), .init(192, 168, 1, 50)) }
+    /// The cable carries one universe: lights patched on another keep the output off.
+    func testEveryPatchedUniverseMustBeOnTheOutput() throws {
+        let (engine, output, _) = rig(universes: [0, 1])
+        engine.sync { output.universes = [PortAddress(0)!] }
         engine.setArmed(true)
         let snapshot = state(engine)
         XCTAssertFalse(snapshot.armed)
         XCTAssertEqual(snapshot.readiness, .noMatchingUniverse)
-        XCTAssertTrue(transport.dmxPackets.isEmpty)
-    }
-
-    func testSACNConfiguredPortIsNotAnArtNetSubscriber() throws {
-        var bytes = Fixture.pollReply()
-        bytes[182] = 1  // GoodOutput bit0 means sACN conversion.
-        let reply = try ArtPollReply.parse(bytes)
-        XCTAssertEqual(reply.outputPorts.map(\.portAddress), [PortAddress(1)!])
+        XCTAssertTrue(output.frames.isEmpty)
     }
 }
 
 final class OutputSettingsTests: XCTestCase {
     /// Preferences without an `output` key (written before drivers could be chosen) get the
-    /// default settings. In this fork the default driver is the Open DMX cable, no longer Art-Net;
-    /// a file that names Art-Net keeps it.
+    /// default settings: the Open DMX cable. A file that names Art-Net, which is gone, loads as
+    /// the cable too, with the lights off.
     func testOldPreferencesGetTheDefaultOutputAndSettingsRoundTrip() throws {
         let old = #"{"master":0.4,"outputEnabled":true}"#
         let prefs = try JSONDecoder().decode(Preferences.self, from: Data(old.utf8))
         XCTAssertEqual(prefs.output.driverID, "opendmx")
         XCTAssertEqual(prefs.output, OutputSettings())
         let artNet = #"{"master":0.4,"outputEnabled":true,"output":{"driverID":"artnet","sacn":{},"dmxUSBPro":{}}}"#
-        let kept = try JSONDecoder().decode(Preferences.self, from: Data(artNet.utf8))
-        XCTAssertEqual(kept.output.driverID, "artnet")
-        XCTAssertEqual(try JSONDecoder().decode(Preferences.self, from: JSONEncoder().encode(kept)).output.driverID, "artnet")
+        let moved = try JSONDecoder().decode(Preferences.self, from: Data(artNet.utf8))
+        XCTAssertEqual(moved.output.driverID, "opendmx")
+        XCTAssertFalse(moved.outputEnabled)
+        XCTAssertEqual(moved.master, 0.4, "the rest of the file is kept")
+        XCTAssertEqual(try JSONDecoder().decode(Preferences.self, from: JSONEncoder().encode(moved)), moved)
         XCTAssertEqual(Preferences(), Preferences(), "defaults must stay comparable")
 
         var s = OutputSettings()
-        s.driverID = "artnet"
         s.openDMX.devicePath = "/dev/cu.usbserial-X"
         var p = Preferences(); p.output = s
         XCTAssertEqual(try JSONDecoder().decode(Preferences.self, from: JSONEncoder().encode(p)).output, s)
 
-        let partial = #"{"output":{"driverID":"artnet","openDMX":{"universe":"seven"}}}"#
+        let partial = #"{"output":{"driverID":"opendmx","openDMX":{"universe":"seven"}}}"#
         let q = try JSONDecoder().decode(Preferences.self, from: Data(partial.utf8))
-        XCTAssertEqual(q.output.driverID, "artnet")
+        XCTAssertEqual(q.output.driverID, "opendmx")
         XCTAssertNil(q.output.openDMX.universe, "an unreadable value falls back to the default")
         XCTAssertNil(q.output.openDMX.devicePath)
     }
 
-    func testRegistryFromSettingsBuildsEveryDriverAndUnknownFallsBackToArtNet() {
+    func testRegistryFromSettingsBuildsTheCableAlsoForAnUnknownID() {
         let r = OutputSettings().registry
-        XCTAssertEqual(Set(r.descriptors.map(\.id)), ["artnet", "opendmx"])
-        XCTAssertTrue(r.make(id: "opendmx", transport: FakeTransport(), interfaces: { [] }) is OpenDMXDriver)
-        XCTAssertEqual(r.descriptor(id: "opendmx")?.name, "Open DMX cable (FTDI)")
-        XCTAssertTrue(r.make(id: "nope", transport: FakeTransport(), interfaces: { [] }) is ArtNetController)
+        XCTAssertEqual(r.descriptors.map(\.id), ["opendmx"])
+        XCTAssertTrue(r.make(id: "opendmx") is OpenDMXDriver)
+        XCTAssertEqual(r.descriptor(id: "opendmx")?.name, "Open DMX cable")
+        XCTAssertTrue(r.make(id: "nope") is OpenDMXDriver)
     }
 
     /// Preferences written before the Open DMX driver existed still decode. They carry the
-    /// settings of the two drivers that are gone, which are read past and not written back.
+    /// settings of the drivers that are gone, which are read past and not written back.
     func testPreferencesFromBeforeOpenDMXStillDecode() throws {
         let old =
             #"{"output":{"driverID":"artnet","sacn":{"mode":"unicast","priority":120},"dmxUSBPro":{"devicePath":"/dev/cu.usbserial-X","universe":1}}}"#
         let prefs = try JSONDecoder().decode(Preferences.self, from: Data(old.utf8))
-        XCTAssertEqual(prefs.output.driverID, "artnet")
+        XCTAssertEqual(prefs.output.driverID, "opendmx")
         XCTAssertEqual(prefs.output.openDMX, OpenDMXDriver.Configuration(), "no key: the cable settings are the defaults")
 
         let saved = try JSONSerialization.jsonObject(with: JSONEncoder().encode(prefs.output)) as? [String: Any]
@@ -313,16 +339,15 @@ final class OutputSettingsTests: XCTestCase {
         XCTAssertEqual(try JSONDecoder().decode(OutputSettings.self, from: JSONEncoder().encode(prefs.output)), prefs.output)
     }
 
-    /// A driver id this build doesn't know (a newer or older build wrote it) is kept as it is
-    /// and the engine falls back to Art-Net; the rest of the file still decodes.
-    func testUnknownDriverIDStillDecodesAndFallsBackToArtNet() throws {
+    /// A driver id this build doesn't know (another build wrote it) is kept as it is and the
+    /// engine builds the cable for it; the rest of the file still decodes.
+    func testUnknownDriverIDStillDecodesAndFallsBackToTheCable() throws {
         let unknown = #"{"master":0.4,"output":{"driverID":"laserlink","openDMX":"nonsense"}}"#
         let prefs = try JSONDecoder().decode(Preferences.self, from: Data(unknown.utf8))
         XCTAssertEqual(prefs.master, 0.4)
         XCTAssertEqual(prefs.output.driverID, "laserlink")
         XCTAssertEqual(prefs.output.openDMX, OpenDMXDriver.Configuration(), "an unreadable value falls back to the defaults")
-        let driver = prefs.output.registry.make(id: prefs.output.driverID, transport: FakeTransport(), interfaces: { [] })
-        XCTAssertTrue(driver is ArtNetController)
+        XCTAssertTrue(prefs.output.registry.make(id: prefs.output.driverID) is OpenDMXDriver)
     }
 
     func testOpenDMXSettingsRoundTripAndConfigureTheDriver() throws {
@@ -334,7 +359,7 @@ final class OutputSettingsTests: XCTestCase {
         let decoded = try JSONDecoder().decode(Preferences.self, from: JSONEncoder().encode(p))
         XCTAssertEqual(decoded.output, s)
 
-        let driver = s.registry.make(id: s.driverID, transport: FakeTransport(), interfaces: { [] })
+        let driver = s.registry.make(id: s.driverID)
         let cable = try XCTUnwrap(driver as? OpenDMXDriver)
         XCTAssertEqual(cable.configuration, s.openDMX)
         XCTAssertFalse(cable.isOpen, "building a driver opens nothing")
@@ -346,24 +371,31 @@ final class OutputSettingsTests: XCTestCase {
         XCTAssertNil(q.output.openDMX.devicePath)
     }
 
-    func testSwitchingDriverDisarmsAndSendsBlackOnTheOldDriver() throws {
-        let t = FakeTransport()
+    /// Choosing another device rebuilds the driver: the lights go dark on the old one first, and
+    /// the new one never starts lit.
+    func testReplacingTheDriverDisarmsAndSendsBlackOnTheOldOne() throws {
+        let old = FakeOutput(), new = FakeOutput(id: "other")
         let clock = ManualClock()
-        let engine = LightEngine(
-            tempo: LocalTempoClock(), transport: t, interfaces: { [Fixture.lan] },
-            clock: { clock.now }, runsTimer: false)
-        engine.start()
-        XCTAssertEqual(engine.outputDriverID, "artnet")
-        // A driver of the test's own, so nothing here opens a serial device of this Mac.
-        let other = CoreOnlyDriver()
-        var registry = OutputSettings().registry
-        registry.register(.init(id: CoreOnlyDriver.id, name: "Core only") { _, _ in other })
-        engine.useOutputDriver(CoreOnlyDriver.id, registry: registry)
-        XCTAssertEqual(engine.outputDriverID, CoreOnlyDriver.id)
-        XCTAssertTrue(engine.sync { other.isOpen }, "the new driver is opened while the engine runs")
-        XCTAssertFalse(t.isOpen, "and the old one is closed")
-        engine.useOutputDriver("artnet", registry: OutputSettings().registry)
-        XCTAssertEqual(engine.outputDriverID, "artnet")
-        engine.stop()
+        let engine = LightEngine(tempo: LocalTempoClock(), output: old, clock: { clock.now }, runsTimer: false)
+        var patch = Patch(fixtures: [.init(label: "Test", profileID: "generic.rgb3", universe: 0, address: 1)])
+        patch.setConfirmed(true, library: ProfileLibrary())
+        var snapshot = EngineSnapshot()
+        engine.onSnapshot = { snapshot = $0 }
+        engine.start(); engine.setPatch(patch); engine.setMaster(1)
+        engine.setArmed(true)
+        engine.stepForTesting()
+        XCTAssertTrue(snapshot.isLive)
+        XCTAssertEqual(engine.outputDriverID, "fake")
+
+        engine.useOutputDriver(new.driverID, registry: new.registry)
+        XCTAssertEqual(engine.outputDriverID, "other")
+        engine.stepForTesting()
+        XCTAssertTrue(old.frames.suffix(3).allSatisfy { $0.bytes.allSatisfy { $0 == 0 } }, "the old driver ends on black")
+        XCTAssertFalse(old.isOpen, "and is closed")
+        XCTAssertTrue(new.isOpen, "the new driver is opened while the engine runs")
+        XCTAssertFalse(snapshot.armed)
+        XCTAssertFalse(snapshot.outputRequested, "the lights stay off until they are turned on again")
+        XCTAssertTrue(new.frames.isEmpty)
+        engine.shutdown()
     }
 }

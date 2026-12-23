@@ -9,7 +9,7 @@ public enum SetupStep: Int, CaseIterable, Identifiable, Sendable {
 
 /// Which Setup steps are done, for the tab dots and the tab Setup opens on.
 public struct SetupProgress: Equatable, Sendable {
-    /// A DMX interface is selected and answering (or, without discovery, configured).
+    /// The DMX cable is open and has a universe to send.
     public var outputReady: Bool
     /// The saved patch has lights and is confirmed.
     public var lightsReady: Bool
@@ -19,9 +19,8 @@ public struct SetupProgress: Equatable, Sendable {
         self.lightsReady = lightsReady
     }
 
-    public init(network: NetworkStatus, lightsReady: Bool) {
-        let target = network.target.map { !$0.verified || $0.fresh } ?? false
-        self.init(outputReady: target && network.socketError == nil, lightsReady: lightsReady)
+    public init(output: OutputStatus, lightsReady: Bool) {
+        self.init(outputReady: output.target != nil && output.openError == nil, lightsReady: lightsReady)
     }
 
     /// nil for steps that have nothing to complete: the controller (the Stream Deck and the beat

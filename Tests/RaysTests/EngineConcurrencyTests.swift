@@ -21,12 +21,12 @@ final class Locked<Value>: @unchecked Sendable {
 
 /// Threading contracts of the engine's public callbacks.
 final class EngineConcurrencyTests: XCTestCase {
-    /// The app sets the handlers on the main thread while the engine reads them on its queue for
-    /// every frame. Swapping them while frames run is safe and takes effect on the next frame.
+    /// The app sets the handler on the main thread while the engine reads it on its queue for
+    /// every frame. Swapping it while frames run is safe and takes effect on the next frame.
     func testHandlersCanBeReplacedFromAnotherThreadWhileFramesRun() {
         let clock = ManualClock()
         let engine = LightEngine(
-            tempo: LocalTempoClock(bpm: 120, now: { clock.now }), transport: FakeTransport(), interfaces: { [] },
+            tempo: LocalTempoClock(bpm: 120, now: { clock.now }), output: FakeOutput(),
             clock: { clock.now }, runsTimer: false)
         engine.start()
         let early = Locked(0)
@@ -34,7 +34,6 @@ final class EngineConcurrencyTests: XCTestCase {
             for _ in 0..<300 {
                 if worker == 0 {
                     engine.onSnapshot = { _ in early.withValue { $0 += 1 } }
-                    engine.onPreferredNodeChanged = { _ in }
                 } else {
                     engine.stepForTesting()
                 }
@@ -60,10 +59,10 @@ final class EngineConcurrencyTests: XCTestCase {
         let built = Locked<[String]>([])
         let queue = DispatchQueue(label: "test.registries")
         queue.sync {
-            let driver = outputs.make(transport: FakeTransport(), interfaces: { [] })
+            let driver = outputs.make()
             let source = tempos.make(id: "second-clock", bpm: 100)
             built.withValue { $0 = [driver.driverID, String(describing: type(of: source))] }
         }
-        XCTAssertEqual(built.current, [ArtNetController.driverID, "LocalTempoClock"])
+        XCTAssertEqual(built.current, [OpenDMXDriver.driverID, "LocalTempoClock"])
     }
 }

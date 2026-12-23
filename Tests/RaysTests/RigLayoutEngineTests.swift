@@ -43,16 +43,15 @@ final class RigLayoutEngineTests: XCTestCase {
         return CustomScene(name: "Chase", base: .ambra, colors: [red, red, red], program: SceneProgram(tracks: [track]))
     }
 
-    func makeEngine() -> (LightEngine, FakeTransport, ManualClock) {
-        let transport = FakeTransport()
+    func makeEngine() -> (LightEngine, FakeOutput, ManualClock) {
+        let output = FakeOutput()
         let clock = ManualClock()
         let engine = LightEngine(
-            tempo: LocalTempoClock(bpm: 120, now: { clock.now }), transport: transport, interfaces: { [Fixture.lan] },
+            tempo: LocalTempoClock(bpm: 120, now: { clock.now }), output: output,
             clock: { clock.now }, runsTimer: false)
         engine.start()
         engine.setMaster(1)
-        engine.sync { transport.receive?(Fixture.pollReply(), .init(192, 168, 1, 50)) }
-        return (engine, transport, clock)
+        return (engine, output, clock)
     }
 
     func snapshot(_ engine: LightEngine) -> EngineSnapshot {
@@ -324,7 +323,7 @@ final class RigLayoutEngineTests: XCTestCase {
         let ignored = profile.channels.indices.filter { profile.channels[$0].kind == .ignore }
         XCTAssertFalse(ignored.isEmpty)
         for xs in Self.layouts {
-            let (engine, transport, clock) = makeEngine()
+            let (engine, output, clock) = makeEngine()
             let p = patch(xs)
             engine.setPatch(p)
             engine.setArmed(true)
@@ -340,26 +339,23 @@ final class RigLayoutEngineTests: XCTestCase {
                 }
             }
             XCTAssertTrue(lit, "\(xs.count) groups light up")
-            let packets = engine.sync { transport.dmxPackets }
+            let packets = engine.sync { output.frames }
             XCTAssertFalse(packets.isEmpty)
-            let header = ArtNet.dmxPacketLength - ArtNet.dmxSlots
             for packet in packets {
-                let data = Array(packet.bytes.dropFirst(header))
+                let data = packet.bytes
                 for fixture in p.fixtures {
                     for offset in ignored {
                         XCTAssertEqual(data[fixture.address - 1 + offset], 0, "\(xs.count) groups: strobe/program channel moved")
                     }
                 }
             }
-            // The node answers polls again (seconds of show have passed), so output is still going.
-            engine.sync { transport.receive?(Fixture.pollReply(), .init(192, 168, 1, 50)) }
-            let before = engine.sync { transport.dmxPackets.count }
+            let before = engine.sync { output.frames.count }
             engine.setBlackout(true)
             clock.now += 1 / 30
             XCTAssertTrue(snapshot(engine).fixtures.allSatisfy(\.isDark), "\(xs.count) groups: blackout")
-            let black = engine.sync { Array(transport.dmxPackets.dropFirst(before)) }
+            let black = engine.sync { Array(output.frames.dropFirst(before)) }
             XCTAssertFalse(black.isEmpty)
-            let zeroed = black.allSatisfy { $0.bytes.dropFirst(header).allSatisfy { $0 == 0 } }
+            let zeroed = black.allSatisfy { $0.bytes.allSatisfy { $0 == 0 } }
             XCTAssertTrue(zeroed, "\(xs.count) groups: blackout zeroes everything")
         }
     }

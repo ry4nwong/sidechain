@@ -4,7 +4,18 @@ import RaysEngine
 
 private let note = Font.system(size: 11.5)
 
-/// Output protocol choice. Art-Net stays the default; its node list and cable helper follow below.
+/// The DMX output tab: the cable, then the Bluetooth light.
+struct OutputSetup: View {
+    var body: some View {
+        SetupSections {
+            OutputDriverSetup()
+            SectionRule()
+            BluetoothLightSetup()
+        }
+    }
+}
+
+/// The USB to DMX cable: which device and which universe of the patch it sends.
 struct OutputDriverSetup: View {
     @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var live: LiveState
@@ -14,7 +25,7 @@ struct OutputDriverSetup: View {
         OutputDriverPanel(
             output: model.prefs.output,
             devices: devices,
-            diagnosis: live.snapshot.network.diagnosis,
+            diagnosis: live.snapshot.output.diagnosis,
             setOutput: { model.setOutput($0) },
             refreshDevices: { devices = OpenDMX.candidateDevices() }
         )
@@ -22,8 +33,8 @@ struct OutputDriverSetup: View {
     }
 }
 
-/// The output block, drawn from plain values: the protocol, its few controls, one line of what it
-/// is for, and the long explanation closed under "More info".
+/// The output block, drawn from plain values: one line of what the cable is, its two controls,
+/// what the driver reports, and the long explanation closed under "More info".
 struct OutputDriverPanel: View {
     let output: OutputSettings
     /// Serial devices found on this Mac.
@@ -43,55 +54,28 @@ struct OutputDriverPanel: View {
             SectionLabel("DMX output")
         } content: {
             Group {
-                SegmentedChoice(
-                    options: [ArtNetController.driverID, OpenDMXDriver.driverID],
-                    selection: Binding(get: { output.driverID }, set: { id in update { $0.driverID = id } })
-                ) { id in
-                    switch id {
-                    case OpenDMXDriver.driverID: return String(localized: "Open DMX cable")
-                    default: return "Art-Net"
-                    }
-                }
-                .frame(width: 250)
-                .help("Changing protocol turns the output off: turn it back on when you're ready.")
-                switch output.driverID {
-                case OpenDMXDriver.driverID: openDMX
-                default: summary("Art-Net to an ENTTEC ODE MK3 or other Art-Net nodes, with automatic discovery.")
-                }
-                ForEach(diagnosis.filter { _ in output.driverID != ArtNetController.driverID }, id: \.self) { line in
+                summary("A USB to DMX cable without its own processor (an \"Open DMX\" cable), such as the DSD TECH SH-RS09B.")
+                serialControls(
+                    path: output.openDMX.devicePath, universe: output.openDMX.universe,
+                    setPath: { path in update { $0.openDMX.devicePath = path } },
+                    setUniverse: { universe in update { $0.openDMX.universe = universe } })
+                ForEach(diagnosis, id: \.self) { line in
                     Text(line).font(note).foregroundStyle(Theme.secondary).fixedSize(horizontal: false, vertical: true)
+                }
+                MoreInfo {
+                    Text(
+                        "The cable shows up on the Mac as a serial device (/dev/cu.usbserial-…) through macOS's own FTDI driver. The Mac makes the DMX signal itself: from the first time the lights are turned on, the cable keeps sending the last frame for as long as RAYS is open (black while the lights are off). Before that, and when RAYS quits, the line is silent and each fixture does whatever it does without DMX."
+                    )
+                    Text("Choosing another device or universe turns the lights off: turn them back on when you're ready.")
                 }
             }
         }
     }
 
-    /// One line under the protocol: what it is for.
+    /// One line under the title: what the cable is.
     private func summary(_ text: String.LocalizationValue) -> some View {
         Text(String(localized: text)).font(.system(size: 12)).foregroundStyle(Theme.secondary)
             .fixedSize(horizontal: false, vertical: true)
-    }
-
-    /// One line of caution, where the output has not been proven on hardware.
-    private func caution(_ text: String.LocalizationValue) -> some View {
-        Label(String(localized: text), systemImage: "exclamationmark.triangle")
-            .font(note).foregroundStyle(Theme.warn).fixedSize(horizontal: false, vertical: true)
-    }
-
-    @ViewBuilder private var openDMX: some View {
-        summary("For a USB to DMX cable without its own processor, such as the DSD TECH SH-RS09B or the ENTTEC Open DMX USB.")
-        serialControls(
-            path: output.openDMX.devicePath, universe: output.openDMX.universe,
-            setPath: { path in update { $0.openDMX.devicePath = path } },
-            setUniverse: { universe in update { $0.openDMX.universe = universe } })
-        caution("Experimental: not yet tested on a real cable, so lights may flicker or not respond.")
-        MoreInfo {
-            Text(
-                "Open DMX cables (ENTTEC Open DMX USB, DSD TECH SH-RS09B and other FTDI cables without a processor) through macOS's FTDI serial driver. The Mac makes the DMX signal itself: from the first time the output is turned on, the cable keeps sending the last frame for as long as RAYS is open (black while the output is off). Before that, and when RAYS quits, the line is silent and each fixture does whatever it does without DMX."
-            )
-            Text(
-                "Experimental: written from the DMX512 standard and not yet tested on hardware. The timing of the signal depends on macOS's FTDI driver, so lights may flicker or not respond."
-            )
-        }
     }
 
     /// The device (a /dev/cu.usbserial-* port) and the universe it sends.
@@ -121,7 +105,7 @@ struct OutputDriverPanel: View {
                     options: [-1, 0, 1],
                     selection: Binding(get: { universe ?? -1 }, set: { u in setUniverse(u < 0 ? nil : u) }),
                     label: { u in
-                        u < 0 ? String(localized: "The patch's lowest") : String(localized: "Art-Net universe \(String(describing: u))")
+                        u < 0 ? String(localized: "The patch's lowest") : String(localized: "Universe \(String(describing: u))")
                     },
                     title: String(localized: "Patch universe")
                 )

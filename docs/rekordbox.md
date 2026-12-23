@@ -223,7 +223,7 @@ it is. RAYS does not switch to Listen by itself: choose Listen in Setup if you n
   **Hold still when the music stops** belongs to Listen and does nothing here.
 - **It follows the master deck only**, whichever of the four decks that is. What the other decks play
   during a mix is not seen. Decks 3 and 4 are read at the places rekordbox keeps them next to decks 1
-  and 2; they have not been checked on a real setup yet.
+  and 2, and worked on a four-channel controller.
 - **A build as full as its drop reads as a Drop.** On one test track RAYS starts the Drop at 0:53
   where the real one is at 1:19. There is no special rule for such tracks. A track with the same full
   sound from start to end reads as one long Drop.
