@@ -57,7 +57,6 @@ struct ContentView: View {
         return VStack(spacing: 0) {
             VStack(spacing: gap) {
                 TopBar()
-                if layoutStore.editing { LayoutEditBar() }
             }
             .padding([.horizontal, .top], edge)
             GeometryReader { room in
