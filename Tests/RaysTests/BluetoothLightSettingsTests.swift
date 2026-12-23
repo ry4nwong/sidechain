@@ -50,7 +50,7 @@ final class BluetoothLightSettingsTests: XCTestCase {
         let data = try JSONEncoder().encode(p)
         let written = Set(try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any]).keys)
         let expected: Set<String> = [
-            "scene", "master", "energy", "subdivision", "startStopSync", "beatSource", "xdjDeck", "outputEnabled", "blackout",
+            "scene", "master", "energy", "subdivision", "startStopSync", "beatSource", "outputEnabled", "blackout",
             "output", "audioDeviceUID", "audioChannel", "audioOffsetMs", "audioEnergyAmount",
         ]
         XCTAssertEqual(written, expected, "a Bluetooth light that was never touched is not written")
@@ -78,7 +78,8 @@ final class BluetoothLightSettingsTests: XCTestCase {
         let written = Set(try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any]).keys)
         let source = Set(try XCTUnwrap(JSONSerialization.jsonObject(with: Data(old.utf8)) as? [String: Any]).keys)
         // Thresholds saved as `autoThresholds` were on another scale: that key is left behind.
-        XCTAssertEqual(written, source.subtracting(["autoThresholds"]), "exactly the keys the file had")
+        // So is `xdjDeck`, which belonged to the Pro DJ Link source.
+        XCTAssertEqual(written, source.subtracting(["autoThresholds", "xdjDeck"]), "the other keys the file had, and no new one")
         XCTAssertFalse(written.contains("bluetoothLight"))
         XCTAssertEqual(try JSONDecoder().decode(Preferences.self, from: data), p)
     }

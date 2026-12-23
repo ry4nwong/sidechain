@@ -1,7 +1,7 @@
 # Releasing RAYS
 
 A release is a tag. Pushing `vX.Y.Z` runs [`release.yml`](../.github/workflows/release.yml): it tests,
-builds `RAYS.app` with the Pro DJ Link helper, signs it, notarizes it when the signing secrets exist,
+builds `RAYS.app`, signs it, notarizes it when the signing secrets exist,
 attests the zip's provenance and publishes the GitHub release.
 
 ```sh
@@ -15,7 +15,7 @@ use it to check signing and notarization after changing them.
 ## Developer ID signing and notarization
 
 Without these secrets the app is signed ad hoc and macOS asks users to approve it the first time.
-With them, every Mach-O file is signed with the Developer ID and the hardened runtime, the app is
+With them, the app is signed with the Developer ID and the hardened runtime, it is
 notarized with `notarytool` and the ticket is stapled, so it opens with a double click.
 
 Repository secrets (Settings → Secrets and variables → Actions), set by the maintainer only:
@@ -32,9 +32,7 @@ The certificate is imported into a temporary keychain that is deleted at the end
 key file is deleted right after notarization. Locally, `RAYS_SIGN_IDENTITY="Developer ID Application: …"
 Scripts/build-app.sh` produces the same signed bundle from your own keychain.
 
-The Pro DJ Link helper is a Java runtime, so it is signed with the entitlements in
-[`Scripts/entitlements/beatlink-helper.entitlements`](../Scripts/entitlements/beatlink-helper.entitlements)
-(JIT and unsigned executable memory). The RAYS executable itself is signed with one entitlement,
+The RAYS executable is signed with one entitlement,
 `com.apple.security.cs.debugger`, in
 [`Scripts/entitlements/rays.entitlements`](../Scripts/entitlements/rays.entitlements): the
 [rekordbox beat source](rekordbox.md) reads rekordbox's memory, and macOS allows that only with it.

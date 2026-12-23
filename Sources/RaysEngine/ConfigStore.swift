@@ -53,16 +53,16 @@ public struct OutputSettings: Codable, Equatable, Sendable {
     }
 }
 
-/// Ableton Link is always active. Auto/xdj adds the bundled Beat Link master follower;
+/// Ableton Link is always active: `link` follows the Link session and nothing else;
 /// midiClock follows MIDI beat clock from any MIDI input (off unless chosen);
 /// audio ("Listen") follows the music this Mac plays to an audio output: the beat source of a
 /// fresh install (`Preferences.beatSource`), and what a missing or unknown saved value becomes;
 /// rekordbox: the tempo, the beat and the part of the track come from rekordbox running on this Mac.
+///
+/// Files saved by older builds may name a source that no longer exists ("auto" and "xdj", which
+/// followed a Pro DJ Link console): like every unknown value, it loads as Listen.
 public enum BeatSource: String, Codable, CaseIterable, Sendable {
-    case auto, link, xdj, midiClock, audio, rekordbox
-
-    /// Sources that run the Pro DJ Link (Beat Link) listener.
-    public var usesProDJLink: Bool { self == .auto || self == .xdj }
+    case link, midiClock, audio, rekordbox
 }
 
 /// User preferences. Persist the user's output intent, never transient connection/diagnostic state.
@@ -76,9 +76,8 @@ public struct Preferences: Codable, Equatable, Sendable {
     public var manualIP: String?
     public var startStopSync = false
     /// Fresh installs listen to the music (rekordbox with a controller sends no tempo). A saved
-    /// source is kept, "auto" included: the value is always written.
+    /// source is kept: the value is always written.
     public var beatSource: BeatSource = .audio
-    public var xdjDeck = 0
     /// Restore output after discovery on launch. Old preferences remain preview-only until enabled.
     public var outputEnabled = false
     public var blackout = false
@@ -197,9 +196,10 @@ public struct Preferences: Codable, Equatable, Sendable {
     public init() {}
 
     /// Listed by hand because the `stored…` values are saved under the names of their public
-    /// properties. A value without a case here would be neither saved nor loaded.
+    /// properties. A value without a case here would be neither saved nor loaded: `xdjDeck`, which
+    /// older builds wrote for the Pro DJ Link source, is one of those on purpose.
     enum CodingKeys: String, CodingKey {
-        case scene, master, energy, subdivision, preferredNodeIdentity, manualIP, startStopSync, beatSource, xdjDeck
+        case scene, master, energy, subdivision, preferredNodeIdentity, manualIP, startStopSync, beatSource
         case outputEnabled, blackout, output, audioDeviceUID
         case storedAudioChannel = "audioChannel"
         case storedAudioOffsetMs = "audioOffsetMs"
@@ -226,8 +226,6 @@ public struct Preferences: Codable, Equatable, Sendable {
         manualIP = try? c.decodeIfPresent(String.self, forKey: .manualIP)
         startStopSync = (try? c.decodeIfPresent(Bool.self, forKey: .startStopSync)) ?? d.startStopSync
         beatSource = (try? c.decodeIfPresent(BeatSource.self, forKey: .beatSource)) ?? d.beatSource
-        let deck = (try? c.decodeIfPresent(Int.self, forKey: .xdjDeck)) ?? d.xdjDeck
-        xdjDeck = (0...4).contains(deck) ? deck : d.xdjDeck
         outputEnabled = (try? c.decodeIfPresent(Bool.self, forKey: .outputEnabled)) ?? d.outputEnabled
         blackout = (try? c.decodeIfPresent(Bool.self, forKey: .blackout)) ?? d.blackout
         output = (try? c.decodeIfPresent(OutputSettings.self, forKey: .output)) ?? d.output

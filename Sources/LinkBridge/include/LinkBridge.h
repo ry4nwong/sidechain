@@ -38,7 +38,7 @@ LSLinkState ls_link_capture(const LSLink *link, double quantum);
 /// Commits a tempo change to the session. Only call on explicit user action.
 void ls_link_set_tempo(LSLink *link, double bpm);
 
-/// Follows an external beat (the console's master deck or MIDI Clock): sets the
+/// Follows an external beat (MIDI Clock): sets the
 /// tempo and moves the timeline so that the nearest beat with `beatInBar` (0..3)
 /// falls on "now". Uses the SDK's forceBeatAtTime (external clock bridging), so
 /// Link peers are moved too: only call it for a beat source the user chose.

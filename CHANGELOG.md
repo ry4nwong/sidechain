@@ -39,6 +39,9 @@ project uses [Semantic Versioning](https://semver.org/).
 - Setup is laid out as flat sections with the same gap on every tab, parted by a thin line; only a form that opens inside a section (adding lights, assigning MIDI controls) is drawn as a card. Auto has its own section under Beat source.
 - Setup has its own switches, buttons, dropdowns and text fields in the app's colours instead of the system ones. In **DMX output** each output shows one line of what it is for, with the long explanation under **More info**; the Bluetooth light is switched on beside its title, names the light it copies (a choice appears only when there is more than one), and tests with three colour buttons. In **Lights** the list of lights comes first, the form that adds lights opens with **Add light**, and the confirmation reads **I've set the mode and address on each light to match this list**. In **Controller** the Stream Deck is switched on beside its title, the thresholds of Auto are dragged on the loudness meter itself, **Lights earlier / later** is now **Light timing** and **Music drives Energy** is now **Energy boost**, and the explanations of Listen and Auto are under **More info**. The Xone:K2 panel, its on-screen guide and its layout choice are gone from Setup: MIDI controllers have one block, last on the tab, and the list that assigns controls opens with **Assign controls**.
 
+### Removed
+- Pro DJ Link / CDJ support and its bundled Beat Link helper are gone: the **Automatic** and **Console** beat sources, the deck choice and the Java helper that the build used to bundle. A saved "Automatic" or "Console" source now loads as **Listen**; the rest of the preferences is kept.
+
 ### Fixed
 - Restart now (language setting) reopens RAYS reliably: the new copy waits for the old one to quit instead of handing control back to it.
 - Section titles (Shortcuts, Tempo, Scenes…) are now translated like the rest of the interface.

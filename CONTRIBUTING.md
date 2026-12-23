@@ -18,7 +18,7 @@ a fixture profile, a controller layout, a translation, a bug report, a scene ide
 ```sh
 git clone --recursive https://github.com/gasparoff/rays.git
 cd rays
-make bootstrap   # Ableton Link submodule + Beat Link helper
+make bootstrap   # Ableton Link submodule
 make test
 make build       # dist/RAYS.app
 ```

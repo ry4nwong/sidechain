@@ -43,8 +43,7 @@ jobs:
         run: Scripts/coverage-summary.sh
 
   app:
-    # Builds RAYS.app without the Beat Link helper so every change yields a runnable app.
-    # Download it from the run's Artifacts (Pro DJ Link is disabled in this build).
+    # Builds RAYS.app so every change yields a runnable app. Download it from the run's Artifacts.
     runs-on: macos-15
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0

@@ -247,7 +247,7 @@ private struct EditorTempoBadge: View {
     @ObservedObject var state: LiveState
     var body: some View {
         let t = state.snapshot.tempo
-        let source = t.peers > 0 ? "Link · \(t.peers)" : (t.externalClock ? "Console" : String(localized: "Internal"))
+        let source = t.peers > 0 ? "Link · \(t.peers)" : (t.externalClock ? String(localized: "Music") : String(localized: "Internal"))
         HStack(spacing: 6) {
             Text(String(format: "%.1f BPM", t.bpm)).font(.system(size: 13.5, weight: .medium).monospacedDigit())
             Text("·").foregroundStyle(Theme.tertiary)

@@ -1,7 +1,7 @@
 # RAYS user guide
 
 RAYS plays lighting choreographies on real DMX fixtures, in time with the music. It takes the tempo
-and the downbeat from Ableton Link, Pioneer Pro DJ Link or MIDI Clock, and sends DMX over Art-Net,
+and the downbeat from Ableton Link or MIDI Clock, and sends DMX over Art-Net,
 sACN or a USB DMX interface. This guide takes you from a fresh install to a show.
 
 - [Install](#install)
@@ -24,13 +24,13 @@ Download `RAYS-<version>-macOS-arm64.zip` from the
 Applications. RAYS needs macOS 14 or later on Apple silicon.
 
 From 0.2.0 releases are signed with a Developer ID and notarized by Apple: RAYS opens with a double
-click, and Pro DJ Link is built in, with nothing else to install. With 0.1.0, which is not notarized,
+click. With 0.1.0, which is not notarized,
 macOS says it can't check the app: open System Settings → Privacy & Security once and click
 **Open Anyway**. You can check any download against its SHA-256 file and build attestation, as
 described in [SECURITY.md](../SECURITY.md).
 
-The first time RAYS looks for lights or consoles, macOS asks for permission to use the **local network**.
-Allow it: Art-Net, sACN, Pro DJ Link and Ableton Link all need it.
+The first time RAYS looks for lights, macOS asks for permission to use the **local network**.
+Allow it: Art-Net, sACN and Ableton Link all need it.
 
 To build from source instead, see the [Quick start](../README.md#quick-start).
 
@@ -111,12 +111,8 @@ them. Support for any number of groups placed freely on the stage is being built
 
 Open **Setup → Controller** and choose the **Beat source**:
 
-- **Automatic**: RAYS joins the **Ableton Link** session (Traktor, rekordbox, djay,
-  Ableton Live, Serato and many more) and, if it finds Pioneer CDJ/XDJ consoles on the network, follows
-  the master deck over Pro DJ Link through the bundled Beat Link helper. **Auto master** follows
-  whichever deck is master; you can pin **Deck 1** or **Deck 2** instead.
-- **Link only**: Ableton Link without the console connection.
-- **Console**: Pro DJ Link only.
+- **Link only**: RAYS joins the **Ableton Link** session (Traktor, rekordbox, djay,
+  Ableton Live, Serato and many more) and follows its tempo.
 - **MIDI Clock** (experimental): RAYS listens to MIDI Clock on every MIDI input; Start marks the first
   beat of the bar.
 - **Listen** (default): RAYS follows the music this Mac plays. See below.
@@ -418,10 +414,6 @@ profile, or two fixtures overlap. Run the 5-second test on each light.
 
 **No node is found.** Discovery uses broadcast: some managed networks block it. Use **Use manual IP**,
 or connect the Mac directly to the node.
-
-**Pro DJ Link sees no console.** Mac and consoles must be on the same network (a switch is enough).
-Close other apps that use Pro DJ Link ports, such as Beat Link Trigger or rekordbox's Link features;
-RAYS reports a port conflict. Only builds made from source without the Beat Link helper lack Pro DJ Link.
 
 **The lights are a beat late or early.** Press **R** on the downbeat. If they are consistently late,
 check the latency compensation of your DJ software's Link settings.

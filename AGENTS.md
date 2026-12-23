@@ -6,12 +6,12 @@ coding agents (Claude Code, Codex, Copilot…) working in this repository.
 ## Build and test
 
 ```sh
-make bootstrap   # once: Ableton Link submodule + Beat Link helper
+make bootstrap   # once: Ableton Link submodule
 make test        # must pass before every commit
 make lint        # swift-format, on files you touched
 ```
 
-The library modules build and test without hardware. Only `Scripts/build-app.sh` needs the Beat Link helper.
+The library modules build and test without hardware.
 
 ## Layout
 
@@ -32,5 +32,5 @@ The library modules build and test without hardware. Only `Scripts/build-app.sh`
 - The 30 Hz engine path must not block, allocate needlessly or touch UI.
 - Library modules build with strict concurrency; CI fails on any warning from them. No blanket `@unchecked Sendable` or `nonisolated(unsafe)`: document the owning queue or lock.
 - English for identifiers, comments, docs. User-facing strings are localizable.
-- Never commit build products, `Research/`, `Vendor/BeatLinkHelper/`, manuals or third-party images.
+- Never commit build products, `Research/`, manuals or third-party images.
 - New third-party code or data: add it to `THIRD_PARTY_NOTICES.md` with its license.

@@ -35,8 +35,8 @@ void followBeatAt(LSLink &link, double bpm, int beatInBar, std::chrono::microsec
   session.setTempo(std::clamp(bpm, 20.0, 999.0), time);
   const double beat = session.beatAtTime(time, quantum);
   const double target = std::round((beat - beatInBar) / quantum) * quantum + beatInBar;
-  // This is only fed by a fresh external beat source chosen by the user (the
-  // console's master deck, MIDI Clock, or the music heard by "Listen"). External
+  // This is only fed by a fresh external beat source chosen by the user (MIDI
+  // Clock, the music heard by "Listen", or rekordbox's master deck). External
   // clock bridging is the documented use of forceBeatAtTime; requestBeatAtTime
   // would not align peers already in Link.
   session.forceBeatAtTime(target, time, quantum);

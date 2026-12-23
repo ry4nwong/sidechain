@@ -55,7 +55,6 @@ final class AppModel: ObservableObject {
     let streamDeck = StreamDeckService()
     /// The LED controller that mirrors one patched light over Bluetooth (see `AppModel+BluetoothLight.swift`).
     let bluetoothLight = BluetoothLightService()
-    let xdj = XDJBeatListener()
     let midiClock = MIDIClockListener()
     /// "Listen": hears the music this Mac plays (only while that beat source is chosen) and sends
     /// its beats to the Link timeline.
@@ -149,7 +148,6 @@ final class AppModel: ObservableObject {
 
         usingDefaultPatch = launch.unsaved
         let link = self.link
-        xdj.onBeat = { beat in link.followBeat(bpm: beat.bpm, beatInBar: beat.beatWithinBar) }
         midiClock.onBeat = { bpm, beatInBar in link.followBeat(bpm: bpm, beatInBar: beatInBar) }
         // Listen: beats go from the audio analysis queue straight to Link, each with its own time.
         audioTap.timeline = link
@@ -162,7 +160,6 @@ final class AppModel: ObservableObject {
         // rekordbox: beats go from its poll on the main thread to Link, each with its own time.
         rekordbox.setTimeline(link)
         rekordbox.onUpdate = { [weak self] in self?.rekordboxUpdated() }
-        xdj.deck = p.xdjDeck
         session.onChange = { [weak self] in self?.publishSession() }
         session.onResetTakeover = { [weak self] action in self?.midi.resetTakeover(action) }
         session.onSceneBankChanged = { [weak self] in self?.sendFeedback() }
@@ -250,7 +247,6 @@ final class AppModel: ObservableObject {
         streamDeck.start()
         // Bluetooth is touched here only when the light was left on.
         applyBluetoothLight()
-        if prefs.beatSource.usesProDJLink { xdj.start() }
         if prefs.beatSource == .midiClock { midiClock.start() }
         if prefs.beatSource == .audio { startAudioTap() }
         if prefs.beatSource == .rekordbox { startRekordbox() }
@@ -290,7 +286,6 @@ final class AppModel: ObservableObject {
         visibilityObservers.removeAll()
         midi.stop()
         streamDeck.stop()  // blanks the keys
-        xdj.stop()
         midiClock.stop()
         audioTap.onUpdate = nil
         audioTap.stop()  // removes the tap and its private audio device; no beat is sent afterwards
@@ -387,7 +382,6 @@ final class AppModel: ObservableObject {
         // Listen and rekordbox follow the music this Mac plays: which of the two it was, if either.
         let musicBefore = Self.musicSource(session.prefs.beatSource)
         let musicAfter = Self.musicSource(source)
-        if source.usesProDJLink { xdj.start() } else { xdj.stop() }
         if source == .midiClock { midiClock.start() } else { midiClock.stop() }
         // `stop()` waits for the analysis queue: after it no beat from the music reaches Link.
         if source != .audio { audioTap.stop() }
@@ -395,11 +389,11 @@ final class AppModel: ObservableObject {
         // stops report once more while the source they belong to is still the saved one, so Auto
         // hears from it that nothing is followed (`listenUpdated`, `rekordboxUpdated`).
         if source != .rekordbox { rekordbox.stop() }
-        // Console, MIDI Clock, Listen and rekordbox feed the Link timeline as an external clock.
+        // MIDI Clock, Listen and rekordbox feed the Link timeline as an external clock.
         // It is released for Link only, and when Listen or rekordbox is entered or left, so the
         // beats of one source never count for the other. Choosing Listen or rekordbox again while
         // it runs releases nothing.
-        let external = source.usesProDJLink || source == .midiClock || source == .audio || source == .rekordbox
+        let external = source == .midiClock || source == .audio || source == .rekordbox
         if !external || musicBefore != musicAfter { link.clearExternalClock() }
         // The music's push on Energy belongs to the source that is left.
         if musicBefore != nil, musicBefore != musicAfter { applyEnergyBoost(0) }
@@ -514,12 +508,6 @@ final class AppModel: ObservableObject {
         guard boost != sentEnergyBoost else { return }
         sentEnergyBoost = boost
         engine.setEnergyBoost(boost)
-    }
-
-    func setXDJDeck(_ deck: Int) {
-        xdj.deck = deck
-        xdj.restart()
-        session.updatePreferences { $0.xdjDeck = deck }
     }
 
     func openWebConfig(_ ip: IPv4Address) {

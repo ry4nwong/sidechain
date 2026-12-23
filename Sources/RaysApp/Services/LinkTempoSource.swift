@@ -38,7 +38,7 @@ final class LinkTempoSource: TempoSource, @unchecked Sendable {
         if let link { ls_link_set_tempo(link, clamped) } else { fallback.setTempo(clamped) }
     }
 
-    /// Feeds one validated console-master beat into the real Link session (`beatInBar` 1...4).
+    /// Feeds one validated external beat into the real Link session (`beatInBar` 1...4), at "now".
     func followBeat(bpm: Double, beatInBar: Int) {
         lock.lock(); defer { lock.unlock() }
         guard let link, bpm.isFinite, (20...400).contains(bpm), (1...4).contains(beatInBar) else { return }

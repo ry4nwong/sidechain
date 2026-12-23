@@ -9,7 +9,7 @@
 
 <p align="center">
   Free, open-source DMX lighting for DJs on macOS.<br>
-  It follows Ableton Link, Pioneer Pro DJ Link or MIDI Clock and plays choreographies on real fixtures, on the downbeat.
+  It follows Ableton Link or MIDI Clock and plays choreographies on real fixtures, on the downbeat.
 </p>
 
 <p align="center">
@@ -42,7 +42,7 @@
 
 RAYS turns a Mac into a lighting console that **follows the music by itself**. Plug in an
 Art-Net node, sACN receiver or USB DMX interface, start your set, and the lights move with the
-tempo and phase of your DJ software or CDJs. No lighting desk, no timeline to program, no
+tempo and phase of your DJ software. No lighting desk, no timeline to program, no
 subscription.
 
 If you know SoundSwitch or Lightkey: RAYS is the free and open-source take on beat-synced
@@ -51,14 +51,13 @@ lighting, native on the Mac and built around the DJ's clock.
 ## Why RAYS
 
 - **Locks to the beat, not to a microphone.** Tempo and phase come from Ableton Link (Traktor,
-  rekordbox, djay, Ableton Live…), straight from Pioneer CDJ/XDJ consoles over Pro DJ Link, or from
-  MIDI Clock. Scenes land on the downbeat.
+  rekordbox, djay, Ableton Live…) or from MIDI Clock. Scenes land on the downbeat.
 - **Choreographies, not chases.** Ten built-in scenes in two banks (House, EDM), plus
   your own, edited on a shared rhythm grid with per-track step, cycle, envelopes and timing.
 - **A preview that tells the truth.** The stage view decodes the very same DMX bytes that go out
   on the wire. It also runs with no light connected, so you can design scenes on the train.
 - **Hands on.** Akai APC40 mkII layout, MIDI Learn for anything else, Build → Drop gesture, Flash, Blackout.
-- **Made for real gigs.** Auto-discovery of Art-Net nodes and consoles, automatic reconnection,
+- **Made for real gigs.** Auto-discovery of Art-Net nodes, automatic reconnection,
   safe blackout on Esc, no App Nap while lights are on.
 - **Your rig, as data.** Around 320 fixture modes from 112 lights and 12 brands, and controller
   layouts, all in plain JSON. Adding yours takes one file and no Swift.
@@ -68,8 +67,7 @@ lighting, native on the Mac and built around the DJ's clock.
 **Download, free.** Get `RAYS-<version>-macOS-arm64.zip` from the
 [latest release](../../releases/latest) (Apple silicon, macOS 14+), unzip it and move RAYS.app to
 Applications. No account, no sign-up, no licence key. From 0.2.0 the app is signed with a Developer ID
-and notarized by Apple, so it opens with a double click, and Pro DJ Link is built in: you don't need
-Beat Link Trigger or anything else.
+and notarized by Apple, so it opens with a double click.
 
 **No lights yet?** Launch the app anyway: the stage preview runs without any hardware, and the
 internal clock or Tap gives it a tempo.
@@ -83,15 +81,11 @@ Requirements: macOS 14+, Xcode 16 or a Swift 6 toolchain.
 ```sh
 git clone --recursive https://github.com/gasparoff/rays.git
 cd rays
-make bootstrap   # Ableton Link submodule (+ Beat Link helper, see below)
+make bootstrap   # Ableton Link submodule
 make test        # 300+ tests, no hardware needed
-make build       # builds dist/RAYS.app (without Beat Link Trigger: no Pro DJ Link)
+make build       # builds dist/RAYS.app
 open dist/RAYS.app
 ```
-
-Building from source needs Beat Link Trigger installed only for Pro DJ Link: `make bootstrap` takes
-its runtime to make the helper. Without it the app builds and runs, with Ableton Link and MIDI Clock.
-Users of the released app never need it.
 
 ## Supported hardware
 
@@ -107,7 +101,7 @@ Users of the released app never need it.
 | Fixtures | Varytec Event Par, LED Pad 7 and generic RGBA / RGBWA / UV profiles | 🟡 from the manuals |
 | Controllers | Akai APC40 mkII | 🟡 from Akai's published protocol |
 | Controllers | Any MIDI controller | ✅ via MIDI Learn |
-| Tempo | Ableton Link, Pioneer Pro DJ Link (CDJ/XDJ) | ✅ |
+| Tempo | Ableton Link | ✅ |
 | Tempo | MIDI Clock (opt-in) | 🟡 |
 | Tempo | rekordbox 7.2.18 on the same Mac (opt-in; rekordbox must be re-signed once: [docs/rekordbox.md](docs/rekordbox.md)) | experimental |
 
@@ -121,8 +115,8 @@ Every new profile is a welcome first PR.
 ## How it works
 
 ```
- Pro DJ Link ─┐                                                 ┌─► Stage preview
- Ableton Link ┼─► Tempo ─► Scene sequencer ─► DMX composer ─────┤
+                                                                ┌─► Stage preview
+ Ableton Link ┬─► Tempo ─► Scene sequencer ─► DMX composer ─────┤
  MIDI Clock ──┘           (choreographies)    (patch+profiles)  └─► Art-Net / sACN / USB DMX ─► lights
  MIDI controllers ─► Router ─┘
 ```
@@ -133,7 +127,7 @@ target is Foundation-only and fully unit-tested without hardware.
 | Module | What lives there |
 |---|---|
 | `Sources/RaysOutput` | Art-Net, sACN and DMX USB Pro drivers, node discovery, the `OutputDriver` protocol. |
-| `Sources/RaysTempo` | Tempo snapshots, internal clock, tap tempo, Pro DJ Link beats, MIDI Clock, the `TempoSource` registry. |
+| `Sources/RaysTempo` | Tempo snapshots, internal clock, tap tempo, MIDI Clock, the `TempoSource` registry. |
 | `Sources/RaysCore` | Fixtures, patch, profiles, scenes, choreography, sequencer, DMX composer, stage geometry. |
 | `Sources/RaysControl` | MIDI decoding, controller layouts, the router (Learn, soft takeover). |
 | `Sources/RaysEngine` | The 30 Hz `LightEngine` and the JSON config store. |
@@ -183,6 +177,6 @@ DJs find it.
 
 ## License
 
-RAYS source code is [MIT](LICENSE). Built apps include Ableton Link (GPLv2+) and run Beat Link
-(EPL-2.0) as a helper: see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). RAYS is not
+RAYS source code is [MIT](LICENSE). Built apps include Ableton Link (GPLv2+): see
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). RAYS is not
 affiliated with Ableton, Pioneer DJ, AlphaTheta, inMusic, Lightkey, ENTTEC, Varytec or Allen & Heath.

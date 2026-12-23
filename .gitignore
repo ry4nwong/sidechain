@@ -18,9 +18,6 @@ dist-*/
 *.dmg
 *.zip
 
-# Third-party components fetched by Scripts/bootstrap.sh
-Vendor/BeatLinkHelper/
-
 # Private research material: manuals, client documents, logs, screenshots
 Research/
 

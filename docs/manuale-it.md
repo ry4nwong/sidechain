@@ -6,7 +6,7 @@ Console luci nativa SwiftUI per macOS 14+, ENTTEC ODE MK3 e Ableton Link. Interf
 
 ## Uso
 
-Apri **RAYS.app**: cerca automaticamente ENTTEC, console Pro DJ Link e Xone K2. Il rig predefinito è già configurato; **Attiva luci** ricorda la tua scelta anche alla riapertura. Se l’ENTTEC si scollega, l’invio si sospende e riprende automaticamente quando lo stesso dispositivo torna disponibile. **Spegni luci** annulla anche la ripresa automatica. Il blackout resta al buio, anche alla riapertura. Le vecchie preferenze partono in anteprima finché attivi l’uscita una volta; modificare il patch o scegliere un altro nodo disattiva l’uscita.
+Apri **RAYS.app**: cerca automaticamente ENTTEC e Xone K2. Il rig predefinito è già configurato; **Attiva luci** ricorda la tua scelta anche alla riapertura. Se l’ENTTEC si scollega, l’invio si sospende e riprende automaticamente quando lo stesso dispositivo torna disponibile. **Spegni luci** annulla anche la ripresa automatica. Il blackout resta al buio, anche alla riapertura. Le vecchie preferenze partono in anteprima finché attivi l’uscita una volta; modificare il patch o scegliere un altro nodo disattiva l’uscita.
 
 | Luce | Posizione | Modalità | Indirizzo DMX |
 |---|---|---|---|
@@ -66,21 +66,19 @@ Durante l’uscita luci attiva (anche in blackout o in attesa di riconnessione),
 
 Con un solo adattatore Ethernet attivo la preparazione avviene automaticamente, dopo il primo tentativo di scoperta. Se serve, macOS richiede l’autorizzazione amministratore per aggiungere **solo** l’indirizzo temporaneo 192.168.0.20/24. DHCP, Wi-Fi, DNS e gateway restano invariati. Nessun indirizzo viene aggiunto se la sottorete è già occupata su un’altra interfaccia. La scheda Rete può rimuovere l’alias dell’app. Dopo un riavvio del Mac l’alias temporaneo può richiedere nuovamente l’autorizzazione macOS.
 
-Collega Mac, ODE e console allo switch; uno switch Ethernet normale non richiede configurazione. Con più adattatori Ethernet attivi scegli quello corretto in Rete. La console e il Mac possono mantenere anche gli indirizzi automatici 169.254.x.x, necessari su una rete senza DHCP.
+Collega Mac e ODE allo switch; uno switch Ethernet normale non richiede configurazione. Con più adattatori Ethernet attivi scegli quello corretto in Rete.
 
-**Automatico** usa la libreria Beat Link inclusa: DeviceFinder rileva le console, VirtualCdj riceve lo stato e BeatFinder riceve i battiti. Solo battiti recenti del deck master in riproduzione alimentano BPM e fase del vero SDK Ableton Link. Il componente non chiede di diventare master, non avvia brani e non usa metadati online. **Solo Link** disabilita il componente console; un deck manuale è disponibile come override. In assenza di console il tempo continua con Link o localmente. Non è necessario aprire Beat Link Trigger o Carabiner.
+**Solo Link** segue la sessione Ableton Link; senza altre app Link il tempo continua localmente.
 
 **Listen** segue la musica che questo Mac riproduce verso un’uscita audio (nessun microfono). Con Listen, **Auto** lascia scegliere la scena alla musica: RAYS legge dal volume reale tre parti del brano, **Breakdown**, **Build** e **Drop**, e ognuna avvia un pad del banco scelto (nel banco EDM le tre scene con lo stesso nome). L’indicatore in Configurazione › Controller mostra il volume reale su una scala fissa: 100 % è il massimo che un brano può raggiungere (0 dB), 0 % è 30 dB più in basso. Le due soglie si spostano: **Il build inizia a** parte da 63 % (−11 dB) e **Il drop inizia a** da 80 % (−6 dB). A un drop serve anche il basso (spia **Basso**): la musica forte senza basso vale come build. Un drop parte subito e se ne esce dopo un battito; ogni altro cambio aspetta due battiti e almeno otto dal cambio precedente. Non serve un tempo agganciato: Auto segue ogni volta che Listen sente musica.
 
 **Resta fermo quando la musica si ferma** (Configurazione › Controller, attivo all’inizio): quando togli la musica o un brano finisce, le luci passano in un terzo di secondo a un bagliore tenue e fermo nel colore della scena e il laser si spegne; tornano appena torna la musica, e nel frattempo sul palco si legge **Nessun suono · luci ferme**. Disattivalo per provare le scene senza musica; con l’editor delle scene aperto è sempre disattivato.
 
-Il runtime headless incluso proviene dalla copia locale di Beat Link Trigger 7.4.1 (Beat Link 7.4.0). Il file originale in Applicazioni non viene modificato. Un conflitto sulle porte Pro DJ Link viene segnalato: chiudi eventuali altre applicazioni che le occupano. Il componente termina con l’app e ritenta dopo errori di avvio.
-
 ## Verifiche e limiti hardware
 
 Provati fisicamente Mac → ODE MK3 → TRI180 08CH A008: rosso fisso confermato dall’utente, lettura buffer DMX delle due uscite e blackout. Provato anche lo switch con Mac+ODE: ODE raggiungibile e Internet HTTPS via Wi-Fi funzionante.
 
-Console XDJ-XZ, cambio master, Xone K2 e rig completo restano da provare insieme quando collegati. Il componente Beat Link si avvia in circa 0,8 s senza console; testati errore porta occupata e chiusura con il processo padre. La preview è un modello vettoriale delle facce triangolari a specchio e delle strisce COB, con valori decodificati dagli stessi byte DMX. Non è una simulazione fotometrica; l’ordine fisico dei sei segmenti centrali richiede verifica sulla TRI380.
+Xone K2 e rig completo restano da provare insieme quando collegati. La preview è un modello vettoriale delle facce triangolari a specchio e delle strisce COB, con valori decodificati dagli stessi byte DMX. Non è una simulazione fotometrica; l’ordine fisico dei sei segmenti centrali richiede verifica sulla TRI380.
 
 Scorciatoie: Esc blackout; B alterna blackout; Spazio uscita luci; 1–6 scene (1–4 nel banco EDM); R imposta il primo beat; ⌘. annulla l’editor o chiude Configurazione. In Configurazione → Luci ci sono prove rosso/bianco di 5 secondi.
 
@@ -91,9 +89,9 @@ swift test
 Scripts/build-app.sh
 ```
 
-Swift 6.2 / Xcode, linguaggio Swift 5.10. Il bundle firmato ad hoc viene creato in `dist/RAYS.app`, con icona, SDK Link, componente Beat Link autosufficiente e licenze. La build non cambia impostazioni di rete e non scarica dipendenze. Per creare una copia senza toccare l’app aperta: `LIGHT_SYSTEM_DIST="$PWD/dist-next" Scripts/build-app.sh`. Lo script rifiuta di sovrascrivere il bundle in uso. Richiede `Vendor/link` (con ASIO) e `Vendor/BeatLinkHelper` già presenti.
+Swift 6.2 / Xcode, linguaggio Swift 5.10. Il bundle firmato ad hoc viene creato in `dist/RAYS.app`, con icona, SDK Link e licenze. La build non cambia impostazioni di rete e non scarica dipendenze. Per creare una copia senza toccare l’app aperta: `LIGHT_SYSTEM_DIST="$PWD/dist-next" Scripts/build-app.sh`. Lo script rifiuta di sovrascrivere il bundle in uso. Richiede `Vendor/link` (con ASIO) già presente.
 
-I moduli `RaysOutput` (Art-Net), `RaysTempo` (tempo), `RaysCore` (patch, DMX, coreografie, sequencer, scene personali), `RaysControl` (MIDI router e layout controller) e `RaysEngine` (motore e configurazione) sono solo Foundation e coperti da test. `LightEngine` lavora su coda seriale a 30 Hz. La preview decodifica gli stessi universi composti per l’uscita; blackout e master zero includono tutti i COB. Il sequencer gestisce fasi negative, salti della timeline, cambi scena e dissolvenze. `LinkBridge` usa l’SDK ufficiale Ableton. `Sources/BeatLinkHelper/LightSystemBeatLink.java` è l’adattatore headless al Beat Link reale; non carica Clojure durante l’uso. Il compilatore Java incluso nel runtime viene usato solo durante la build.
+I moduli `RaysOutput` (Art-Net), `RaysTempo` (tempo), `RaysCore` (patch, DMX, coreografie, sequencer, scene personali), `RaysControl` (MIDI router e layout controller) e `RaysEngine` (motore e configurazione) sono solo Foundation e coperti da test. `LightEngine` lavora su coda seriale a 30 Hz. La preview decodifica gli stessi universi composti per l’uscita; blackout e master zero includono tutti i COB. Il sequencer gestisce fasi negative, salti della timeline, cambi scena e dissolvenze. `LinkBridge` usa l’SDK ufficiale Ableton.
 
 Configurazioni JSON atomiche in `~/Library/Application Support/RAYS/`: patch, preferenze, show, MIDI e scene personali. Un file scene personali illeggibile non viene sovrascritto automaticamente.
 
@@ -104,9 +102,8 @@ Configurazioni JSON atomiche in `~/Library/Application Support/RAYS/`: patch, pr
 - [Xone K2, manuale Allen & Heath](https://www.allen-heath.com/content/uploads/2023/06/XoneK2_UG_AP8509_3.pdf)
 - [ENTTEC ODE MK3](https://support.enttec.com/user-manuals/ode-mk3)
 - [Ableton Link](https://github.com/Ableton/link)
-- [Beat Link](https://github.com/Deep-Symmetry/beat-link), [Beat Link Trigger](https://github.com/Deep-Symmetry/beat-link-trigger)
 
-Build privata locale. Ableton Link è GPLv2+; ASIO Boost Software License. Beat Link/BLT e dipendenze conservano licenze e avvisi originali, estratti dal jar; runtime Java con cartella legal originale. Vedi `Vendor/BeatLinkHelper/Licenses/PROVENANCE.txt` e `Contents/Resources/Licenses` nel bundle. Per redistribuire occorre conservare licenze e fornire i sorgenti corrispondenti secondo le licenze applicabili, oppure ottenere una licenza commerciale Link da Ableton. Le foto prodotto sono solo riferimenti di ricerca e non sono incluse nell’interfaccia.
+Build privata locale. Ableton Link è GPLv2+; ASIO Boost Software License. Vedi `Contents/Resources/Licenses` nel bundle. Per redistribuire occorre conservare licenze e fornire i sorgenti corrispondenti secondo le licenze applicabili, oppure ottenere una licenza commerciale Link da Ableton. Le foto prodotto sono solo riferimenti di ricerca e non sono incluse nell’interfaccia.
 
 Revisione prestazioni1.1.1: preview CoreGraphics con geometrie e aloni riutilizzati, controlli velocità leggeri e consegna alla UI del solo fotogramma più recente. Il DMX resta a30Hz.
 

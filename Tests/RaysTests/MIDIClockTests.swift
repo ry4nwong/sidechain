@@ -86,22 +86,17 @@ final class MIDIClockTests: XCTestCase {
 final class BeatSourceCompatibilityTests: XCTestCase {
     func testMIDIClockIsOptInAndUnknownSourcesFallBackToTheDefault() throws {
         XCTAssertEqual(Preferences().beatSource, .audio, "this fork starts on Listen")
-        XCTAssertFalse(BeatSource.midiClock.usesProDJLink)
-        XCTAssertTrue(BeatSource.auto.usesProDJLink)
-        XCTAssertTrue(BeatSource.xdj.usesProDJLink)
-        XCTAssertFalse(BeatSource.link.usesProDJLink)
         let p = try JSONDecoder().decode(Preferences.self, from: Data(#"{"beatSource":"midiClock"}"#.utf8))
         XCTAssertEqual(p.beatSource, .midiClock)
         let future = try JSONDecoder().decode(Preferences.self, from: Data(#"{"beatSource":"something-new"}"#.utf8))
         XCTAssertEqual(future.beatSource, Preferences().beatSource, "an unknown source falls back to the default")
         XCTAssertEqual(future.beatSource, .audio)
         let automatic = try JSONDecoder().decode(Preferences.self, from: Data(#"{"beatSource":"auto"}"#.utf8))
-        XCTAssertEqual(automatic.beatSource, .auto, "the former default is still a choice that is kept")
+        XCTAssertEqual(automatic.beatSource, .audio, "the former default went with Pro DJ Link: it loads as Listen")
     }
 
     func testListenIsTheStartingSourceAndDecodes() throws {
         XCTAssertEqual(Preferences().beatSource, .audio)
-        XCTAssertFalse(BeatSource.audio.usesProDJLink)
         XCTAssertEqual(BeatSource.audio.rawValue, "audio")
         let p = try JSONDecoder().decode(Preferences.self, from: Data(#"{"beatSource":"audio"}"#.utf8))
         XCTAssertEqual(p.beatSource, .audio)
@@ -110,14 +105,13 @@ final class BeatSourceCompatibilityTests: XCTestCase {
     }
 
     func testOldPreferencesKeepDecodingAndGainNoAudioKeys() throws {
-        // preferences.json as written before "Listen" existed.
+        // preferences.json as written before "Listen" existed, by a build that followed a console.
         let old = #"""
             {"scene":"pulse","master":0.4,"energy":0.7,"subdivision":"one","startStopSync":true,"beatSource":"xdj",
              "xdjDeck":2,"outputEnabled":true,"blackout":false,"manualIP":"10.0.0.7"}
             """#
         let p = try JSONDecoder().decode(Preferences.self, from: Data(old.utf8))
-        XCTAssertEqual(p.beatSource, .xdj)
-        XCTAssertEqual(p.xdjDeck, 2)
+        XCTAssertEqual(p.beatSource, .audio, "the console source is gone: Listen")
         XCTAssertEqual(p.master, 0.4)
         XCTAssertEqual(p.manualIP, "10.0.0.7")
         XCTAssertNil(p.audioDeviceUID)
@@ -128,10 +122,10 @@ final class BeatSourceCompatibilityTests: XCTestCase {
         XCTAssertFalse(keys.contains("audioDeviceUID"), "untouched preferences gain no new keys")
         XCTAssertFalse(keys.contains("audioChannel"), "untouched preferences gain no new keys")
         let always: Set<String> = [
-            "scene", "master", "energy", "subdivision", "startStopSync", "beatSource", "xdjDeck", "outputEnabled", "blackout",
+            "scene", "master", "energy", "subdivision", "startStopSync", "beatSource", "outputEnabled", "blackout",
             "output", "manualIP",
         ]
-        XCTAssertEqual(keys, always, "the same keys as before Listen existed")
+        XCTAssertEqual(keys, always, "the same keys as before Listen existed, without the console's `xdjDeck`")
         XCTAssertEqual(try JSONDecoder().decode(Preferences.self, from: data), p)
     }
 
@@ -196,7 +190,7 @@ final class BeatSourceCompatibilityTests: XCTestCase {
         let data = try JSONEncoder().encode(p)
         let keys = Set(try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any]).keys)
         let expected: Set<String> = [
-            "scene", "master", "energy", "subdivision", "startStopSync", "beatSource", "xdjDeck", "outputEnabled", "blackout",
+            "scene", "master", "energy", "subdivision", "startStopSync", "beatSource", "outputEnabled", "blackout",
             "output", "audioDeviceUID", "audioChannel",
         ]
         XCTAssertEqual(keys, expected, "untouched tuning is not written")

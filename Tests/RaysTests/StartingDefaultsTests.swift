@@ -222,7 +222,6 @@ final class StartingDefaultsTests: XCTestCase {
         XCTAssertFalse(fresh.autoScenes)
         XCTAssertTrue(fresh.streamDeckEnabled)
         XCTAssertEqual(fresh.master, 0.25)
-        XCTAssertEqual(fresh.xdjDeck, 0)
         XCTAssertNil(fresh.audioDeviceUID, "Listen follows the system output")
     }
 
@@ -250,23 +249,23 @@ final class StartingDefaultsTests: XCTestCase {
             XCTAssertEqual(p.beatSource, source)
             XCTAssertEqual(try JSONDecoder().decode(Preferences.self, from: JSONEncoder().encode(p)).beatSource, source)
         }
-        // preferences.json of an install that followed the console automatically.
+        // preferences.json of an install that followed Ableton Link only.
         let old = #"""
-            {"scene":"pulse","master":0.4,"energy":0.7,"subdivision":"one","startStopSync":false,"beatSource":"auto",
+            {"scene":"pulse","master":0.4,"energy":0.7,"subdivision":"one","startStopSync":false,"beatSource":"link",
              "xdjDeck":0,"outputEnabled":true,"blackout":false,"output":{"driverID":"artnet","sacn":{},"dmxUSBPro":{}}}
             """#
         let p = try preferences(old)
-        XCTAssertEqual(p.beatSource, .auto)
+        XCTAssertEqual(p.beatSource, .link)
         XCTAssertEqual(p.output.driverID, "artnet")
         XCTAssertTrue(p.outputEnabled)
         let again = try JSONDecoder().decode(Preferences.self, from: JSONEncoder().encode(p))
         XCTAssertEqual(again, p)
-        XCTAssertEqual(again.beatSource, .auto, "a choice equal to the old default is still written")
+        XCTAssertEqual(again.beatSource, .link, "a choice other than the starting one is still written")
         XCTAssertEqual(again.output.driverID, "artnet")
         let always: Set<String> = [
-            "scene", "master", "energy", "subdivision", "startStopSync", "beatSource", "xdjDeck", "outputEnabled", "blackout", "output",
+            "scene", "master", "energy", "subdivision", "startStopSync", "beatSource", "outputEnabled", "blackout", "output",
         ]
-        XCTAssertEqual(try keys(p), always, "untouched preferences gain no keys")
+        XCTAssertEqual(try keys(p), always, "untouched preferences gain no keys, and `xdjDeck` (Pro DJ Link) is not written back")
         XCTAssertEqual(try keys(p.output), ["driverID", "sacn", "dmxUSBPro"])
     }
 
@@ -295,11 +294,12 @@ final class StartingDefaultsTests: XCTestCase {
         XCTAssertEqual(try preferences(#"{"output":"nonsense"}"#).output.driverID, OpenDMXDriver.driverID)
     }
 
-    /// Fresh preferences are written with the keys they always had: the new defaults add none and
-    /// drop none, so an older build reads the same file.
+    /// Fresh preferences are written with the keys they always had, except `xdjDeck`, which went
+    /// with the Pro DJ Link source: the new defaults add none, and an older build reads the same
+    /// file (a missing `xdjDeck` was always its default).
     func testFreshPreferencesAreWrittenWithTheSameKeysAsBefore() throws {
         let always: Set<String> = [
-            "scene", "master", "energy", "subdivision", "startStopSync", "beatSource", "xdjDeck", "outputEnabled", "blackout", "output",
+            "scene", "master", "energy", "subdivision", "startStopSync", "beatSource", "outputEnabled", "blackout", "output",
         ]
         XCTAssertEqual(try keys(Preferences()), always)
         XCTAssertEqual(try keys(OutputSettings()), ["driverID", "sacn", "dmxUSBPro"], "the cable's own settings are still the defaults")
@@ -315,11 +315,11 @@ final class StartingDefaultsTests: XCTestCase {
         try store.savePreferences(Preferences())
         XCTAssertEqual(store.loadPreferences(), Preferences())
         var chosen = Preferences()
-        chosen.beatSource = .auto
+        chosen.beatSource = .link
         chosen.output.driverID = ArtNetController.driverID
         try store.savePreferences(chosen)
         let loaded = store.loadPreferences()
-        XCTAssertEqual(loaded.beatSource, .auto)
+        XCTAssertEqual(loaded.beatSource, .link)
         XCTAssertEqual(loaded.output.driverID, "artnet")
     }
 }

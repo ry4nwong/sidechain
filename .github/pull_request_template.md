@@ -13,7 +13,7 @@
 ## How was it tested?
 
 - [ ] `swift test` passes
-- [ ] Tested on hardware: <!-- node, fixtures, controller, console -->
+- [ ] Tested on hardware: <!-- node, fixtures, controller -->
 - [ ] Tested only in the stage preview
 
 ## Checklist

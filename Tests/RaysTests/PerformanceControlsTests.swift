@@ -34,7 +34,7 @@ final class PerformanceControlsTests: XCTestCase {
         for (a, b) in zip(actual.center.cob, expected.center.cob) { XCTAssertEqual(a, b, accuracy: 0.00001) }
     }
 
-    func testConsoleDownbeatReleaseDoesNotWaitAFullBar() {
+    func testTrustedGridDownbeatReleaseDoesNotWaitAFullBar() {
         var sequencer = SceneSequencer(scene: .aurora)
         sequencer.request(.respiro, beat: 32.08, now: 16.04, gridTrusted: true)
         XCTAssertNil(sequencer.pendingScene)

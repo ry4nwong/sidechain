@@ -5,8 +5,7 @@
 ```
 Tempo sources                Engine (30 Hz, serial queue)              Outputs
 ─────────────                ────────────────────────────              ───────
-Ableton Link ──┐
-Pro DJ Link ───┼─► Tempo ─► SceneSequencer ─► Choreography/SceneProgram ─► DMXComposer ─► OutputDriver (Art-Net) ─► node
+Ableton Link ──┬─► Tempo ─► SceneSequencer ─► Choreography/SceneProgram ─► DMXComposer ─► OutputDriver (Art-Net) ─► node
 Internal clock ┘                 ▲                                         │
 MIDI controllers ─► MIDIRouter ──┘                                         └─► LatestMailbox ─► Stage preview
 ```
@@ -37,13 +36,12 @@ RaysApp  ◄── LinkBridge       SwiftUI app, executable "LightSystem"
 | Target | Depends on | Responsibility |
 |---|---|---|
 | `RaysOutput` | Foundation | Art-Net packets, `ArtNetController`, sACN, DMX USB Pro + serial port, `NodeRegistry`, UDP transport, direct-cable policy, `OutputActivity`, `LatestMailbox`, `OutputDriver` + registry |
-| `RaysTempo` | Foundation | `TempoSource`, `TempoSnapshot`, internal clock, downbeat alignment, tap tempo, Pro DJ Link beat types, MIDI Clock, `TempoSourceRegistry` |
+| `RaysTempo` | Foundation | `TempoSource`, `TempoSnapshot`, internal clock, downbeat alignment, tap tempo, MIDI Clock, `TempoSourceRegistry` |
 | `RaysCore` | RaysOutput | Fixtures, patch, profiles, Varytec rig, scenes, choreography, scene programs and editing, custom scenes, sequencer, DMX composer, stage geometry |
 | `RaysControl` | RaysCore | MIDI decoder, `ControlAction`, `MIDIRouter` (Learn, soft takeover, relative encoders), `XoneK2`, LED feedback, `ControllerProfile` |
 | `RaysEngine` | all of the above | `LightEngine` (30 Hz), `OutputGate` (output safety rules), `ShowSession` (show decisions behind the controls, tested with fakes), `ConfigStore`, `Preferences`, `ShowSettings`, `DefaultsKey` |
 | `LinkBridge` | Ableton Link SDK | C API over Link's C++ session state |
 | `RaysApp` | everything, SwiftUI/AppKit/CoreMIDI | The macOS app: `Stage/`, `Editor/`, `Setup/`, `Live/`, `Services/`, `Theme/` |
-| `BeatLinkHelper` | Beat Link (Java) | Child process that prints Pro DJ Link beats as JSON lines |
 
 Cross-module helpers that are not public API use Swift's `package` access level.
 
@@ -89,7 +87,7 @@ first frame until `close()`: with output off the fixtures keep receiving black.
 
 `TempoSource` is `capture()` + `setTempo` + `setStartStopSync`. `TempoSourceRegistry.builtIn`
 holds the internal clock; the app registers Ableton Link (`LinkTempoSource`, which needs
-`LinkBridge`). Pro DJ Link and MIDI Clock are deliberately not separate grids: their beats are
+`LinkBridge`). MIDI Clock is deliberately not a separate grid: its beats are
 fed into the Link timeline (`followBeat`) so the lights, Ableton Live and other Link peers share
 one grid. `MIDIClockParser` / `MIDIClockTempoSource` (RaysTempo) decode 24 ppqn clock; the app's
 `MIDIClockListener` runs only when the beat source is MIDI Clock.

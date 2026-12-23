@@ -43,50 +43,25 @@ struct ControllerSetup: View {
             SectionLabel("Beat source")
         } content: {
             SegmentedChoice(
-                options: [BeatSource.auto, .link, .xdj, .midiClock, .audio, .rekordbox],
+                options: [BeatSource.link, .midiClock, .audio, .rekordbox],
                 selection: Binding(get: { model.prefs.beatSource }, set: { model.setBeatSource($0) })
             ) { source in
                 switch source {
-                case .auto: return String(localized: "Automatic")
                 case .link: return String(localized: "Link only")
-                case .xdj: return String(localized: "Console")
                 case .midiClock: return String(localized: "MIDI Clock")
                 case .audio: return String(localized: "Listen")
                 case .rekordbox: return String(localized: "rekordbox")
                 }
             }
-            .frame(width: 540)
-            .help(
-                String(
-                    localized:
-                        "Automatic looks for a Pro DJ Link console and sends its tempo and beats to Ableton Link. Without a console it uses Link or the internal tempo."
-                )
-            )
+            .frame(width: 360)
             if model.prefs.beatSource == .midiClock {
                 MIDIClockStatus()
             } else if model.prefs.beatSource == .audio {
                 AudioListenStatus()
             } else if model.prefs.beatSource == .rekordbox {
                 RekordboxSetup()
-            } else if model.prefs.beatSource != .link {
-                // Automatic and Console: the deck of the Pro DJ Link console to follow.
-                HStack(spacing: 14) {
-                    SegmentedChoice(
-                        options: [0, 1, 2], selection: Binding(get: { model.prefs.xdjDeck }, set: { model.setXDJDeck($0) })
-                    ) { $0 == 0 ? String(localized: "Auto master") : String(localized: "Deck \(String(describing: $0))") }
-                    .frame(width: 300)
-                    XDJStatusText()
-                }
-                MoreInfo {
-                    Text(
-                        String(
-                            localized:
-                                "The built-in Beat Link detects the console and follows the playing master deck. BPM and beats go to Ableton Link without opening Beat Link Trigger or Carabiner. Connect the console, the Mac and the DMX node to the switch; Wi-Fi stays free for the Internet."
-                        )
-                    )
-                }
             } else {
-                Text("Ableton Link is on. The direct connection to the console is disabled.")
+                Text("RAYS follows the Ableton Link session. With no other Link app, set the tempo with TAP.")
                     .font(note).foregroundStyle(Theme.tertiary).fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -170,25 +145,6 @@ struct ControllerSetup: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-    }
-}
-
-/// Console status on its own: it changes on every beat, and only this line should redraw then.
-private struct XDJStatusText: View {
-    @EnvironmentObject private var xdj: XDJBeatListener
-
-    var body: some View {
-        Text(status).font(small).foregroundStyle(xdj.isLive ? Theme.good : Theme.secondary)
-    }
-
-    private var status: String {
-        if let error = xdj.error { return error }
-        if xdj.isLive, let b = xdj.lastBeat {
-            return String(format: String(localized: "%@ · %.1f BPM · beat %d"), b.deviceName, b.bpm, b.beatWithinBar)
-        }
-        let others = xdj.seenDecks.keys.sorted().map { "deck \($0)" }
-        return others.isEmpty
-            ? String(localized: "Waiting") : String(localized: "Waiting · seen: \(String(describing: others.joined(separator: ", ")))")
     }
 }
 

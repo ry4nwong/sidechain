@@ -42,10 +42,10 @@ final class AutoScenesPreferencesTests: XCTestCase {
         let data = try JSONEncoder().encode(p)
         let written = Set(try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any]).keys)
         let expected: Set<String> = [
-            "scene", "master", "energy", "subdivision", "startStopSync", "beatSource", "xdjDeck", "outputEnabled", "blackout",
+            "scene", "master", "energy", "subdivision", "startStopSync", "beatSource", "outputEnabled", "blackout",
             "output", "audioDeviceUID", "audioChannel", "audioOffsetMs", "audioEnergyAmount",
         ]
-        XCTAssertEqual(written, expected, "Auto that was never touched is not written")
+        XCTAssertEqual(written, expected, "Auto that was never touched is not written; `xdjDeck` went with Pro DJ Link")
         XCTAssertEqual(try JSONDecoder().decode(Preferences.self, from: data), p)
     }
 
@@ -74,7 +74,9 @@ final class AutoScenesPreferencesTests: XCTestCase {
 
         let json = try keys(p)
         let source = Set(try XCTUnwrap(JSONSerialization.jsonObject(with: Data(old.utf8)) as? [String: Any]).keys)
-        XCTAssertEqual(Set(json.keys), source.subtracting(["autoThresholds"]), "every other key the file had, and no new one")
+        // `xdjDeck` belonged to the Pro DJ Link source, which is gone: read past, not written back.
+        XCTAssertEqual(
+            Set(json.keys), source.subtracting(["autoThresholds", "xdjDeck"]), "every other key the file had, and no new one")
         XCTAssertEqual(try JSONDecoder().decode(Preferences.self, from: JSONEncoder().encode(p)), p)
 
         // Both keys in one file (a newer build wrote it, an older one added its own): the new one counts.

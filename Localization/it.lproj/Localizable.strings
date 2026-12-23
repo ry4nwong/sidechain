@@ -26,7 +26,6 @@
 "%@ responds." = "%@ risponde.";
 "%@ stays unchanged underneath (100%%); you start from a kick in the center." = "%@ resta identica sotto (100%%); parti da una cassa al centro.";
 "%@ tracks · original underneath at %@." = "%@ tracce · originale sotto al %@.";
-"%@ · %.1f BPM · beat %d" = "%@ · %.1f BPM · battito %d";
 "%@ · channel %@" = "%@ · canale %@";
 "%@ · disconnected" = "%@ · scollegato";
 "%@ · preview" = "%@ · anteprima";
@@ -46,14 +45,13 @@
 "6 RGB sides · 3 COB rays" = "6 lati RGB · 3 raggi COB";
 "A burst of warm light while you hold, 2 seconds at most." = "Colpo di luce calda mentre tieni premuto, massimo 2 secondi.";
 "A Mac interface is using the ENTTEC's address. Resolve the conflict before connecting." = "Un’interfaccia del Mac usa l’indirizzo dell’ENTTEC. Risolvi il conflitto prima di collegarti.";
-"Ableton Link is on. The direct connection to the console is disabled." = "Ableton Link è attivo. Il collegamento diretto alla console è disabilitato.";
+"RAYS follows the Ableton Link session. With no other Link app, set the tempo with TAP." = "RAYS segue la sessione Ableton Link. Senza altre app Link, imposta il tempo con TAP.";
 "Ableton Link · connected" = "Ableton Link · collegato";
 "Accent" = "Accento";
 "Actions for %@" = "Azioni per %@";
 "Big stage" = "Palco grande";
 "Blackout" = "Blackout";
 "Click a light to control it · ⇧ for more" = "Clicca una luce per comandarla · ⇧ per sceglierne più di una";
-"Deck %@" = "Deck %@";
 "Deselect the lights" = "Deseleziona le luci";
 "Deselect" = "Deseleziona";
 "Done" = "Fine";
@@ -122,10 +120,8 @@
 "At most %@ tracks per scene." = "Massimo %@ tracce per scena.";
 "Attack" = "Attacco";
 "Attack %@, hold %@, release %@ beats; floor %@, peak %@" = "Attacco %@, tenuta %@, rilascio %@ battiti; fondo %@, picco %@";
-"Auto master" = "Master auto";
 "Automatic" = "Automatico";
 "Automatic (first found)" = "Automatico (primo trovato)";
-"Automatic looks for a Pro DJ Link console and sends its tempo and beats to Ableton Link. Without a console it uses Link or the internal tempo." = "Automatico cerca la console Pro DJ Link e ne invia tempo e battiti ad Ableton Link. Senza console usa Link o il tempo interno.";
 "To assign a control: press “Learn”, then move it on the controller. Faders take over when they reach the value on screen." = "Per assegnare un controllo: premi «Impara», poi muovilo sul controller. I fader entrano in azione quando raggiungono il valore sullo schermo.";
 "Automatic reconnection" = "Riconnessione automatica";
 "Automatic rig: %@" = "Rig automatico: %@";
@@ -144,11 +140,6 @@
 "base right" = "base destra";
 "Bass" = "Basso";
 "Beat %@ of 4" = "Battito %@ di 4";
-"Beat Link component missing: Pro DJ Link is not available in this build (see Scripts/bootstrap.sh)." = "Componente Beat Link mancante: ricrea l’app con build-app.sh.";
-"Beat Link component not compiled yet: run Scripts/build-app.sh." = "Componente Beat Link da compilare: esegui build-app.sh.";
-"Beat Link is not responding: restarting the connection." = "Beat Link non risponde: riavvio della connessione.";
-"Beat Link stopped (%@); retrying automatically." = "Beat Link si è fermato (%@); nuovo tentativo automatico.";
-"Beat Link: %@. Quit any other app that uses Pro DJ Link." = "Beat Link: %@. Chiudi eventuali altre app che usano Pro DJ Link.";
 "Beat source" = "Sorgente del battito";
 "beats" = "battiti";
 "Beats 2 and 4" = "Battiti 2 e 4";
@@ -215,17 +206,12 @@
 "Connected" = "Collegato";
 "Connected · %@" = "Collegata · %@";
 "Connected · %@ peers" = "Collegato · %@ peer";
-"Console detected: check that the Mac and the console are on the same Ethernet network." = "Console rilevata: verifica che Mac e console siano sulla stessa rete Ethernet.";
-"Console · check the connection" = "Console · verifica connessione";
-"Console · deck %d · %.1f BPM" = "Console · deck %d · %.1f BPM";
-"Console · waiting for the master" = "Console · in attesa del master";
 "CoreMIDI unavailable (%@)." = "CoreMIDI non disponibile (%@).";
 "Could not prepare Ethernet: %@" = "Impossibile preparare Ethernet: %@";
 "Could not read patch.json: %@. The real patch stays empty." = "Impossibile leggere patch.json: %@. Il patch reale resta vuoto.";
 "Could not save preferences: %@" = "Impossibile salvare le preferenze: %@";
 "Could not save the MIDI map: %@" = "Impossibile salvare la mappa MIDI: %@";
 "Could not set the unreadable file aside: %@" = "Impossibile mettere da parte il file illeggibile: %@";
-"Could not start Beat Link: %@" = "Avvio Beat Link non riuscito: %@";
 "Create profile" = "Crea profilo";
 "Custom" = "Personale";
 "custom" = "personale";
@@ -313,7 +299,7 @@
 "Hit shape" = "Forma del colpo";
 "Hold" = "Tenuta";
 "hold" = "tieni premuto";
-"Hold for the build, release on the drop. The musical grid stays locked to the console." = "Tieni per la salita, rilascia sul drop. La griglia musicale resta agganciata alla console.";
+"Hold for the build, release on the drop. The musical grid stays locked to the tempo." = "Tieni per la salita, rilascia sul drop. La griglia musicale resta agganciata al tempo.";
 "hold · release" = "tieni · rilascia";
 "House bank" = "Banco House";
 "House bed · %@" = "Fondo House · %@";
@@ -335,7 +321,6 @@
 "Intensity of the COB white, independent of the RGB colors. Also affects Flash and Drop; it doesn't change the color temperature." = "Intensità del bianco COB, indipendente dai colori RGB. Agisce anche su Flash e Drop; non cambia la temperatura colore.";
 "Internal" = "Interno";
 "Internal tempo" = "Tempo interno";
-"Internal tempo · console unavailable" = "Tempo interno · console non disponibile";
 "Invalid Art-Net header" = "Intestazione Art-Net non valida";
 "Invalid IPv4 address." = "Indirizzo IPv4 non valido.";
 "invalid JSON" = "JSON non valido";
@@ -391,6 +376,7 @@
 "Master brightness, Left/Center/Right levels and COB white stay the final controls, as before." = "Luminosità generale, livelli Sinistra/Centro/Destra e Bianco COB restano i controlli finali, come prima.";
 "MIDI Clock · waiting" = "MIDI Clock · in attesa";
 "MIDI port unavailable (%@)." = "Porta MIDI non disponibile (%@).";
+"Music" = "Musica";
 "missing version" = "versione mancante";
 "Move a fader…" = "Muovi un fader…";
 "Move down" = "Sposta giù";
@@ -505,7 +491,7 @@
 "Quick test · 5 seconds" = "Prova rapida · 5 secondi";
 "R → L" = "Dx → Sx";
 "RAYS adds a temporary address to the lights' Ethernet cable only. Wi-Fi, DHCP and the Internet are not changed." = "RAYS aggiunge un indirizzo temporaneo al solo cavo Ethernet delle luci. Wi-Fi, DHCP e Internet non vengono modificati.";
-"RAYS listens to MIDI Clock (24 pulses per beat, Start/Stop) on every MIDI input and passes it to Ableton Link, as it does with the console. The first beat after Start is the one of the bar. Experimental." = "RAYS ascolta il MIDI Clock (24 impulsi per battito, Start/Stop) da tutti gli ingressi MIDI e lo passa ad Ableton Link, come fa con la console. Il primo battito dopo Start è l'uno della battuta. Sperimentale.";
+"RAYS listens to MIDI Clock (24 pulses per beat, Start/Stop) on every MIDI input and passes it to Ableton Link. The first beat after Start is the one of the bar. Experimental." = "RAYS ascolta il MIDI Clock (24 impulsi per battito, Start/Stop) da tutti gli ingressi MIDI e lo passa ad Ableton Link. Il primo battito dopo Start è l'uno della battuta. Sperimentale.";
 "RAYS removes only the temporary address it added to the lights' cable." = "RAYS rimuove solo l’indirizzo temporaneo che ha aggiunto al cavo delle luci.";
 "RAYS — sending light data and reconnecting automatically" = "RAYS — invio luci e riconnessione automatica";
 "Ready" = "Pronto";
@@ -628,7 +614,6 @@
 "The 192.168.0.x network is already used by %@. RAYS won't change it: connect the ODE to the same LAN or give the ODE a different address." = "La rete 192.168.0.x è già usata da %@. Non modifico la rete: collega l’ODE alla stessa LAN oppure usa un indirizzo diverso per l’ODE.";
 "The address reserved for the lights is already used by another interface." = "L’indirizzo dedicato alle luci è già usato da un’altra interfaccia.";
 "The attack ends exactly on the hit (it can start earlier), then hold and release. Times are in beats and follow the BPM; the color is chosen in Lights." = "L’attacco finisce esattamente sul colpo (può iniziare prima), poi tenuta e rilascio. I tempi sono in battiti e seguono il BPM; il colore si sceglie in Luci.";
-"The built-in Beat Link detects the console and follows the playing master deck. BPM and beats go to Ableton Link without opening Beat Link Trigger or Carabiner. Connect the console, the Mac and the DMX node to the switch; Wi-Fi stays free for the Internet." = "Beat Link integrato rileva la console e segue il deck master in riproduzione. BPM e battiti passano ad Ableton Link senza aprire Beat Link Trigger o Carabiner. Collega console, Mac e ODE allo switch; il Wi-Fi resta disponibile per Internet.";
 "the EDM bank" = "banco EDM";
 "The custom scenes file can't be read and was left unchanged (%@)." = "Il file delle scene personalizzate non è leggibile e non è stato modificato (%@).";
 "The custom scenes file can't be read and was left unchanged: %@" = "Il file delle scene personalizzate non è leggibile e non è stato modificato: %@";
@@ -646,7 +631,7 @@
 "The patch's lowest" = "Il più basso del patch";
 "The scene and its tracks will be removed." = "La scena e le sue tracce verranno rimosse.";
 "The scene still uses the original choreography: there are no tracks to adjust. Choose how to start on the left, or change colors, energy and zones in Scene settings." = "La scena usa ancora la coreografia originale: non ci sono tracce da regolare. Scegli a sinistra come iniziare, oppure cambia colori, energia e zone in Impostazioni scena.";
-"The session tempo changes only with TAP, + or − (or by following the XDJ, if chosen). With other peers connected the change applies to everyone." = "Il tempo della sessione cambia solo con TAP, + o − (o seguendo l’XDJ, se scelto). Con altri peer collegati il cambio vale per tutti.";
+"The session tempo changes only with TAP, + or − (or by following the music, with Listen or rekordbox). With other peers connected the change applies to everyone." = "Il tempo della sessione cambia solo con TAP, + o − (o seguendo la musica, con Listen o rekordbox). Con altri peer collegati il cambio vale per tutti.";
 "The timeline is %@ beats long (the longest cycle). Page through the bars." = "La linea del tempo è lunga %@ battiti (il ciclo più lungo). Sfoglia le battute.";
 "There are unsaved changes. If you leave without saving, the scene, tracks and lights go back to how they were before you opened the editor." = "Ci sono modifiche non salvate. Uscendo senza salvare, la scena, le tracce e le luci tornano come prima di aprire l’editor.";
 "They apply to the whole scene. Tracks are adjusted in the panel on the right." = "Valgono per tutta la scena. Le tracce si regolano nel pannello a destra.";
@@ -695,12 +680,10 @@
 "Values add up to full: overlapping hits get brighter." = "I valori si sommano fino al pieno: colpi sovrapposti diventano più intensi.";
 "View · %@" = "Vista · %@";
 "View: %@" = "Vista: %@";
-"Waiting" = "In attesa";
 "Waiting for beat" = "Attesa beat";
 "Waiting for Start + clock · inputs: %@" = "In attesa di Start + clock · ingressi: %@";
 "waiting for the beat" = "in attesa del battito";
 "Waiting for the downbeat" = "In attesa del battere";
-"Waiting · seen: %@" = "In attesa · visti: %@";
 "Warm COB strips. They can be used together with the colors." = "Strisce COB calde. Si possono usare insieme ai colori.";
 "Warm light" = "Luce calda";
 "Warm white" = "Bianco caldo";
@@ -729,7 +712,7 @@
 "⌘S · Saves to the same key (%@, Build → Drop included)." = "⌘S · Salva sullo stesso tasto (%@, compreso Build → Drop).";
 "%@ could not be read. RAYS kept a copy as %@ and started with defaults." = "Impossibile leggere %@. RAYS ne ha tenuto una copia come %@ e si è avviato con i valori predefiniti.";
 "%@ could not be read and RAYS started with defaults." = "Impossibile leggere %@: RAYS si è avviato con i valori predefiniti.";
-"RAYS is open source under the MIT license: github.com/gasparoff/rays. The app includes the Ableton Link SDK (© Ableton AG, GNU GPL v2 or later) and standalone ASIO (Boost Software License 1.0), so the app as a whole is distributed under the GPL v2 or later, with its complete source at the address above. Pro DJ Link runs Beat Link (Deep Symmetry, Eclipse Public License 2.0) as a separate process. The license texts are in the app's Resources/Licenses folder." = "RAYS è open source con licenza MIT: github.com/gasparoff/rays. L’app include l’SDK Ableton Link (© Ableton AG, GNU GPL v2 o successiva) e ASIO standalone (Boost Software License 1.0), quindi l’app nel suo insieme è distribuita con licenza GPL v2 o successiva, con il codice sorgente completo all’indirizzo sopra. Pro DJ Link usa Beat Link (Deep Symmetry, Eclipse Public License 2.0) come processo separato. I testi delle licenze sono nella cartella Resources/Licenses dell’app.";
+"RAYS is open source under the MIT license: github.com/gasparoff/rays. The app includes the Ableton Link SDK (© Ableton AG, GNU GPL v2 or later) and standalone ASIO (Boost Software License 1.0), so the app as a whole is distributed under the GPL v2 or later, with its complete source at the address above. The license texts are in the app's Resources/Licenses folder." = "RAYS è open source con licenza MIT: github.com/gasparoff/rays. L’app include l’SDK Ableton Link (© Ableton AG, GNU GPL v2 o successiva) e ASIO standalone (Boost Software License 1.0), quindi l’app nel suo insieme è distribuita con licenza GPL v2 o successiva, con il codice sorgente completo all’indirizzo sopra. I testi delle licenze sono nella cartella Resources/Licenses dell’app.";
 
 /* User scene banks */
 "My bank" = "Il mio banco";

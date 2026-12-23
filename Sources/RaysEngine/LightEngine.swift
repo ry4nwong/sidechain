@@ -491,7 +491,7 @@ public final class LightEngine: @unchecked Sendable {
         }
     }
 
-    /// Set by the beat-source owner while an external grid (XDJ / Beat Link) drives the Link
+    /// Set by the beat-source owner while an external grid drives the Link
     /// timeline. With it, or with Link peers, scene changes are quantised.
     public func setExternalBeatGrid(_ on: Bool) { queue.async { self.externalGrid = on } }
 

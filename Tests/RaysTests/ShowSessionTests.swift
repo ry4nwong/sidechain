@@ -782,15 +782,11 @@ final class ShowSessionTests: XCTestCase {
         XCTAssertEqual(engine.calls.last, "blackout true")
     }
 
-    func testBeatSourceAndDeckChangesAreSaved() {
+    func testBeatSourceChangesAreSaved() {
         let session = makeSession()
-        session.updatePreferences {
-            $0.beatSource = .midiClock
-            $0.xdjDeck = 2
-        }
+        session.updatePreferences { $0.beatSource = .midiClock }
         scheduler.fire()
         XCTAssertEqual(store.preferences.last?.beatSource, .midiClock)
-        XCTAssertEqual(store.preferences.last?.xdjDeck, 2)
     }
 
     func testSaveFailuresAreShownNotSwallowed() {
@@ -838,7 +834,6 @@ final class ShowSessionTests: XCTestCase {
         XCTAssertTrue(defaults.bool(forKey: DefaultsKey.automaticSetup))
         XCTAssertEqual(store.preferences, [fresh])
         XCTAssertEqual(store.preferences.first?.beatSource, .audio)
-        XCTAssertEqual(store.preferences.first?.xdjDeck, 0)
 
         var later = fresh
         later.beatSource = .link
@@ -849,15 +844,15 @@ final class ShowSessionTests: XCTestCase {
     /// Preferences that were saved before (a folder copied to another Mac) keep their beat source:
     /// the first launch there chooses nothing over them.
     func testAutomaticSetupKeepsASavedBeatSource() {
-        for source in [BeatSource.auto, .link, .xdj, .midiClock, .audio, .rekordbox] {
+        for source in [BeatSource.link, .midiClock, .audio, .rekordbox] {
             let defaults = makeDefaults()
             var saved = Preferences()
             saved.beatSource = source
-            saved.xdjDeck = 2
+            saved.master = 0.6
             XCTAssertNil(ShowSession.applyAutomaticSetupIfNeeded(saved, defaults: defaults, store: store))
             XCTAssertEqual(store.preferences.last, saved)
             XCTAssertEqual(store.preferences.last?.beatSource, source)
-            XCTAssertEqual(store.preferences.last?.xdjDeck, 2)
+            XCTAssertEqual(store.preferences.last?.master, 0.6)
         }
     }
 

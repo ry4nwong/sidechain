@@ -4,7 +4,7 @@ import Foundation
 import RaysTempo
 
 /// Listens to MIDI beat clock on every MIDI input (only when the beat source is "MIDI Clock").
-/// Beats are passed on like Pro DJ Link beats: into the Ableton Link timeline.
+/// Beats are passed on into the Ableton Link timeline.
 @MainActor
 final class MIDIClockListener: ObservableObject {
     @Published private(set) var isRunning = false

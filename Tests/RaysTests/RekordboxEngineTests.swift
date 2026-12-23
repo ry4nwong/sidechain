@@ -72,9 +72,8 @@ final class RekordboxEngineTests: XCTestCase {
     // MARK: The beat source and the saved preferences
 
     func testRekordboxIsTheLastBeatSourceAndNotTheStartingOne() {
-        XCTAssertEqual(BeatSource.allCases, [.auto, .link, .xdj, .midiClock, .audio, .rekordbox])
+        XCTAssertEqual(BeatSource.allCases, [.link, .midiClock, .audio, .rekordbox])
         XCTAssertEqual(BeatSource.rekordbox.rawValue, "rekordbox")
-        XCTAssertFalse(BeatSource.rekordbox.usesProDJLink, "rekordbox on this Mac is not a Pro DJ Link console")
         XCTAssertEqual(Preferences().beatSource, .audio, "a fresh install still starts on Listen")
     }
 
@@ -121,7 +120,6 @@ final class RekordboxEngineTests: XCTestCase {
         let p = try preferences(old)
         XCTAssertEqual(p.beatSource, .audio)
         XCTAssertEqual(p.scene, .chase)
-        XCTAssertEqual(p.xdjDeck, 2)
         XCTAssertTrue(p.blackout)
         XCTAssertEqual(p.audioOffsetMs, -35)
         XCTAssertTrue(p.autoScenes)
@@ -154,7 +152,6 @@ final class RekordboxEngineTests: XCTestCase {
         XCTAssertEqual(p.beatSource, .audio)
         XCTAssertEqual(p.beatSource, Preferences().beatSource)
         XCTAssertEqual(p.scene, .chase)
-        XCTAssertEqual(p.xdjDeck, 2)
         XCTAssertTrue(p.autoScenes)
         XCTAssertEqual(try preferences(#"{"beatSource":"Rekordbox"}"#).beatSource, .audio, "the saved name is all lower case")
         XCTAssertEqual(try preferences(#"{"beatSource":7}"#).beatSource, .audio)

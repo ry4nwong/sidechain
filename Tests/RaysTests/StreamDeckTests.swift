@@ -558,7 +558,7 @@ final class StreamDeckPreferencesTests: XCTestCase {
         let data = try JSONEncoder().encode(p)
         let keys = Set(try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any]).keys)
         let expected: Set<String> = [
-            "scene", "master", "energy", "subdivision", "startStopSync", "beatSource", "xdjDeck", "outputEnabled", "blackout",
+            "scene", "master", "energy", "subdivision", "startStopSync", "beatSource", "outputEnabled", "blackout",
             "output", "audioDeviceUID", "audioChannel", "audioOffsetMs", "audioEnergyAmount",
         ]
         XCTAssertEqual(keys, expected, "untouched Stream Deck settings are not written")
