@@ -286,6 +286,97 @@ final class RekordboxSectionsTests: XCTestCase {
         XCTAssertFalse(some[16...].contains(.drop))
     }
 
+    // MARK: 13. The lines the user moves
+
+    func testTheStandardSettingsAreTheTunedShares() {
+        let standard = RekordboxSections.Settings.standard
+        XCTAssertEqual(standard.lowShare, 0.70)
+        XCTAssertEqual(standard.midShare, 0.50)
+        XCTAssertEqual(standard.leaveLowShare, RekordboxSections.leaveLowShare, accuracy: 1e-9)
+        XCTAssertEqual(standard.leaveMidShare, RekordboxSections.leaveMidShare, accuracy: 1e-9)
+        // Left out, the settings are the standard ones: every fixture reads as before.
+        for track in RekordboxBassFixtures.all {
+            XCTAssertEqual(
+                RekordboxSections.parts(low: track.bass, mid: track.mid, settings: .standard),
+                RekordboxSections.parts(low: track.bass, mid: track.mid), track.name)
+        }
+    }
+
+    func testSettingsStayInRangeOnTheirSteps() {
+        typealias Settings = RekordboxSections.Settings
+        XCTAssertEqual(Settings(lowShare: 0.83, midShare: 0.52), Settings(lowShare: 0.85, midShare: 0.50), "to the nearest twentieth")
+        XCTAssertEqual(Settings(lowShare: 9, midShare: -3), Settings(lowShare: 1.20, midShare: 0.20))
+        XCTAssertEqual(Settings(lowShare: .nan, midShare: .infinity), .standard, "what is not a number is the standard value")
+        XCTAssertEqual(Settings(lowShare: 0.9, midShare: 0.7).leaveLowShare, 0.85, accuracy: 1e-9)
+        XCTAssertEqual(Settings(lowShare: 0.9, midShare: 0.7).leaveMidShare, 0.65, accuracy: 1e-9)
+        XCTAssertEqual(Settings.range, 0.20...1.20)
+        XCTAssertEqual(Settings.step, 0.05)
+    }
+
+    func testSettingsAreSavedAsBassAndMidsAndReadTolerantly() throws {
+        typealias Settings = RekordboxSections.Settings
+        let strict = Settings(lowShare: 0.9, midShare: 0.75)
+        let data = try JSONEncoder().encode(strict)
+        let object = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Double])
+        XCTAssertEqual(object, ["bass": 0.9, "mids": 0.75])
+        XCTAssertEqual(try JSONDecoder().decode(Settings.self, from: data), strict)
+        func decode(_ json: String) throws -> Settings { try JSONDecoder().decode(Settings.self, from: Data(json.utf8)) }
+        XCTAssertEqual(try decode("{}"), .standard)
+        XCTAssertEqual(try decode(#"{"bass": 0.8}"#), Settings(lowShare: 0.8, midShare: 0.5))
+        XCTAssertEqual(try decode(#"{"bass": "loud", "mids": 0.6, "other": 1}"#), Settings(lowShare: 0.7, midShare: 0.6))
+        XCTAssertEqual(try decode(#"{"bass": 55, "mids": 0}"#), Settings(lowShare: 1.2, midShare: 0.2), "out of range is limited")
+    }
+
+    /// Raising a line makes the rule stricter: fewer bars count, so a drop starts later, splits, or
+    /// is no drop at all. A too busy build can be kept out of the Drop that way.
+    func testStricterLinesGiveFewerDropBars() {
+        func dropBars(_ track: RekordboxBassFixtures.Track, _ settings: RekordboxSections.Settings) -> Int {
+            RekordboxSections.parts(low: track.bass, mid: track.mid, settings: settings).filter { $0 == .drop }.count
+        }
+        for track in RekordboxBassFixtures.all {
+            let standard = dropBars(track, .standard)
+            let strict = dropBars(track, RekordboxSections.Settings(lowShare: 1.0, midShare: 0.9))
+            let loose = dropBars(track, RekordboxSections.Settings(lowShare: 0.4, midShare: 0.3))
+            XCTAssertLessThan(strict, standard, track.name)
+            XCTAssertGreaterThanOrEqual(loose, standard, track.name)
+            XCTAssertGreaterThan(standard, 0, track.name)
+        }
+        // A build that is heavy but not the heaviest: with the standard lines it is part of the
+        // drop; with the bass line raised above it, the drop starts where the real one does.
+        let low = bass((8, 5), (8, 75), (16, 100), (8, 5))
+        let mid = bass((8, 10), (8, 90), (16, 90), (8, 10))
+        let standard = spans(RekordboxSections.parts(low: low, mid: mid)).first { $0.part == .drop }?.bar
+        let raised = RekordboxSections.parts(low: low, mid: mid, settings: RekordboxSections.Settings(lowShare: 0.9, midShare: 0.5))
+        XCTAssertEqual(standard, 9)
+        XCTAssertEqual(spans(raised).first { $0.part == .drop }?.bar, 17)
+        XCTAssertEqual(spans(raised).first { $0.part == .build }?.bar, 9, "the busy build is Build")
+    }
+
+    func testTheTopOfEachBandIsWhatTheLinesAreSharesOf() {
+        let low = bass((85, 10), (15, 60))
+        let mid = bass((50, 30), (50, 90))
+        let tops = RekordboxSections.tops(low: low, mid: mid)
+        XCTAssertEqual(tops.low, 10, "84 of 99 of the way up is still in the quiet bars")
+        XCTAssertEqual(tops.mid, 90)
+        XCTAssertEqual(RekordboxSections.tops(low: bass((84, 10), (16, 60)), mid: mid).low, 60)
+        XCTAssertEqual(RekordboxSections.tops(low: [], mid: []).low, 0)
+        XCTAssertEqual(RekordboxSections.tops(low: [5, .nan, -3], mid: [7]).mid, 0, "missing mids count as none")
+        let track = RekordboxBassFixtures.banga
+        XCTAssertEqual(RekordboxSections.tops(low: track.bass, mid: track.mid).low, 46.7, accuracy: 0.05)
+    }
+
+    func testApplyUsesTheSettingsItIsGiven() {
+        let levels = bass((4, 5), (8, 75), (16, 100), (4, 5))
+        let bars = levels.enumerated().map { index, level in
+            RekordboxBar(firstBeat: index * 4, startMs: Double(index) * 2000, endMs: Double(index + 1) * 2000, bass: level, mid: 80)
+        }
+        var map = RekordboxTrackMap(beats: [], bars: bars)
+        RekordboxSections.apply(to: &map, settings: RekordboxSections.Settings(lowShare: 0.9, midShare: 0.5))
+        XCTAssertEqual(spans(map.bars.map(\.part)).first { $0.part == .drop }?.bar, 13)
+        RekordboxSections.apply(to: &map)
+        XCTAssertEqual(spans(map.bars.map(\.part)).first { $0.part == .drop }?.bar, 5, "named again with other settings")
+    }
+
     // MARK: 11. The numbers
 
     func testTheConstantsAreTheTunedOnes() {

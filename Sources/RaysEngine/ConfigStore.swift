@@ -142,6 +142,14 @@ public struct Preferences: Codable, Equatable, Sendable {
     }
     /// Nil at the default thresholds, so the key is only written once one was moved.
     private var storedAutoThresholds: AutoThresholds?
+    /// rekordbox beat source: how much bass and how much of the mids a bar needs to count towards a
+    /// Drop (`RekordboxSections.Settings`). Saved as `rekordboxDrop`.
+    public var rekordboxDrop: RekordboxSections.Settings {
+        get { storedRekordboxDrop ?? .standard }
+        set { storedRekordboxDrop = newValue == .standard ? nil : newValue }
+    }
+    /// Nil at the standard values, so the key is only written once a line was moved.
+    private var storedRekordboxDrop: RekordboxSections.Settings?
     /// "Listen": while nothing plays, the lights hold a still, dim glow instead of running the
     /// scene. On unless the user turns it off (to try scenes without music).
     public var stillInSilence: Bool {
@@ -199,6 +207,7 @@ public struct Preferences: Codable, Equatable, Sendable {
         case storedAutoScenes = "autoScenes"
         case storedAutoScenePads = "autoScenePads"
         case storedAutoThresholds = "soundThresholds"
+        case storedRekordboxDrop = "rekordboxDrop"
         case storedStillInSilence = "stillInSilence"
         case storedStreamDeckEnabled = "streamDeckEnabled"
         case storedStreamDeckBrightness = "streamDeckBrightness"
@@ -230,6 +239,7 @@ public struct Preferences: Codable, Equatable, Sendable {
         autoScenes = (try? c.decodeIfPresent(Bool.self, forKey: .storedAutoScenes)) ?? d.autoScenes
         autoScenePads = (try? c.decodeIfPresent(AutoScenePads.self, forKey: .storedAutoScenePads)) ?? d.autoScenePads
         autoThresholds = (try? c.decodeIfPresent(AutoThresholds.self, forKey: .storedAutoThresholds)) ?? d.autoThresholds
+        rekordboxDrop = (try? c.decodeIfPresent(RekordboxSections.Settings.self, forKey: .storedRekordboxDrop)) ?? d.rekordboxDrop
         stillInSilence = (try? c.decodeIfPresent(Bool.self, forKey: .storedStillInSilence)) ?? d.stillInSilence
         streamDeckEnabled = (try? c.decodeIfPresent(Bool.self, forKey: .storedStreamDeckEnabled)) ?? d.streamDeckEnabled
         streamDeckBrightness = (try? c.decodeIfPresent(Int.self, forKey: .storedStreamDeckBrightness)) ?? d.streamDeckBrightness

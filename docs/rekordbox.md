@@ -131,7 +131,7 @@ A re-signed rekordbox shows `Signature=adhoc`.
 From rekordbox's memory, thirty times a second:
 
 - which deck is the master;
-- for decks 1 and 2: the tempo, the playback position, the track's title and artist, and where the
+- for decks 1 to 4: the tempo, the playback position, the track's title and artist, and where the
   track's analysis files are.
 
 Nothing else. RAYS never writes to rekordbox's memory and never pauses rekordbox. One reading took 12
@@ -168,8 +168,21 @@ Everything is compared with the rest of the same track, never with a fixed level
 drop times marked by ear on five tracks, it was within one bar on four and missed on one (see
 [What it cannot do](#what-it-cannot-do)).
 
-The numbers above are named constants in `Sources/RaysTempo/RekordboxSections.swift`, meant to be
-tuned. rekordbox's own phrase names (Intro, Up, Chorus…) are not used: they were wrong or of no use on
+### Moving the two lines
+
+The two shares in step 1 (70 % of the bass, 50 % of the mids) can be changed. In **Setup › Controller**,
+under **Auto scenes**, the loaded track is drawn bar by bar: one row for the bass, one for the mids,
+each bar coloured by what RAYS will play for it, with a line across each row. Drag a line up and a bar
+needs more of that band to count towards a Drop; the colours change at once, and so do the lights.
+
+- A track whose build is so busy that the laser comes on too early: raise the line the build reaches
+  and the drop does not reach (often the bass line).
+- A drop that RAYS misses: lower a line.
+
+The lines are saved with your settings and apply to every track. **Reset lines** puts them back. A bar
+stops counting 5 % below each line.
+
+The other numbers are named constants in `Sources/RaysTempo/RekordboxSections.swift`. rekordbox's own phrase names (Intro, Up, Chorus…) are not used: they were wrong or of no use on
 three of the five test tracks.
 
 ## Paused decks
@@ -208,8 +221,9 @@ it is. RAYS does not switch to Listen by itself: choose Listen in Setup if you n
 - **It hears nothing.** RAYS follows the track's file, not the sound. A fader pulled down, a bass cut on
   the mixer, a filter or an effect is invisible to it: the lights play the Drop that is in the file.
   **Hold still when the music stops** belongs to Listen and does nothing here.
-- **It follows the master deck only**, and reads decks 1 and 2. What the other deck plays during a mix
-  is not seen.
+- **It follows the master deck only**, whichever of the four decks that is. What the other decks play
+  during a mix is not seen. Decks 3 and 4 are read at the places rekordbox keeps them next to decks 1
+  and 2; they have not been checked on a real setup yet.
 - **A build as full as its drop reads as a Drop.** On one test track RAYS starts the Drop at 0:53
   where the real one is at 1:19. There is no special rule for such tracks. A track with the same full
   sound from start to end reads as one long Drop.

@@ -1,4 +1,5 @@
 import XCTest
+@testable import RaysTempo
 @testable import RaysOutput
 @testable import RaysCore
 @testable import RaysControl
@@ -75,6 +76,36 @@ final class RekordboxEngineTests: XCTestCase {
         XCTAssertEqual(BeatSource.rekordbox.rawValue, "rekordbox")
         XCTAssertFalse(BeatSource.rekordbox.usesProDJLink, "rekordbox on this Mac is not a Pro DJ Link console")
         XCTAssertEqual(Preferences().beatSource, .audio, "a fresh install still starts on Listen")
+    }
+
+    /// `preferences.json` from before the rekordbox drop lines could be moved has no `rekordboxDrop`:
+    /// the standard lines. Moved lines are saved under that key and only then.
+    func testTheRekordboxDropLinesAreSavedOnceMovedAndOldFilesStillLoad() throws {
+        let old = #"{"scene":"chase","master":0.6,"beatSource":"rekordbox","autoScenes":true,"audioEnergyAmount":0.65}"#
+        var p = try preferences(old)
+        XCTAssertEqual(p.rekordboxDrop, .standard)
+        XCTAssertEqual(p.beatSource, .rekordbox)
+        XCTAssertEqual(p.master, 0.6)
+        var object = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(p)) as? [String: Any])
+        XCTAssertNil(object["rekordboxDrop"], "nothing is written while the lines are where RAYS starts with them")
+
+        p.rekordboxDrop = RekordboxSections.Settings(lowShare: 0.9, midShare: 0.6)
+        let data = try JSONEncoder().encode(p)
+        object = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        XCTAssertEqual(object["rekordboxDrop"] as? [String: Double], ["bass": 0.9, "mids": 0.6])
+        XCTAssertEqual(try JSONDecoder().decode(Preferences.self, from: data), p)
+        p.rekordboxDrop = .standard
+        object = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(p)) as? [String: Any])
+        XCTAssertNil(object["rekordboxDrop"], "back at the standard lines the key goes")
+
+        // Something else under the key: the standard lines, and the rest of the file is read.
+        for odd in ["7", #""strict""#, "[0.9, 0.6]", "null"] {
+            let read = try preferences(#"{"master":0.4,"rekordboxDrop":\#(odd)}"#)
+            XCTAssertEqual(read.rekordboxDrop, .standard, odd)
+            XCTAssertEqual(read.master, 0.4, odd)
+        }
+        XCTAssertEqual(
+            try preferences(#"{"rekordboxDrop":{"bass":0.8}}"#).rekordboxDrop, RekordboxSections.Settings(lowShare: 0.8, midShare: 0.5))
     }
 
     func testPreferencesSavedWithListenStillDecodeToListen() throws {

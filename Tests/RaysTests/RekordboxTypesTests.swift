@@ -80,8 +80,18 @@ final class RekordboxTypesTests: XCTestCase {
     func testOffsetsAreFoundByVersionAndArchitecture() throws {
         let found = try XCTUnwrap(RekordboxOffsets.find(version: "7.2.18.0311", architecture: "arm64"))
         XCTAssertEqual(found.version, "7.2.18")
-        XCTAssertEqual(found.deckCount, 2)
+        XCTAssertEqual(found.deckCount, 4, "a controller with four channels has four decks")
         XCTAssertEqual(found.masterDeck, [0x4EF7128, 0x20, 0x278, 0x124])
+        // Decks 3 and 4: the same table, one and two slots further on (a slot is 8 bytes).
+        XCTAssertEqual(found.tempo.map { $0[1] }, [0x0, 0x8, 0x10, 0x18])
+        XCTAssertEqual(found.position.map { $0[1] }, [0x0, 0x8, 0x10, 0x18])
+        XCTAssertEqual(found.trackText.map { $0[1] }, [0x0, 0x8, 0x10, 0x18])
+        XCTAssertEqual(found.analysisPath.map { $0[1] }, [0x8, 0x10, 0x18, 0x20])
+        XCTAssertEqual(found.tempo[3], [0x4EB1588, 0x18, 0x2C8, 0x188])
+        XCTAssertEqual(found.position[2], [0x4EB1588, 0x10, 0x2C8, 0x120])
+        XCTAssertEqual(found.analysisPath[3], [0x4EF7B58, 0x20, 0x3F0, 0x0])
+        XCTAssertEqual(found.trackText[2], [0x4EB1588, 0x10, 0x270, 0x38, 0x48, 0x28, 0xF0, 0x6])
+        XCTAssertEqual(found.trackText[3], [0x4EB1588, 0x18, 0x270, 0x38, 0x48, 0x28, 0xF0, 0x6])
         XCTAssertEqual(found.tempo[1], [0x4EB1588, 0x8, 0x2C8, 0x188])
         XCTAssertEqual(found.position[0], [0x4EB1588, 0x0, 0x2C8, 0x120])
         XCTAssertEqual(found.analysisPath[0], [0x4EF7B58, 0x8, 0x3F0, 0x0])
@@ -90,11 +100,17 @@ final class RekordboxTypesTests: XCTestCase {
         XCTAssertNil(RekordboxOffsets.find(version: "7.3.0.0379", architecture: "arm64"))
         // The Intel build of the same version: other starting addresses, the same steps after them.
         let intel = try XCTUnwrap(RekordboxOffsets.find(version: "7.2.18.0311", architecture: "x86_64"))
-        XCTAssertEqual(intel.deckCount, 2)
+        XCTAssertEqual(intel.deckCount, 4)
         XCTAssertEqual(intel.masterDeck, [0x53710A8, 0x20, 0x278, 0x124])
-        XCTAssertEqual(intel.tempo, [[0x532AD90, 0x0, 0x2C8, 0x188], [0x532AD90, 0x8, 0x2C8, 0x188]])
+        XCTAssertEqual(Array(intel.tempo.prefix(2)), [[0x532AD90, 0x0, 0x2C8, 0x188], [0x532AD90, 0x8, 0x2C8, 0x188]])
         XCTAssertEqual(intel.position[1], [0x532AD90, 0x8, 0x2C8, 0x120])
-        XCTAssertEqual(intel.analysisPath, [[0x5371AE8, 0x8, 0x3F0, 0x0], [0x5371AE8, 0x10, 0x3F0, 0x0]])
+        XCTAssertEqual(Array(intel.analysisPath.prefix(2)), [[0x5371AE8, 0x8, 0x3F0, 0x0], [0x5371AE8, 0x10, 0x3F0, 0x0]])
+        XCTAssertEqual(intel.tempo[3], [0x532AD90, 0x18, 0x2C8, 0x188])
+        XCTAssertEqual(intel.analysisPath[2], [0x5371AE8, 0x18, 0x3F0, 0x0])
+        // Every chain of one build starts at one of its three addresses and goes on as the other build's.
+        for (mine, theirs) in [(intel.tempo, found.tempo), (intel.position, found.position), (intel.analysisPath, found.analysisPath)] {
+            XCTAssertEqual(mine.map { Array($0.dropFirst()) }, theirs.map { Array($0.dropFirst()) })
+        }
         XCTAssertEqual(intel.trackText.map { Array($0.dropFirst()) }, found.trackText.map { Array($0.dropFirst()) })
         XCTAssertEqual(intel.masterDeck.dropFirst(), found.masterDeck.dropFirst())
         XCTAssertNil(RekordboxOffsets.find(version: "7.3.0.0379", architecture: "x86_64"))
