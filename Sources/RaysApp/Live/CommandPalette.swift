@@ -62,6 +62,7 @@ struct CommandPalette: View {
                         ForEach(Array(results.enumerated()), id: \.element.id) { index, command in
                             row(command, selected: index == selection)
                                 .onTapGesture { run(results, at: index) }
+                                .pointer()
                         }
                     }
                     .padding(6)
@@ -170,7 +171,7 @@ struct CommandPalette: View {
                 id: "newScene", title: String(localized: "New scene"), symbol: "plus", run: { model.beginSceneEditing(nil) }))
         list.append(
             PaletteCommand(
-                id: "layout", title: String(localized: "Edit layout"), symbol: "square.grid.2x2", run: { layout.editing = true }))
+                id: "layout", title: String(localized: "Edit layout"), symbol: "square.grid.2x2", run: { layout.setEditing(true) }))
         for preset in LiveLayout.Preset.allCases {
             list.append(
                 PaletteCommand(

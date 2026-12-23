@@ -201,6 +201,7 @@ private struct BenchPadMenu: View {
             Text("Use on pad")
         }
         .fixedSize()
+        .pointer()
         .help("Choose the pads that play this saved look. A ticked pad plays it; untick it to go back to the default look.")
     }
 }
@@ -946,7 +947,7 @@ private struct BenchValueLine: View {
                 .help(channel.label(for: value))
             if let onRemove {
                 Button(action: onRemove) { Image(systemName: "minus.circle").foregroundStyle(Theme.secondary) }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.plain).pointer()
                     .help("Remove this step")
                     .accessibilityLabel("Remove this step")
             }

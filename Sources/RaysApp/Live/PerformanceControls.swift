@@ -211,7 +211,7 @@ struct OutputButton: View {
             .foregroundStyle(armed ? Color.black : (enabled || ready ? Theme.amber : Theme.secondary))
             .contentShape(RoundedRectangle(cornerRadius: Theme.Radius.control))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.plain).pointer()
         .accessibilityLabel(enabled ? String(localized: "Turn DMX output off") : String(localized: "Turn DMX output on"))
         .accessibilityHint("Space bar")
         .help(

@@ -106,8 +106,8 @@ Open **Setup → Controller** and choose the **Beat source**:
   changes scene exactly on the bar. rekordbox has to be re-signed once, which changes your copy of it:
   read [The rekordbox beat source](rekordbox.md) first.
 
-With no source at all, the internal clock runs. Set it with **TAP**, the arrows next to the BPM, or by
-typing a value.
+With **Link only** and no other Link app, the internal clock runs. Set it with **TAP** or the − and +
+next to it, which the Tempo panel shows with that source.
 
 Tempo shows at the top of the Live window, with four beat marks. If the lights hit on the wrong beat of
 the bar, press **R** (or ↺) on the downbeat: the running scene restarts from its first beat. Ableton Link's
@@ -245,7 +245,6 @@ Setup) and press Return.
   Right on the classic rig), to dose each position.
 - **Customize faders**: right-click the faders (or the slider button in Layout mode) to hide faders or
   change their order. Master brightness always stays; a hidden fader keeps its level.
-- **Movement speed**: ¼×, ½×, 1× or 2× of the tempo.
 - **Flash (hold)**: a burst of warm light while you hold, two seconds at most.
 - **Build → Drop (hold)**: hold during the build, release on the drop. The drop lands on the beat.
 - **Stop**: fades to dark in one beat. Select a scene to start again.
@@ -260,10 +259,15 @@ cable by itself if it drops.
 
 ## Arrange the Live window
 
-Press **Layout** to rearrange the window on a 12-column grid: drag a panel by its handle onto another to
-swap them, drag its edge to resize, hide what you don't use. **Presets** give you *Classic*,
-*Tempo on the right*, *Big stage* and *Minimal*. The layout is saved. The performance panel with
-Blackout can't be hidden.
+Press **Layout** to rearrange the window. The top bar shows the layout controls while you do. Grab a
+panel anywhere and drop it left of, right of, above or below another one: a bar shows where it will
+land. Drag the edge between two panels of a row to resize them. The eye on a panel hides it, and the
+**+** buttons in the top bar bring hidden panels back. **Presets** give you *Classic*,
+*Tempo on the right*, *Big stage* and *Minimal*. **Done** goes back to the show. The layout is saved.
+The performance panel can't be hidden, and Blackout stays in the top bar the whole time.
+
+The **Track** panel at the top shows the track rekordbox plays (see
+[The rekordbox beat source](rekordbox.md)); it appears with rekordbox as the beat source.
 
 ## Edit scenes
 

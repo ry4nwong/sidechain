@@ -101,7 +101,7 @@ private struct EditorHeader: View {
             } label: {
                 Label("Scenes", systemImage: "chevron.left").font(.system(size: 14, weight: .medium))
             }
-            .buttonStyle(.bordered)
+            .buttonStyle(.bordered).pointer()
             .controlSize(.large)
             .help("Back to the scenes. If there are unsaved changes, asks whether to save or discard them.")
             .accessibilityLabel("Back to scenes")
@@ -225,7 +225,7 @@ private struct EditorFooter: View {
                     .frame(minWidth: 140)
             }
             .keyboardShortcut("s", modifiers: .command)
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(.borderedProminent).pointer()
             .tint(Theme.amber.opacity(0.9))
             .controlSize(.large)
             .help(
@@ -310,7 +310,7 @@ private struct EditorBlackoutButton: View {
             .foregroundStyle(on ? Color.black : Theme.bad)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.plain).pointer()
         .help(
             on
                 ? String(localized: "Click to resume. Your changes are kept.")
@@ -350,7 +350,7 @@ struct SceneSettingsView: View {
                             } label: {
                                 Label("Original colors", systemImage: "arrow.uturn.backward")
                             }
-                            .buttonStyle(.link).font(.system(size: 11.5))
+                            .buttonStyle(.link).pointer().font(.system(size: 11.5))
                             .help("Back to the colors of \(String(describing: session.originalName))")) : nil
                 ) {
                     HStack(spacing: 10) {
@@ -556,7 +556,7 @@ private struct BaseCard: View {
             )
             .contentShape(RoundedRectangle(cornerRadius: Theme.Radius.control))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.plain).pointer()
         .foregroundStyle(Theme.text)
         .help(scene.subtitle)
         .accessibilityLabel("\(String(describing: scene.title)) choreography")

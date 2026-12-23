@@ -115,7 +115,7 @@ private struct PresetCard: View {
             .foregroundStyle(selected ? Theme.text : Theme.secondary)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.plain).pointer()
         .help(
             String(
                 localized:

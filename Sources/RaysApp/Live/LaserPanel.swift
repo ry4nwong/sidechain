@@ -37,6 +37,7 @@ struct MenuChoice<Value: Hashable>: View {
             Text(label(selection)).lineLimit(1)
         }
         .fixedSize()
+        .pointer()
     }
 }
 
@@ -74,7 +75,7 @@ struct LaserPanel: View {
                     } label: {
                         Label("Open bench", systemImage: "slider.horizontal.3")
                     }
-                    .buttonStyle(.bordered).controlSize(.small)
+                    .buttonStyle(.bordered).pointer().controlSize(.small)
                     .help("Opens the laser bench in its own window: try every channel, build looks and save them.")
                 }
                 if let laser = model.patchedLaser {

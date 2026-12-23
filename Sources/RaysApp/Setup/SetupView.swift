@@ -100,7 +100,7 @@ private struct SetupTabBar: View {
                     .frame(minHeight: 22)
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.plain).pointer()
                 .foregroundStyle(selected ? Theme.text : Theme.secondary)
                 .background(
                     RoundedRectangle(cornerRadius: 5, style: .continuous)

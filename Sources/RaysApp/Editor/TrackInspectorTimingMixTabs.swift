@@ -156,7 +156,7 @@ struct MixTab: View {
             )
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.plain).pointer()
         .foregroundStyle(Theme.text)
         .accessibilityLabel("Blend \(String(describing: blend.title))")
         .accessibilityHint(detail)

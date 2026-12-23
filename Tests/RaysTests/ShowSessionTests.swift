@@ -257,6 +257,60 @@ final class ShowSessionTests: XCTestCase {
         XCTAssertEqual(engine.calls, ["subdivision one immediate=false", "scene aurora look=none immediate=false"])
     }
 
+    /// Movement speed is not in the main window: a factory pad must not keep the speed another scene
+    /// left behind.
+    func testAFactoryPadGoesBackToTheBeatRateAfterAFasterScene() {
+        let session = makeSession()
+        session.useCustomScene(CustomScene(name: "Fast", base: .chase, subdivision: .half))
+        XCTAssertEqual(session.prefs.subdivision, .half, "×2")
+        engine.calls = []
+        session.selectScene(.pulse)
+        XCTAssertEqual(session.prefs.subdivision, .one)
+        XCTAssertNil(session.activeCustomSceneID)
+        XCTAssertEqual(
+            engine.calls, ["subdivision one immediate=false", "scene pulse look=none immediate=false"], "the engine is told once")
+    }
+
+    func testAFactoryPadAtTheBeatRateSendsNoSubdivision() {
+        let session = makeSession()
+        XCTAssertEqual(session.prefs.subdivision, .one)
+        for pad in [SceneID.pulse, .ambra, .aurora, .respiro] {
+            engine.calls = []
+            session.selectScene(pad)
+            XCTAssertEqual(engine.calls, ["scene \(pad) look=none immediate=false"], "\(pad): already at ×1")
+            XCTAssertEqual(session.prefs.subdivision, .one)
+        }
+    }
+
+    /// Play after Stop starts the saved pad again: a speed saved by an older build does not come back.
+    func testPlayStartsThePlainSavedPadAtTheBeatRate() {
+        var prefs = Preferences()
+        prefs.scene = .chase
+        prefs.subdivision = .two
+        let session = makeSession(prefs: prefs)
+        session.snapshot.stopped = true
+        session.play()
+        XCTAssertEqual(session.prefs.subdivision, .one)
+        XCTAssertEqual(engine.calls, ["subdivision one immediate=false", "scene chase look=none immediate=false"])
+    }
+
+    func testASavedLookKeepsItsOwnSpeed() {
+        let session = makeSession()
+        let edit = CustomScene(name: "Fast pad", presetSlot: .pulse, presetBank: .house, base: .pulse, subdivision: .half)
+        presets.scenes = [edit]
+        session.selectScene(.pulse)
+        XCTAssertEqual(session.activeCustomSceneID, edit.id)
+        XCTAssertEqual(session.prefs.subdivision, .half, "a pad with a saved look plays at that look's speed: ×2")
+        XCTAssertTrue(engine.calls.contains("subdivision half immediate=false"))
+        XCTAssertFalse(engine.calls.contains("subdivision one immediate=false"))
+
+        // A personal scene, too.
+        engine.calls = []
+        session.useCustomScene(CustomScene(name: "Slow", base: .chase, subdivision: .two))
+        XCTAssertEqual(session.prefs.subdivision, .two)
+        XCTAssertTrue(engine.calls.contains("subdivision two immediate=false"))
+    }
+
     func testEditingTheRunningLookUpdatesItInPlace() {
         let session = makeSession()
         var look = CustomScene(name: "Mine", base: .chase)
@@ -801,9 +855,10 @@ final class ShowSessionTests: XCTestCase {
         XCTAssertEqual(
             engine.calls,
             [
-                "scene chase immediate=true", "master 0.5", "energy 0.6", "subdivision two immediate=true", "startStopSync true",
+                "scene chase immediate=true", "master 0.5", "energy 0.6", "subdivision one immediate=true", "startStopSync true",
                 "output true", "blackout true", "show",
             ])
+        XCTAssertEqual(session.prefs.subdivision, .one, "a saved speed is not kept: no control of the window could undo it")
 
         engine.calls = []
         prefs.blackout = false

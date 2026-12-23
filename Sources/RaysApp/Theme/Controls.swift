@@ -40,6 +40,7 @@ struct ControlButtonStyle: ButtonStyle {
                 .overlay(shape.strokeBorder(Color.white.opacity(accent == nil ? 0.1 : 0)))
                 .contentShape(shape)
                 .opacity(isEnabled ? 1 : 0.4)
+                .pointer()
         }
 
         private var accent: Color? {
@@ -88,7 +89,7 @@ struct SwitchStyle: ToggleStyle {
                 }
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.plain).pointer()
             .opacity(isEnabled ? 1 : 0.4)
             .accessibilityAddTraits(.isToggle)
             .accessibilityValue(configuration.isOn ? Text("On") : Text("Off"))
@@ -126,7 +127,7 @@ struct CheckStyle: ToggleStyle {
                 }
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.plain).pointer()
             .opacity(isEnabled ? 1 : 0.4)
             .accessibilityAddTraits(.isToggle)
             .accessibilityValue(configuration.isOn ? Text("On") : Text("Off"))
@@ -165,7 +166,7 @@ struct Dropdown<Value: Hashable>: View {
             .overlay(shape.strokeBorder(Color.white.opacity(0.1)))
             .contentShape(shape)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.plain).pointer()
         .background(MenuAnchor(box: anchor))
         .opacity(isEnabled ? 1 : 0.4)
         .accessibilityLabel(title)
@@ -313,7 +314,7 @@ struct MoreInfo<Content: View>: View {
                 .foregroundStyle(Theme.secondary)
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.plain).pointer()
             .accessibilityValue(open ? Text("Open") : Text("Closed"))
             if open {
                 VStack(alignment: .leading, spacing: Theme.Space.tight) { content }

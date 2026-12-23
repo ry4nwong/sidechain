@@ -73,6 +73,7 @@ struct BarButtonStyle: ButtonStyle {
             )
             .overlay(RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous).strokeBorder(Theme.stroke))
             .contentShape(RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous))
+            .pointer()
     }
 }
 

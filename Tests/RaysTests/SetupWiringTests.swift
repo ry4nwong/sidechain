@@ -68,7 +68,7 @@ final class SetupWiringTests: XCTestCase {
     func testAutoTheLoudnessMeterAndHoldStillShowTheirTexts() throws {
         let shown =
             try source("Sources/RaysApp/Setup/AutoScenesSetup.swift") + source("Sources/RaysApp/Setup/ControllerSetup.swift")
-            + source("Sources/RaysApp/Live/AutoScenesButton.swift") + source("Sources/RaysApp/Live/ContentView.swift")
+            + source("Sources/RaysApp/Live/AutoScenesButton.swift") + source("Sources/RaysApp/Live/StagePanel.swift")
             + source("Sources/RaysEngine/SoundLevelWording.swift") + source("Sources/RaysEngine/AutoScenes.swift")
         let keys = [
             "Auto scenes", "Needs Listen", "Waiting for music", "Auto: the music picks the scene",
@@ -230,6 +230,8 @@ final class SetupWiringTests: XCTestCase {
     func testNoTextNamesTheClubBankOrCountsSixPads() throws {
         let sources = [
             "Sources/RaysApp/Setup/ControllerSetup.swift", "Sources/RaysApp/Live/ContentView.swift",
+            "Sources/RaysApp/Live/TopBar.swift", "Sources/RaysApp/Live/TempoPanel.swift", "Sources/RaysApp/Live/StagePanel.swift",
+            "Sources/RaysApp/Live/SceneGrid.swift",
             "Sources/RaysApp/Editor/SceneEditorView.swift", "Sources/RaysApp/Editor/SceneEditorSession.swift",
             "Sources/RaysApp/Setup/AdvancedSetup.swift",
         ]
@@ -252,5 +254,36 @@ final class SetupWiringTests: XCTestCase {
         ] {
             XCTAssertTrue(shown.contains(text), "no longer shown: \(text)")
         }
+    }
+
+    /// Everything that is clicked shows the pointing hand. The app's own button styles add it by
+    /// themselves; a button with a system style has to ask for it, on the same line, so one that
+    /// forgets is noticed here. (`RaysApp` has no test target: this reads the sources.)
+    func testEveryPlainOrSystemStyledButtonShowsThePointingHand() throws {
+        let app = Self.root.appendingPathComponent("Sources/RaysApp")
+        let files = try XCTUnwrap(FileManager.default.enumerator(at: app, includingPropertiesForKeys: nil)).compactMap { $0 as? URL }
+            .filter { $0.pathExtension == "swift" }
+        XCTAssertGreaterThan(files.count, 40)
+        let styles = [
+            ".buttonStyle(.plain)", ".buttonStyle(.bordered)", ".buttonStyle(.borderedProminent)", ".buttonStyle(.borderless)",
+            ".buttonStyle(.link)", ".menuStyle(.borderlessButton)", ".menuStyle(.borderedButton)",
+        ]
+        var checked = 0
+        for file in files {
+            let lines = try String(contentsOf: file, encoding: .utf8).split(separator: "\n", omittingEmptySubsequences: false)
+            for (number, line) in lines.enumerated() {
+                for style in styles where line.contains(style) {
+                    checked += 1
+                    let place = "\(file.lastPathComponent):\(number + 1)"
+                    XCTAssertTrue(line.contains(style + ".pointer()"), "\(place) has \(style) without .pointer()")
+                }
+            }
+        }
+        XCTAssertGreaterThan(checked, 40)
+        for name in ["Theme/Theme.swift", "Theme/Controls.swift"] {
+            XCTAssertTrue(try String(contentsOf: app.appendingPathComponent(name), encoding: .utf8).contains(".pointer()"), name)
+        }
+        let pointer = try String(contentsOf: app.appendingPathComponent("Theme/Pointer.swift"), encoding: .utf8)
+        XCTAssertTrue(pointer.contains("pointerStyle(isEnabled ? .link : nil)"), "a disabled control keeps the arrow")
     }
 }

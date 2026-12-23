@@ -37,7 +37,7 @@ struct CustomSceneBar: View {
                         .background(RoundedRectangle(cornerRadius: Theme.Radius.control).fill(Color.white.opacity(0.04)))
                         .overlay(RoundedRectangle(cornerRadius: Theme.Radius.control).strokeBorder(Theme.amber.opacity(0.6)))
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.plain).pointer()
                 .help("Choreography, colors, movement and structure on the beat. The preview updates as you work.")
             }
             .frame(height: 38)
@@ -47,7 +47,7 @@ struct CustomSceneBar: View {
                     Text(error).font(.system(size: 11)).foregroundStyle(Theme.warn).lineLimit(1).help(error)
                     Button(store.fileIsUnreadable ? String(localized: "Keep a copy and save") : String(localized: "Try again")) {
                         if store.fileIsUnreadable { store.replaceUnreadableFile() } else { store.retrySave() }
-                    }.buttonStyle(.link)
+                    }.buttonStyle(.link).pointer()
                 }
             }
         }
@@ -84,7 +84,7 @@ struct CustomSceneBar: View {
                 .padding(.leading, 11).padding(.trailing, 6).padding(.vertical, 8)
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.plain).pointer()
             .help("\(scene.name) · \(scene.base.title)")
             .accessibilityLabel("Scene \(String(describing: scene.name))")
             .accessibilityValue(active ? String(localized: "active") : "")
@@ -96,7 +96,7 @@ struct CustomSceneBar: View {
                     .background(Circle().fill(Color.white.opacity(0.06)))
                     .contentShape(Circle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.plain).pointer()
             .padding(.trailing, 5)
             .foregroundStyle(Theme.secondary)
             .help("Edit \(String(describing: scene.name))")

@@ -102,13 +102,18 @@ public final class ShowSession {
     }
 
     /// Puts the saved show on the engine with no fade. The patch must already be set.
+    ///
+    /// The plain scene starts at ×1 whatever speed was saved: the main window has no control for it
+    /// any more, so a saved speed could not be undone. A look that was playing at quit comes back
+    /// with its own speed right after (`restoreLastCustomScene`).
     public func applyLaunchState() {
+        if prefs.subdivision != .one { prefs.subdivision = .one }
         let p = prefs
         engine.setScene(p.scene, immediate: true)
         startLaserPad(LaserPad(bank: .house, slot: p.scene))
         engine.setMaster(p.master)
         engine.setEnergy(p.energy)
-        engine.setSubdivision(p.subdivision, immediate: true)
+        engine.setSubdivision(.one, immediate: true)
         engine.setStartStopSync(p.startStopSync)
         engine.setOutputRequested(p.outputEnabled)
         if p.blackout { engine.setBlackout(true) }
@@ -196,7 +201,9 @@ public final class ShowSession {
         previewedCustom = nil
         defaults.removeObject(forKey: DefaultsKey.customScene)
         prefs.scene = s
-        if s == .aurora || s == .respiro {
+        // A factory pad plays at ×1: no control of the main window sets another speed, so a pad must not
+        // keep the one a saved look left behind.
+        if prefs.subdivision != .one {
             prefs.subdivision = .one
             engine.setSubdivision(.one, immediate: false)
         }

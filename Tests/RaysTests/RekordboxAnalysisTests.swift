@@ -49,11 +49,14 @@ final class RekordboxAnalysisTests: XCTestCase {
         return tag("PPTH", header: u32(declared ?? bytes.count), body: bytes)
     }
 
-    /// A three-band waveform out of its low band: mid and high are filled with other numbers.
-    private func waveform(low: [UInt8], entrySize: Int = 3, perSecond: Int = 150, declared: Int? = nil) -> [UInt8] {
+    /// A three-band waveform out of its low band: mid and high are filled with other numbers (201
+    /// and 202) unless they are given, column by column like `low`.
+    private func waveform(
+        low: [UInt8], mid: [UInt8]? = nil, high: [UInt8]? = nil, entrySize: Int = 3, perSecond: Int = 150, declared: Int? = nil
+    ) -> [UInt8] {
         tag(
             "PWV7", header: u32(entrySize) + u32(declared ?? low.count) + u16(perSecond) + u16(0),
-            body: low.flatMap { [201, 202, $0] })
+            body: low.indices.flatMap { [mid?[$0] ?? 201, high?[$0] ?? 202, low[$0]] })
     }
 
     /// The same bytes as a slice that does not start at index 0.
@@ -284,6 +287,150 @@ final class RekordboxAnalysisTests: XCTestCase {
         XCTAssertNil(RekordboxAnalysis.lowBand(twoEX: file([tag("PWV7", header: u32(3) + u32(1), body: [1, 2, 3])])))
     }
 
+    // MARK: - The waveform as a picture
+
+    func testThePictureHasTheThreeBandsOfEveryEntry() throws {
+        // Mid, high, low: the order of the bytes in an entry. Ten columns a second are kept as they are.
+        let body: [UInt8] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+        let plain = tag("PWV7", header: u32(3) + u32(4) + u16(10) + u16(0), body: body)
+        let picture = try XCTUnwrap(RekordboxAnalysis.waveform(twoEX: file([tag("PWV6", header: u32(0), body: [9, 9, 9]), plain])))
+        XCTAssertEqual(picture.mid, [1, 4, 7, 10])
+        XCTAssertEqual(picture.high, [2, 5, 8, 11])
+        XCTAssertEqual(picture.low, [3, 6, 9, 12])
+        XCTAssertEqual(picture.columnsPerSecond, 10)
+        XCTAssertEqual(picture.durationMs, 400)
+        XCTAssertEqual(RekordboxAnalysis.waveform(twoEX: slice(file([plain]))), picture, "a slice that does not start at 0")
+        // The same bands as the ones the bars are made from.
+        let bands = try XCTUnwrap(RekordboxAnalysis.bands(twoEX: file([plain])))
+        XCTAssertEqual(picture.low, bands.low)
+        XCTAssertEqual(picture.mid, bands.mid)
+        // The helper's own three bands.
+        let built = try XCTUnwrap(
+            RekordboxAnalysis.waveform(twoEX: file([waveform(low: [7, 8], mid: [30, 40], high: [50, 60], perSecond: 10)])))
+        XCTAssertEqual(built, RekordboxWaveform(low: [7, 8], mid: [30, 40], high: [50, 60], columnsPerSecond: 10))
+    }
+
+    func testThePictureKeepsTheLoudestOfEveryGroupOfColumns() throws {
+        // 150 columns a second: groups of 15, ten a second.
+        XCTAssertEqual(RekordboxAnalysis.pictureColumnsPerSecond, 10)
+        var low = [UInt8](repeating: 1, count: 45)
+        var mid = [UInt8](repeating: 2, count: 45)
+        var high = [UInt8](repeating: 3, count: 45)
+        low[0] = 90  // first column of the first group
+        low[14] = 80
+        mid[15] = 70  // first column of the second group
+        high[29] = 60  // last column of the second group
+        mid[44] = 50  // last column of the third group
+        let picture = try XCTUnwrap(RekordboxAnalysis.waveform(twoEX: file([waveform(low: low, mid: mid, high: high)])))
+        XCTAssertEqual(picture.low, [90, 1, 1])
+        XCTAssertEqual(picture.mid, [2, 70, 50])
+        XCTAssertEqual(picture.high, [3, 60, 3])
+        XCTAssertEqual(picture.columnsPerSecond, 10)
+        XCTAssertEqual(picture.durationMs, 300)
+        // Five minutes are 3000 columns.
+        let long = try XCTUnwrap(RekordboxAnalysis.waveform(twoEX: file([waveform(low: [UInt8](repeating: 9, count: 45_000))])))
+        XCTAssertEqual(long.low.count, 3000)
+        XCTAssertEqual(long.mid, [UInt8](repeating: 201, count: 3000))
+        XCTAssertEqual(long.high, [UInt8](repeating: 202, count: 3000))
+        XCTAssertEqual(long.durationMs, 300_000)
+    }
+
+    func testAShortLastGroupStillGivesAColumn() throws {
+        var low = [UInt8](repeating: 4, count: 31)
+        low[30] = 77
+        let picture = try XCTUnwrap(RekordboxAnalysis.waveform(twoEX: file([waveform(low: low)])))
+        XCTAssertEqual(picture.low, [4, 4, 77])
+        XCTAssertEqual(picture.mid, [201, 201, 201])
+        XCTAssertEqual(picture.high, [202, 202, 202])
+        XCTAssertEqual(picture.columnsPerSecond, 10)
+        let one = try XCTUnwrap(RekordboxAnalysis.waveform(twoEX: file([waveform(low: [5])])))
+        XCTAssertEqual(one, RekordboxWaveform(low: [5], mid: [201], high: [202], columnsPerSecond: 10))
+        // The number of entries is capped by what the tag holds; a part of an entry is none.
+        XCTAssertEqual(RekordboxAnalysis.waveform(twoEX: file([waveform(low: low, declared: 70_000)])), picture)
+        XCTAssertEqual(RekordboxAnalysis.waveform(twoEX: file([waveform(low: low, declared: 16)]))?.low, [4, 4])
+        let ragged = tag("PWV7", header: u32(3) + u32(9) + u16(150) + u16(0), body: [1, 2, 3, 4, 5])
+        XCTAssertEqual(
+            RekordboxAnalysis.waveform(twoEX: file([ragged])), RekordboxWaveform(low: [3], mid: [1], high: [2], columnsPerSecond: 10))
+    }
+
+    func testThePictureFollowsTheWaveformsOwnRate() throws {
+        let low = [UInt8](repeating: 6, count: 32)
+        func picture(_ rate: Int) throws -> RekordboxWaveform {
+            try XCTUnwrap(RekordboxAnalysis.waveform(twoEX: file([waveform(low: low, perSecond: rate)])))
+        }
+        // No rate in the file: 150, as for the bars.
+        XCTAssertEqual(try picture(0).columnsPerSecond, 10)
+        XCTAssertEqual(try picture(0).low.count, 3)
+        // 75 a second: groups of 8 (7.5 rounded), a little under ten a second.
+        XCTAssertEqual(try picture(75).columnsPerSecond, 9.375)
+        XCTAssertEqual(try picture(75).low.count, 4)
+        // Fewer than ten a second already: every column is kept.
+        XCTAssertEqual(try picture(4).columnsPerSecond, 4)
+        XCTAssertEqual(try picture(4).low.count, 32)
+        XCTAssertEqual(try picture(4).durationMs, 8000)
+        XCTAssertEqual(try picture(65_535).low.count, 1, "the largest rate a file can name")
+    }
+
+    func testThereIsNoPictureWithoutAReadableWaveform() {
+        XCTAssertNil(RekordboxAnalysis.waveform(twoEX: Data()))
+        XCTAssertNil(RekordboxAnalysis.waveform(twoEX: Data([1, 2, 3])))
+        XCTAssertNil(RekordboxAnalysis.waveform(twoEX: file([grid(steady(4))])), "no waveform")
+        XCTAssertNil(RekordboxAnalysis.waveform(twoEX: file([tag("PWV6", header: u32(0), body: [1, 2, 3])])))
+        XCTAssertNil(RekordboxAnalysis.waveform(twoEX: file([waveform(low: [1, 2], entrySize: 2)])), "two bytes an entry")
+        XCTAssertNil(RekordboxAnalysis.waveform(twoEX: file([waveform(low: [1, 2], entrySize: 6)])))
+        XCTAssertNil(RekordboxAnalysis.waveform(twoEX: file([waveform(low: [])])), "a waveform without a column is none")
+        XCTAssertNil(RekordboxAnalysis.waveform(twoEX: file([waveform(low: [1, 2, 3], declared: 0)])))
+        // A header too short for the fields, and one longer than its tag.
+        XCTAssertNil(RekordboxAnalysis.waveform(twoEX: file([tag("PWV7", header: u32(3) + u32(1), body: [1, 2, 3])])))
+        var longHeader = [UInt8](file([waveform(low: [1, 2, 3])]))
+        longHeader.replaceSubrange(32..<36, with: u32(5000))
+        XCTAssertNil(RekordboxAnalysis.waveform(twoEX: Data(longHeader)))
+        XCTAssertNil(RekordboxAnalysis.waveform(twoEX: Data([UInt8](repeating: 0xFF, count: 400))), "garbage")
+        XCTAssertNil(RekordboxAnalysis.waveform(twoEX: Data([UInt8](repeating: 0, count: 400))), "zeros")
+        // No duration without a column or without a rate.
+        XCTAssertEqual(RekordboxWaveform(low: [], mid: [], high: [], columnsPerSecond: 10).durationMs, 0)
+        XCTAssertEqual(RekordboxWaveform(low: [1], mid: [1], high: [1], columnsPerSecond: 0).durationMs, 0)
+    }
+
+    func testATruncatedWaveformNeverTrapsAndGivesThePictureOrNothing() throws {
+        let low: [UInt8] = (0..<40).map { UInt8($0) }
+        let mid: [UInt8] = (0..<40).map { UInt8(100 + $0) }
+        let high: [UInt8] = (0..<40).map { UInt8(200 - $0) }
+        // The waveform in the middle: cutting into the tag after it leaves the waveform whole.
+        let twoEX = file([
+            tag("PWV6", header: u32(0), body: [7, 7]), waveform(low: low, mid: mid, high: high),
+            tag("PWVC", header: u32(0), body: [1, 2, 3, 4, 5, 6]),
+        ])
+        let whole = try XCTUnwrap(RekordboxAnalysis.waveform(twoEX: twoEX))
+        XCTAssertEqual(whole.low, [14, 29, 39])
+        XCTAssertEqual(whole.mid, [114, 129, 139])
+        XCTAssertEqual(whole.high, [200, 185, 170])
+        var sawWholePictureInCutFile = false
+        for length in 0...twoEX.count {
+            for cut in [twoEX.prefix(length), slice(twoEX).prefix(length)] {
+                guard let picture = RekordboxAnalysis.waveform(twoEX: cut) else { continue }
+                XCTAssertEqual(picture, whole, "length \(length)")
+                if length < twoEX.count { sawWholePictureInCutFile = true }
+            }
+        }
+        XCTAssertTrue(sawWholePictureInCutFile)
+        // A tag that says it holds more columns than it does, at every length of the data. The cut
+        // data is a slice of longer data: reading past its end would trap, or give 0xEE, which no
+        // column here holds.
+        let lone = [UInt8](file([waveform(low: low, mid: mid, high: high, declared: 70_000)]))
+        for length in 0...lone.count {
+            var bytes = Array(lone.prefix(length))
+            // The file and the tag both claim the length the cut data has.
+            if bytes.count >= 40 { bytes.replaceSubrange(36..<40, with: u32(bytes.count - 28)) }
+            let padded = Data(bytes) + Data([UInt8](repeating: 0xEE, count: 64))
+            guard let picture = RekordboxAnalysis.waveform(twoEX: padded.prefix(length)) else { continue }
+            XCTAssertFalse(picture.low.contains(0xEE) || picture.mid.contains(0xEE) || picture.high.contains(0xEE), "length \(length)")
+            XCTAssertLessThanOrEqual(picture.low.count, whole.low.count, "length \(length)")
+            XCTAssertEqual(picture.low.count, picture.mid.count)
+            XCTAssertEqual(picture.low.count, picture.high.count)
+        }
+    }
+
     // MARK: - Bars
 
     /// Three bars at 120 BPM, 2000 ms each; the third ends at the last beat, 5500 ms.
@@ -423,6 +570,38 @@ final class RekordboxAnalysisTests: XCTestCase {
         // The waveform's own rate is used.
         let slow = file([waveform(low: columns([(150, 10), (150, 100), (150, 40)]), perSecond: 75)])
         XCTAssertEqual(RekordboxAnalysis.map(dat: dat, twoEX: slow)?.bars.map(\.bass), [10, 100, 40])
+    }
+
+    func testTheMapCarriesThePictureAndTheSameBarsAsBefore() throws {
+        let entries = steady(12)
+        let dat = file([path("?/a.flac"), grid(entries)])
+        let low = columns([(300, 10), (300, 100), (300, 40)])
+        let mid = columns([(300, 90), (150, 20), (150, 60), (300, 0)])
+        let high = columns([(450, 5), (450, 250)])
+        let twoEX = file([waveform(low: low, mid: mid, high: high)])
+        let map = try XCTUnwrap(RekordboxAnalysis.map(dat: dat, twoEX: twoEX))
+        XCTAssertEqual(map.waveform, RekordboxAnalysis.waveform(twoEX: twoEX))
+        XCTAssertEqual(map.waveform?.low, columns([(20, 10), (20, 100), (20, 40)]))
+        XCTAssertEqual(map.waveform?.mid, columns([(20, 90), (10, 20), (10, 60), (20, 0)]))
+        XCTAssertEqual(map.waveform?.high, columns([(30, 5), (30, 250)]))
+        XCTAssertEqual(map.waveform?.durationMs, 6000)
+        // The bars come from every column of the file, not from the thinned picture.
+        XCTAssertEqual(map.bars, RekordboxAnalysis.bars(beats: beats(entries), low: low, mid: mid, perSecond: 150))
+        XCTAssertEqual(map.bars.map(\.bass), [10, 100, 40])
+        XCTAssertEqual(map.bars.map(\.mid), [90, 40, 0])
+        XCTAssertEqual(map.beats, beats(entries))
+
+        // Without a three-band waveform there is no picture, and the bars are the ones of the grid.
+        let gridOnly = try XCTUnwrap(RekordboxAnalysis.map(dat: dat, twoEX: nil))
+        XCTAssertNil(gridOnly.waveform)
+        XCTAssertNil(RekordboxAnalysis.map(dat: dat, twoEX: file([tag("PWV6", header: u32(0), body: [1])]))?.waveform)
+        XCTAssertNil(RekordboxAnalysis.map(dat: dat, twoEX: Data([1, 2, 3]))?.waveform)
+        XCTAssertNil(RekordboxAnalysis.map(dat: dat, twoEX: file([waveform(low: [])]))?.waveform)
+        // A map made without a picture has none, and is not the same map as one with it.
+        let plain = RekordboxTrackMap(beats: map.beats, bars: map.bars)
+        XCTAssertNil(plain.waveform)
+        XCTAssertNotEqual(plain, map)
+        XCTAssertEqual(RekordboxTrackMap(beats: map.beats, bars: map.bars, waveform: map.waveform), map)
     }
 
     func testAMapWithoutAWaveformHasBarsWithNoBass() throws {

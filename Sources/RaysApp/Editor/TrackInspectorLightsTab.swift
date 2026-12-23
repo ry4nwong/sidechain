@@ -20,7 +20,7 @@ struct LightsTab: View {
                             Button(zone.title) { edit { $0.target.setZone(zone) } }
                         }
                     }
-                    .menuStyle(.borderlessButton).fixedSize()
+                    .menuStyle(.borderlessButton).pointer().fixedSize()
                     .help("Shortcuts: All, Center, Sides, Left, Right. You can combine the three buttons freely.")
                 }
                 HStack(spacing: 6) {
@@ -171,7 +171,7 @@ private struct CenterMaskPicker: View {
                         line.fill(on ? (target.color ? Theme.lavender : Theme.lavender.opacity(0.35)) : Color.white.opacity(0.12))
                             .contentShape(line)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.plain).pointer()
                     .contentShape(line)
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel("Center color, \(String(describing: Self.names[k]))")
@@ -187,7 +187,7 @@ private struct CenterMaskPicker: View {
                         line.fill(on ? (target.warm ? warmTint : warmTint.opacity(0.35)) : Color.white.opacity(0.12))
                             .contentShape(line)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.plain).pointer()
                     .contentShape(line)
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel("Center warm white, \(String(describing: Self.cobNames[k]))")
