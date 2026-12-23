@@ -9,7 +9,7 @@
 
 <p align="center">
   Free, open-source DMX lighting for DJs on macOS.<br>
-  It follows Ableton Link or MIDI Clock and plays choreographies on real fixtures, on the downbeat.
+  It follows Ableton Link and plays choreographies on real fixtures, on the downbeat.
 </p>
 
 <p align="center">
@@ -51,7 +51,7 @@ lighting, native on the Mac and built around the DJ's clock.
 ## Why RAYS
 
 - **Locks to the beat, not to a microphone.** Tempo and phase come from Ableton Link (Traktor,
-  rekordbox, djay, Ableton Live…) or from MIDI Clock. Scenes land on the downbeat.
+  rekordbox, djay, Ableton Live…). Scenes land on the downbeat.
 - **Choreographies, not chases.** Ten built-in scenes in two banks (House, EDM), plus
   your own, edited on a shared rhythm grid with per-track step, cycle, envelopes and timing.
 - **A preview that tells the truth.** The stage view decodes the very same DMX bytes that go out
@@ -102,7 +102,6 @@ open dist/RAYS.app
 | Controllers | Akai APC40 mkII | 🟡 from Akai's published protocol |
 | Controllers | Any MIDI controller | ✅ via MIDI Learn |
 | Tempo | Ableton Link | ✅ |
-| Tempo | MIDI Clock (opt-in) | 🟡 |
 | Tempo | rekordbox 7.2.18 on the same Mac (opt-in; rekordbox must be re-signed once: [docs/rekordbox.md](docs/rekordbox.md)) | experimental |
 
 🟡 means implemented from public specifications and covered by tests, but not yet confirmed on
@@ -116,8 +115,8 @@ Every new profile is a welcome first PR.
 
 ```
                                                                 ┌─► Stage preview
- Ableton Link ┬─► Tempo ─► Scene sequencer ─► DMX composer ─────┤
- MIDI Clock ──┘           (choreographies)    (patch+profiles)  └─► Art-Net / sACN / USB DMX ─► lights
+ Ableton Link ──► Tempo ─► Scene sequencer ─► DMX composer ─────┤
+                          (choreographies)    (patch+profiles)  └─► Art-Net / sACN / USB DMX ─► lights
  MIDI controllers ─► Router ─┘
 ```
 
@@ -127,7 +126,7 @@ target is Foundation-only and fully unit-tested without hardware.
 | Module | What lives there |
 |---|---|
 | `Sources/RaysOutput` | Art-Net, sACN and DMX USB Pro drivers, node discovery, the `OutputDriver` protocol. |
-| `Sources/RaysTempo` | Tempo snapshots, internal clock, tap tempo, MIDI Clock, the `TempoSource` registry. |
+| `Sources/RaysTempo` | Tempo snapshots, internal clock, tap tempo, the `TempoSource` registry. |
 | `Sources/RaysCore` | Fixtures, patch, profiles, scenes, choreography, sequencer, DMX composer, stage geometry. |
 | `Sources/RaysControl` | MIDI decoding, controller layouts, the router (Learn, soft takeover). |
 | `Sources/RaysEngine` | The 30 Hz `LightEngine` and the JSON config store. |
@@ -139,7 +138,7 @@ More in [docs/architecture.md](docs/architecture.md) and the [design decisions](
 ## FAQ
 
 **Do I need Pioneer gear?** No. Any app with Ableton Link works (Traktor, rekordbox, djay, Ableton
-Live and many more), and so does MIDI Clock. Without any of them, use the internal clock and Tap.
+Live and many more). Without one, use the internal clock and Tap.
 
 **Which DMX interface should I buy?** Any Art-Net node is the most tested path (ENTTEC ODE MK3 is
 the reference). sACN receivers and ENTTEC DMX USB Pro compatibles are supported too.

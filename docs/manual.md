@@ -1,7 +1,7 @@
 # RAYS user guide
 
 RAYS plays lighting choreographies on real DMX fixtures, in time with the music. It takes the tempo
-and the downbeat from Ableton Link or MIDI Clock, and sends DMX over Art-Net,
+and the downbeat from Ableton Link, and sends DMX over Art-Net,
 sACN or a USB DMX interface. This guide takes you from a fresh install to a show.
 
 - [Install](#install)
@@ -113,8 +113,6 @@ Open **Setup → Controller** and choose the **Beat source**:
 
 - **Link only**: RAYS joins the **Ableton Link** session (Traktor, rekordbox, djay,
   Ableton Live, Serato and many more) and follows its tempo.
-- **MIDI Clock** (experimental): RAYS listens to MIDI Clock on every MIDI input; Start marks the first
-  beat of the bar.
 - **Listen** (default): RAYS follows the music this Mac plays. See below.
 - **rekordbox** (experimental): while rekordbox 7.2.18 runs on the same Mac, RAYS takes
   the tempo, the beat and beat 1 of the bar from rekordbox's master deck, without listening. It also

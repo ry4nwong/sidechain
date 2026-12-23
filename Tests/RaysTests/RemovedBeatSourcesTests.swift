@@ -3,9 +3,9 @@ import RaysEngine
 import XCTest
 
 /// Beat sources this fork no longer has: "Automatic" and "Console" followed Pioneer consoles over
-/// Pro DJ Link, with a deck chosen in `xdjDeck`. A `preferences.json` that names one of them must
-/// keep loading: the source becomes Listen, the deck is read past, and everything else in the
-/// file is still read.
+/// Pro DJ Link, with a deck chosen in `xdjDeck`, and "MIDI Clock" followed a clock on a MIDI input.
+/// A `preferences.json` that names one of them must keep loading: the source becomes Listen, the
+/// deck is read past, and everything else in the file is still read.
 final class RemovedBeatSourcesTests: XCTestCase {
     private static let root = URL(fileURLWithPath: #filePath)
         .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
@@ -23,7 +23,7 @@ final class RemovedBeatSourcesTests: XCTestCase {
         try? FileManager.default.removeItem(at: directory)
     }
 
-    /// `preferences.json` as a build with Pro DJ Link wrote it, with most settings changed.
+    /// `preferences.json` as a build with Pro DJ Link and MIDI Clock wrote it, with most settings changed.
     private func oldFile(beatSource: String) -> String {
         #"""
         {"scene":"chase","master":0.6,"energy":0.7,"subdivision":"one","startStopSync":true,"beatSource":"\#(beatSource)",
@@ -57,14 +57,14 @@ final class RemovedBeatSourcesTests: XCTestCase {
         XCTAssertEqual(p.output.driverID, "artnet", source, file: file, line: line)
     }
 
-    func testTheBeatSourcesAreLinkMIDIClockListenAndRekordbox() {
-        XCTAssertEqual(BeatSource.allCases, [.link, .midiClock, .audio, .rekordbox])
-        XCTAssertEqual(BeatSource.allCases.map(\.rawValue), ["link", "midiClock", "audio", "rekordbox"])
+    func testTheBeatSourcesAreLinkListenAndRekordbox() {
+        XCTAssertEqual(BeatSource.allCases, [.link, .audio, .rekordbox])
+        XCTAssertEqual(BeatSource.allCases.map(\.rawValue), ["link", "audio", "rekordbox"])
         XCTAssertEqual(Preferences().beatSource, .audio, "a fresh install still starts on Listen")
     }
 
-    func testASavedAutomaticOrConsoleSourceLoadsAsListenAndTheRestOfTheFileIsRead() throws {
-        for source in ["auto", "xdj"] {
+    func testASavedAutomaticConsoleOrMIDIClockSourceLoadsAsListenAndTheRestOfTheFileIsRead() throws {
+        for source in ["auto", "xdj", "midiClock"] {
             XCTAssertNil(BeatSource(rawValue: source), "\(source) is no beat source any more")
             let p = try JSONDecoder().decode(Preferences.self, from: Data(oldFile(beatSource: source).utf8))
             XCTAssertEqual(p.beatSource, .audio, source)
@@ -75,7 +75,7 @@ final class RemovedBeatSourcesTests: XCTestCase {
 
     /// Through the store, as the app loads it: no issue is reported and nothing is copied aside.
     func testTheStoreLoadsSuchAFileWithoutAnIssue() throws {
-        for source in ["auto", "xdj"] {
+        for source in ["auto", "xdj", "midiClock"] {
             try Data(oldFile(beatSource: source).utf8).write(to: store.preferencesURL)
             var issue: String?
             let p = store.loadPreferences(issue: &issue)
@@ -89,14 +89,16 @@ final class RemovedBeatSourcesTests: XCTestCase {
     /// The deck of the console is read past, whatever is under the key, and is not written back;
     /// the source is written back as Listen.
     func testTheConsoleDeckIsIgnoredAndNotWrittenBack() throws {
-        let p = try JSONDecoder().decode(Preferences.self, from: Data(oldFile(beatSource: "auto").utf8))
-        let data = try JSONEncoder().encode(p)
-        let written = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
-        XCTAssertNil(written["xdjDeck"])
-        XCTAssertEqual(written["beatSource"] as? String, "audio")
-        let source = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(oldFile(beatSource: "auto").utf8)) as? [String: Any])
-        XCTAssertEqual(Set(written.keys), Set(source.keys).subtracting(["xdjDeck"]), "every other key the file had, and no new one")
-        XCTAssertEqual(try JSONDecoder().decode(Preferences.self, from: data), p)
+        for removed in ["auto", "midiClock"] {
+            let p = try JSONDecoder().decode(Preferences.self, from: Data(oldFile(beatSource: removed).utf8))
+            let data = try JSONEncoder().encode(p)
+            let written = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+            XCTAssertNil(written["xdjDeck"], removed)
+            XCTAssertEqual(written["beatSource"] as? String, "audio", removed)
+            let source = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(oldFile(beatSource: removed).utf8)) as? [String: Any])
+            XCTAssertEqual(Set(written.keys), Set(source.keys).subtracting(["xdjDeck"]), "every other key the file had, and no new one")
+            XCTAssertEqual(try JSONDecoder().decode(Preferences.self, from: data), p, removed)
+        }
 
         for odd in ["9", "-1", #""two""#, "null", "[1, 2]", "{}"] {
             let file = #"{"master":0.4,"beatSource":"rekordbox","xdjDeck":\#(odd)}"#
@@ -111,15 +113,21 @@ final class RemovedBeatSourcesTests: XCTestCase {
     func testTheAppOffersOnlyTheSourcesThatAreLeft() throws {
         let app = Self.root.appendingPathComponent("Sources/RaysApp")
         let controller = try String(contentsOf: app.appendingPathComponent("Setup/ControllerSetup.swift"), encoding: .utf8)
-        XCTAssertTrue(controller.contains("options: [BeatSource.link, .midiClock, .audio, .rekordbox],"))
-        XCTAssertFalse(FileManager.default.fileExists(atPath: app.appendingPathComponent("Services/XDJBeatListener.swift").path))
+        XCTAssertTrue(controller.contains("options: [BeatSource.link, .audio, .rekordbox],"))
+        for listener in ["XDJBeatListener", "MIDIClockListener"] {
+            XCTAssertFalse(FileManager.default.fileExists(atPath: app.appendingPathComponent("Services/\(listener).swift").path), listener)
+        }
 
         let files = try XCTUnwrap(FileManager.default.enumerator(at: app, includingPropertiesForKeys: nil)).compactMap { $0 as? URL }
             .filter { $0.pathExtension == "swift" }
         XCTAssertGreaterThan(files.count, 20)
+        let words = [
+            "Pro DJ Link", "Beat Link", "XDJ", "xdj", "\"Console", "the console", "usesProDJLink",
+            "MIDI Clock", "midiClock", "MIDIClock",
+        ]
         for file in files {
             let text = try String(contentsOf: file, encoding: .utf8)
-            for gone in ["Pro DJ Link", "Beat Link", "XDJ", "xdj", "\"Console", "the console", "usesProDJLink"] {
+            for gone in words {
                 XCTAssertFalse(text.contains(gone), "\(file.lastPathComponent) still says \(gone)")
             }
         }

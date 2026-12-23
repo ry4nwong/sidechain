@@ -36,7 +36,7 @@ RaysApp  ◄── LinkBridge       SwiftUI app, executable "LightSystem"
 | Target | Depends on | Responsibility |
 |---|---|---|
 | `RaysOutput` | Foundation | Art-Net packets, `ArtNetController`, sACN, DMX USB Pro + serial port, `NodeRegistry`, UDP transport, direct-cable policy, `OutputActivity`, `LatestMailbox`, `OutputDriver` + registry |
-| `RaysTempo` | Foundation | `TempoSource`, `TempoSnapshot`, internal clock, downbeat alignment, tap tempo, MIDI Clock, `TempoSourceRegistry` |
+| `RaysTempo` | Foundation | `TempoSource`, `TempoSnapshot`, internal clock, downbeat alignment, tap tempo, `TempoSourceRegistry` |
 | `RaysCore` | RaysOutput | Fixtures, patch, profiles, Varytec rig, scenes, choreography, scene programs and editing, custom scenes, sequencer, DMX composer, stage geometry |
 | `RaysControl` | RaysCore | MIDI decoder, `ControlAction`, `MIDIRouter` (Learn, soft takeover, relative encoders), `XoneK2`, LED feedback, `ControllerProfile` |
 | `RaysEngine` | all of the above | `LightEngine` (30 Hz), `OutputGate` (output safety rules), `ShowSession` (show decisions behind the controls, tested with fakes), `ConfigStore`, `Preferences`, `ShowSettings`, `DefaultsKey` |
@@ -87,10 +87,9 @@ first frame until `close()`: with output off the fixtures keep receiving black.
 
 `TempoSource` is `capture()` + `setTempo` + `setStartStopSync`. `TempoSourceRegistry.builtIn`
 holds the internal clock; the app registers Ableton Link (`LinkTempoSource`, which needs
-`LinkBridge`). MIDI Clock is deliberately not a separate grid: its beats are
-fed into the Link timeline (`followBeat`) so the lights, Ableton Live and other Link peers share
-one grid. `MIDIClockParser` / `MIDIClockTempoSource` (RaysTempo) decode 24 ppqn clock; the app's
-`MIDIClockListener` runs only when the beat source is MIDI Clock.
+`LinkBridge`). A beat source that follows the music is deliberately not a separate grid: its
+beats are fed into the Link timeline (`followBeat`) so the lights, Ableton Live and other Link
+peers share one grid.
 
 "Listen" follows the music the Mac plays. `AudioTapListener` (RaysApp, Core Audio process tap) hands
 mono audio with its host time to `AudioBeatPipeline` on the tap's analysis queue. There
@@ -125,7 +124,6 @@ Contributions welcome on any of these. Open an issue to coordinate before large 
 - [x] More drivers: sACN (E1.31), ENTTEC DMX USB Pro, driver choice in Setup
 - [ ] sACN universe discovery and synchronization; DMX USB Pro Mk2 second universe
 - [x] `TempoSource` registry (internal clock, Ableton Link)
-- [x] MIDI Clock beat source
 - [ ] Audio onset as fallback
 - [ ] Scene sharing: export/import a `.rays-scene` file, community scene gallery
 - [ ] Larger rigs: more than three positions, multiple universes, pixel bars

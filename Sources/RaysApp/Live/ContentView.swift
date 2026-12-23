@@ -191,7 +191,6 @@ struct TopBar: View {
     }
 
     private func tempoColor(_ t: TempoSnapshot) -> Color {
-        if model.prefs.beatSource == .midiClock { return t.externalClock ? Theme.good : Theme.warn }
         if model.prefs.beatSource == .audio { return TempoWording.listenColor(locked: model.audioTap.locked) }
         if model.prefs.beatSource == .rekordbox { return TempoWording.rekordboxColor(model.rekordbox.status) }
         return t.peers > 0 ? Theme.good : Theme.lavender
@@ -419,9 +418,6 @@ struct TempoReadout: View {
 enum TempoWording {
     @MainActor
     static func status(_ t: TempoSnapshot, source: BeatSource, listen: AudioTapListener, rekordbox: RekordboxListener) -> String {
-        if source == .midiClock {
-            return t.externalClock ? String(format: "MIDI Clock · %.1f BPM", t.bpm) : String(localized: "MIDI Clock · waiting")
-        }
         if source == .audio { return Self.listen(bpm: listen.bpm, locked: listen.locked, hearing: listen.hearsSound) }
         if source == .rekordbox { return RekordboxWording.short(rekordbox.status) }
         return t.kind == .link && t.peers > 0 ? String(localized: "Ableton Link · connected") : String(localized: "Internal tempo")

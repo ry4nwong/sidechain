@@ -72,7 +72,7 @@ final class RekordboxEngineTests: XCTestCase {
     // MARK: The beat source and the saved preferences
 
     func testRekordboxIsTheLastBeatSourceAndNotTheStartingOne() {
-        XCTAssertEqual(BeatSource.allCases, [.link, .midiClock, .audio, .rekordbox])
+        XCTAssertEqual(BeatSource.allCases, [.link, .audio, .rekordbox])
         XCTAssertEqual(BeatSource.rekordbox.rawValue, "rekordbox")
         XCTAssertEqual(Preferences().beatSource, .audio, "a fresh install still starts on Listen")
     }

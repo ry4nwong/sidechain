@@ -43,20 +43,17 @@ struct ControllerSetup: View {
             SectionLabel("Beat source")
         } content: {
             SegmentedChoice(
-                options: [BeatSource.link, .midiClock, .audio, .rekordbox],
+                options: [BeatSource.link, .audio, .rekordbox],
                 selection: Binding(get: { model.prefs.beatSource }, set: { model.setBeatSource($0) })
             ) { source in
                 switch source {
                 case .link: return String(localized: "Link only")
-                case .midiClock: return String(localized: "MIDI Clock")
                 case .audio: return String(localized: "Listen")
                 case .rekordbox: return String(localized: "rekordbox")
                 }
             }
-            .frame(width: 360)
-            if model.prefs.beatSource == .midiClock {
-                MIDIClockStatus()
-            } else if model.prefs.beatSource == .audio {
+            .frame(width: 270)
+            if model.prefs.beatSource == .audio {
                 AudioListenStatus()
             } else if model.prefs.beatSource == .rekordbox {
                 RekordboxSetup()

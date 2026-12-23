@@ -4,7 +4,6 @@ import Foundation
 public enum TempoSourceKind: String, Sendable {
     case link
     case local
-    case midiClock
 }
 
 /// Tempo and beat position at one instant.
@@ -31,7 +30,7 @@ public struct TempoSnapshot: Equatable, Sendable {
     }
 }
 
-/// Anything that provides tempo and beat position to the engine (Ableton Link, internal clock, MIDI clock).
+/// Anything that provides tempo and beat position to the engine (Ableton Link, internal clock).
 ///
 /// The engine calls a source on its serial queue while the app calls it on the main thread (tap,
 /// downbeat), so the built-in sources are thread-safe and `Sendable`.

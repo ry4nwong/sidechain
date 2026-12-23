@@ -374,7 +374,6 @@
 "Map channel by channel following the light's manual. “Fixed value” is for things like an open shutter; unused channels stay at 0." = "Mappa canale per canale secondo il manuale della luce. «Valore fisso» serve per es. otturatore aperto; i canali non usati restano a 0.";
 "Master brightness" = "Luminosità generale";
 "Master brightness, Left/Center/Right levels and COB white stay the final controls, as before." = "Luminosità generale, livelli Sinistra/Centro/Destra e Bianco COB restano i controlli finali, come prima.";
-"MIDI Clock · waiting" = "MIDI Clock · in attesa";
 "MIDI port unavailable (%@)." = "Porta MIDI non disponibile (%@).";
 "Music" = "Musica";
 "missing version" = "versione mancante";
@@ -414,7 +413,6 @@
 "no lights" = "nessuna luce";
 "No lights set up" = "Nessuna luce configurata";
 "No lights: choose a preset above." = "Nessuna luce: scegli un preset qui sopra.";
-"No MIDI inputs" = "Nessun ingresso MIDI";
 "no outputs" = "nessuna uscita";
 "no rise" = "nessuna salita";
 "No rise: the track plays at full level right away." = "Nessuna salita: la traccia suona piena da subito.";
@@ -491,7 +489,6 @@
 "Quick test · 5 seconds" = "Prova rapida · 5 secondi";
 "R → L" = "Dx → Sx";
 "RAYS adds a temporary address to the lights' Ethernet cable only. Wi-Fi, DHCP and the Internet are not changed." = "RAYS aggiunge un indirizzo temporaneo al solo cavo Ethernet delle luci. Wi-Fi, DHCP e Internet non vengono modificati.";
-"RAYS listens to MIDI Clock (24 pulses per beat, Start/Stop) on every MIDI input and passes it to Ableton Link. The first beat after Start is the one of the bar. Experimental." = "RAYS ascolta il MIDI Clock (24 impulsi per battito, Start/Stop) da tutti gli ingressi MIDI e lo passa ad Ableton Link. Il primo battito dopo Start è l'uno della battuta. Sperimentale.";
 "RAYS removes only the temporary address it added to the lights' cable." = "RAYS rimuove solo l’indirizzo temporaneo che ha aggiunto al cavo delle luci.";
 "RAYS — sending light data and reconnecting automatically" = "RAYS — invio luci e riconnessione automatica";
 "Ready" = "Pronto";
@@ -681,7 +678,6 @@
 "View · %@" = "Vista · %@";
 "View: %@" = "Vista: %@";
 "Waiting for beat" = "Attesa beat";
-"Waiting for Start + clock · inputs: %@" = "In attesa di Start + clock · ingressi: %@";
 "waiting for the beat" = "in attesa del battito";
 "Waiting for the downbeat" = "In attesa del battere";
 "Warm COB strips. They can be used together with the colors." = "Strisce COB calde. Si possono usare insieme ai colori.";

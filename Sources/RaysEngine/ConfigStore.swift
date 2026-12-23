@@ -54,15 +54,14 @@ public struct OutputSettings: Codable, Equatable, Sendable {
 }
 
 /// Ableton Link is always active: `link` follows the Link session and nothing else;
-/// midiClock follows MIDI beat clock from any MIDI input (off unless chosen);
 /// audio ("Listen") follows the music this Mac plays to an audio output: the beat source of a
 /// fresh install (`Preferences.beatSource`), and what a missing or unknown saved value becomes;
 /// rekordbox: the tempo, the beat and the part of the track come from rekordbox running on this Mac.
 ///
 /// Files saved by older builds may name a source that no longer exists ("auto" and "xdj", which
-/// followed a Pro DJ Link console): like every unknown value, it loads as Listen.
+/// followed a Pro DJ Link console, and "midiClock"): like every unknown value, it loads as Listen.
 public enum BeatSource: String, Codable, CaseIterable, Sendable {
-    case link, midiClock, audio, rekordbox
+    case link, audio, rekordbox
 }
 
 /// User preferences. Persist the user's output intent, never transient connection/diagnostic state.

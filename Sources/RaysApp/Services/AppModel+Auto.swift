@@ -33,7 +33,7 @@ extension AppModel {
         switch session.prefs.beatSource {
         case .audio: return audioTap.hearsMusic
         case .rekordbox: return rekordbox.isFollowing
-        case .link, .midiClock: return false
+        case .link: return false
         }
     }
 

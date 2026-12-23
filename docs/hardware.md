@@ -91,5 +91,4 @@ Not shipped yet, and why (contributions with a hardware test are welcome):
 | Source | Status | Notes |
 |---|---|---|
 | Ableton Link | ✅ Verified | Always on |
-| MIDI Clock (24 ppqn, Start/Stop/Continue, Song Position) | 🟡 Unverified | Opt-in beat source; listens to every MIDI input; beats feed the Link timeline |
 | Internal clock / tap tempo | ✅ | |

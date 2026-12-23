@@ -784,9 +784,9 @@ final class ShowSessionTests: XCTestCase {
 
     func testBeatSourceChangesAreSaved() {
         let session = makeSession()
-        session.updatePreferences { $0.beatSource = .midiClock }
+        session.updatePreferences { $0.beatSource = .rekordbox }
         scheduler.fire()
-        XCTAssertEqual(store.preferences.last?.beatSource, .midiClock)
+        XCTAssertEqual(store.preferences.last?.beatSource, .rekordbox)
     }
 
     func testSaveFailuresAreShownNotSwallowed() {
@@ -844,7 +844,7 @@ final class ShowSessionTests: XCTestCase {
     /// Preferences that were saved before (a folder copied to another Mac) keep their beat source:
     /// the first launch there chooses nothing over them.
     func testAutomaticSetupKeepsASavedBeatSource() {
-        for source in [BeatSource.link, .midiClock, .audio, .rekordbox] {
+        for source in [BeatSource.link, .audio, .rekordbox] {
             let defaults = makeDefaults()
             var saved = Preferences()
             saved.beatSource = source

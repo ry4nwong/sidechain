@@ -93,36 +93,3 @@ struct AdvancedSetup: View {
         }
     }
 }
-
-struct MIDIClockStatus: View {
-    @EnvironmentObject private var model: AppModel
-
-    var body: some View {
-        MIDIClockStatusBody(clock: model.midiClock)
-    }
-}
-
-private struct MIDIClockStatusBody: View {
-    @ObservedObject var clock: MIDIClockListener
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: Theme.Space.row) {
-            Text(statusText).font(.system(size: 12)).foregroundStyle(clock.isLive ? Theme.good : Theme.secondary)
-            MoreInfo {
-                Text(
-                    String(
-                        localized:
-                            "RAYS listens to MIDI Clock (24 pulses per beat, Start/Stop) on every MIDI input and passes it to Ableton Link. The first beat after Start is the one of the bar. Experimental."
-                    )
-                )
-            }
-        }
-    }
-
-    private var statusText: String {
-        if let e = clock.error { return e }
-        if clock.isLive, let bpm = clock.lastBPM { return String(format: "MIDI Clock · %.1f BPM", bpm) }
-        if clock.sourceNames.isEmpty { return String(localized: "No MIDI inputs") }
-        return String(localized: "Waiting for Start + clock · inputs: \(String(describing: clock.sourceNames.joined(separator: ", ")))")
-    }
-}

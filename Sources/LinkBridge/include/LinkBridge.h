@@ -38,14 +38,12 @@ LSLinkState ls_link_capture(const LSLink *link, double quantum);
 /// Commits a tempo change to the session. Only call on explicit user action.
 void ls_link_set_tempo(LSLink *link, double bpm);
 
-/// Follows an external beat (MIDI Clock): sets the
-/// tempo and moves the timeline so that the nearest beat with `beatInBar` (0..3)
-/// falls on "now". Uses the SDK's forceBeatAtTime (external clock bridging), so
-/// Link peers are moved too: only call it for a beat source the user chose.
-void ls_link_follow_beat(LSLink *link, double bpm, int beatInBar);
-
-/// Like `ls_link_follow_beat`, but the beat is pinned to `hostTimeMicros` instead
-/// of "now": a beat that was heard a moment ago, or one that is due shortly.
+/// Follows an external beat (the music heard by "Listen", or rekordbox's master
+/// deck): sets the tempo and moves the timeline so that the nearest beat with
+/// `beatInBar` (0..3) falls on `hostTimeMicros`: a beat that was heard a moment
+/// ago, or one that is due shortly. Uses the SDK's forceBeatAtTime (external
+/// clock bridging), so Link peers are moved too: only call it for a beat source
+/// the user chose.
 ///
 /// `hostTimeMicros` is on Link's clock, the one `LSLinkState.hostTimeMicros`
 /// reports. On macOS that is the mach host clock in microseconds

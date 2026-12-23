@@ -55,7 +55,6 @@ final class AppModel: ObservableObject {
     let streamDeck = StreamDeckService()
     /// The LED controller that mirrors one patched light over Bluetooth (see `AppModel+BluetoothLight.swift`).
     let bluetoothLight = BluetoothLightService()
-    let midiClock = MIDIClockListener()
     /// "Listen": hears the music this Mac plays (only while that beat source is chosen) and sends
     /// its beats to the Link timeline.
     let audioTap = AudioTapListener()
@@ -148,7 +147,6 @@ final class AppModel: ObservableObject {
 
         usingDefaultPatch = launch.unsaved
         let link = self.link
-        midiClock.onBeat = { bpm, beatInBar in link.followBeat(bpm: bpm, beatInBar: beatInBar) }
         // Listen: beats go from the audio analysis queue straight to Link, each with its own time.
         audioTap.timeline = link
         audioTap.offsetMs = p.audioOffsetMs
@@ -247,7 +245,6 @@ final class AppModel: ObservableObject {
         streamDeck.start()
         // Bluetooth is touched here only when the light was left on.
         applyBluetoothLight()
-        if prefs.beatSource == .midiClock { midiClock.start() }
         if prefs.beatSource == .audio { startAudioTap() }
         if prefs.beatSource == .rekordbox { startRekordbox() }
         // Cheap local check (getifaddrs); never changes settings by itself.
@@ -286,7 +283,6 @@ final class AppModel: ObservableObject {
         visibilityObservers.removeAll()
         midi.stop()
         streamDeck.stop()  // blanks the keys
-        midiClock.stop()
         audioTap.onUpdate = nil
         audioTap.stop()  // removes the tap and its private audio device; no beat is sent afterwards
         rekordbox.onUpdate = nil
@@ -382,19 +378,17 @@ final class AppModel: ObservableObject {
         // Listen and rekordbox follow the music this Mac plays: which of the two it was, if either.
         let musicBefore = Self.musicSource(session.prefs.beatSource)
         let musicAfter = Self.musicSource(source)
-        if source == .midiClock { midiClock.start() } else { midiClock.stop() }
         // `stop()` waits for the analysis queue: after it no beat from the music reaches Link.
         if source != .audio { audioTap.stop() }
         // After `stop()` the poll is gone and rekordbox is let go: no beat of it reaches Link. Both
         // stops report once more while the source they belong to is still the saved one, so Auto
         // hears from it that nothing is followed (`listenUpdated`, `rekordboxUpdated`).
         if source != .rekordbox { rekordbox.stop() }
-        // MIDI Clock, Listen and rekordbox feed the Link timeline as an external clock.
-        // It is released for Link only, and when Listen or rekordbox is entered or left, so the
-        // beats of one source never count for the other. Choosing Listen or rekordbox again while
-        // it runs releases nothing.
-        let external = source == .midiClock || source == .audio || source == .rekordbox
-        if !external || musicBefore != musicAfter { link.clearExternalClock() }
+        // Listen and rekordbox feed the Link timeline as an external clock. It is released for
+        // Link only, and when Listen or rekordbox is entered or left, so the beats of one source
+        // never count for the other. Choosing Listen or rekordbox again while it runs releases
+        // nothing.
+        if musicAfter == nil || musicBefore != musicAfter { link.clearExternalClock() }
         // The music's push on Energy belongs to the source that is left.
         if musicBefore != nil, musicBefore != musicAfter { applyEnergyBoost(0) }
         session.updatePreferences { $0.beatSource = source }
@@ -403,7 +397,7 @@ final class AppModel: ObservableObject {
     }
 
     /// `source` when it follows the music this Mac plays (Listen, rekordbox): those feed the Link
-    /// timeline, Auto and the Energy boost, each in its own way. nil for every other source.
+    /// timeline, Auto and the Energy boost, each in its own way. nil for Link only.
     private static func musicSource(_ source: BeatSource) -> BeatSource? {
         source == .audio || source == .rekordbox ? source : nil
     }

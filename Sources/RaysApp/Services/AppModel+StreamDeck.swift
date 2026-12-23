@@ -27,7 +27,7 @@ extension AppModel: StreamDeckHost {
         switch prefs.beatSource {
         case .audio: return audioTap.bpm
         case .rekordbox: return (rekordbox.isFollowing ? rekordbox.bpm : nil) ?? snapshot.tempo.bpm
-        case .link, .midiClock: return snapshot.tempo.bpm
+        case .link: return snapshot.tempo.bpm
         }
     }
 
