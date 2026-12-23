@@ -8,7 +8,7 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 - rekordbox beat source: the loaded track is drawn bar by bar in Setup › Controller, under Auto scenes: a row for the bass and a row for the mids, each bar coloured by what RAYS plays for it (Breakdown, Build, Drop), with the bar that plays marked. A line across each row says how much of that band a bar needs to count towards a Drop: drag it up when a busy build sets the laser off too early, down when a drop is missed. The lines apply to every track and are saved; **Reset lines** puts them back.
-- rekordbox beat source: decks 3 and 4 are read as well, so the master deck is followed on a four-channel controller. They are read where rekordbox keeps them next to decks 1 and 2 and have not been checked on a real setup yet.
+- rekordbox beat source: decks 3 and 4 are read as well, so the master deck is followed on a four-channel controller. They are read where rekordbox keeps them next to decks 1 and 2, and worked on a four-channel controller.
 - With rekordbox as the beat source, Setup › Controller shows Auto under it as well: the switch, the pad each part of a track plays (Breakdown, Build, Drop) and the Energy boost. Before, those could only be changed with Listen selected.
 - Performance faders follow the rig: one level fader per group of lights in the patch, named after the group, and Warm light only when a light has a white channel. The classic three-position rig keeps today's six faders.
 - Customize faders: right-click the faders, or use the slider button in Layout mode, to hide faders or change their order. Master brightness always stays; hidden faders keep their level.

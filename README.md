@@ -27,7 +27,7 @@ LED rope. It is not kept in step with the original project.
 - **Follows rekordbox exactly.** With **rekordbox** as the beat source, RAYS reads which track is on
   the master deck, its tempo and where the playhead is, and takes the beat grid from rekordbox's
   analysis files. Tempo, beat and beat 1 of the bar are rekordbox's own: nothing is listened to or
-  guessed. All four decks are read (3 and 4 are not yet checked on a real setup). Setup and
+  guessed. All four decks are read. Setup and
   limits: [docs/rekordbox.md](docs/rekordbox.md).
 - **Knows the drop before it plays.** From the bass and the mids of every bar of the track, RAYS
   names each bar Breakdown, Build or Drop. With **Auto** on, the scene changes exactly on the bar.
@@ -79,7 +79,7 @@ source, rekordbox must be re-signed once with `Scripts/resign-rekordbox.sh`
 | Lights | Generic RGB / RGBW profiles, an RGB rope, and about 320 modes from the [Open Fixture Library](https://open-fixture-library.org) | from manuals, mostly untried here |
 | Bluetooth | ELK-BLEDOM boxes (one colour at a time) | works with the rope |
 | Controller | Elgato Stream Deck MK.2 | driven directly, nothing to install |
-| Beat source | rekordbox 7.2.18 on the same Mac | works on Apple silicon and Intel; decks 3 and 4 not yet checked |
+| Beat source | rekordbox 7.2.18 on the same Mac | works on Apple silicon and Intel, with four decks |
 | Beat source | Listen (what the Mac plays) | works |
 | Beat source | Ableton Link | from the original project |
 
