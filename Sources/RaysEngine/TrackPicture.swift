@@ -91,6 +91,18 @@ public enum TrackPicture {
         return bars == 1 ? String(localized: "\(name) in 1 bar") : String(localized: "\(name) in \(String(bars)) bars")
     }
 
+    /// The one line the card shows in place of a track; nil while a track is followed. With another
+    /// beat source (the card is then seen in Layout mode only) it says what the card is for; else it
+    /// is `RekordboxWording.detail`: rekordbox is not running, no track, no analysis and so on.
+    public static func message(_ status: RekordboxStatus) -> String? {
+        switch status {
+        case .following: return nil
+        case .off:
+            return String(localized: "Shows the track rekordbox plays. Choose rekordbox as the beat source in Setup › Controller.")
+        case .notRunning, .unknownVersion, .notReadable, .noTrack, .noAnalysis: return RekordboxWording.detail(status)
+        }
+    }
+
     /// The part at the middle of each of `count` columns that together span `durationMs` from the
     /// start of the track: the part of the bar that holds the time, breakdown where no bar does.
     private static func parts(bars: [RekordboxBar], durationMs: Double, count: Int) -> [TrackPart] {

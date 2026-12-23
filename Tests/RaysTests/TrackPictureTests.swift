@@ -182,6 +182,70 @@ final class TrackPictureTests: XCTestCase {
         }
     }
 
+    // MARK: - Without a track to draw
+
+    func testOneLineSaysWhyThereIsNoTrackToDraw() {
+        XCTAssertNil(TrackPicture.message(.following(info(bars: 8, next: .drop))), "a track is drawn, not described")
+        XCTAssertEqual(
+            TrackPicture.message(.off), "Shows the track rekordbox plays. Choose rekordbox as the beat source in Setup › Controller.")
+        // Every other status in the words Setup uses for it.
+        let statuses: [RekordboxStatus] = [
+            .notRunning, .unknownVersion("7.3.0.0379"), .notReadable, .noTrack, .noAnalysis(title: "STRANGERS"), .noAnalysis(title: ""),
+        ]
+        for status in statuses {
+            XCTAssertEqual(TrackPicture.message(status), RekordboxWording.detail(status), "\(status)")
+        }
+        XCTAssertEqual(TrackPicture.message(.noTrack), "No track on the master deck.")
+    }
+
+    // MARK: - The card and the listener (`RaysApp` has no test target: read from the sources)
+
+    private static let root = URL(fileURLWithPath: #filePath)
+        .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+
+    private func source(_ path: String) throws -> String {
+        try String(contentsOf: Self.root.appendingPathComponent(path), encoding: .utf8)
+    }
+
+    /// rekordbox is read thirty times a second. The position changes with every reading, so it
+    /// must not be published: only the playhead asks for it, on its own clock, and the waveform is
+    /// skipped by SwiftUI while the track, the bars and the size are the same.
+    func testOnlyThePlayheadFollowsThePosition() throws {
+        let listener = try source("Sources/RaysApp/Services/RekordboxListener.swift")
+        XCTAssertTrue(listener.contains("    @Published private(set) var waveform: RekordboxWaveform?\n"))
+        XCTAssertTrue(listener.contains("\n    private(set) var positionMs: Double?\n"), "a plain value, not a published one")
+        XCTAssertFalse(listener.contains("@Published private(set) var positionMs"))
+        XCTAssertFalse(listener.contains("@Published var positionMs"))
+        XCTAssertTrue(listener.contains("positionMs = deck?.positionMs"))
+        XCTAssertTrue(listener.contains("if waveform != named.waveform { waveform = named.waveform }"), "assigned only when it changes")
+        XCTAssertEqual(listener.components(separatedBy: "if waveform != nil { waveform = nil }").count - 1, 3)
+
+        let card = try source("Sources/RaysApp/Live/TrackPanel.swift")
+        XCTAssertTrue(card.contains("private struct TrackWaveform: View, Equatable {"))
+        XCTAssertTrue(card.contains("TrackWaveform(waveform: waveform, bars: bars, size: geometry.size).equatable()"))
+        XCTAssertTrue(card.contains("TimelineView(.animation(minimumInterval: interval, paused: !playing))"))
+        XCTAssertTrue(card.contains("TrackPicture.playheadInterval(durationMs: durationMs, width: Double(width))"))
+        XCTAssertEqual(card.components(separatedBy: "TimelineView(").count - 1, 1, "one clock, the playhead's")
+        XCTAssertEqual(card.components(separatedBy: "position()").count - 1, 1, "asked for in one place, the playhead")
+        XCTAssertTrue(card.contains("position: { listener.positionMs }"))
+    }
+
+    /// The card's texts and its colours: the words of `TrackPicture` and `RekordboxWording`, the
+    /// three colours of the strip in Setup.
+    func testTheCardShowsItsTextsInTheStripsColours() throws {
+        let card = try source("Sources/RaysApp/Live/TrackPanel.swift")
+        for piece in [
+            #"SectionLabel("Track")"#, "TrackPicture.message(status)", "TrackPicture.next(info)", #"String(localized: "%.1f BPM")"#,
+            "RekordboxWording.label(part)", #".accessibilityLabel("Track")"#, ".accessibilityValue(RekordboxWording.detail(status))",
+            "TrackPicture.columns(waveform: waveform, bars: bars, count: count)", "TrackPicture.strip(bars: bars, count: count)",
+            "TrackPicture.progress(positionMs: position(), durationMs: durationMs)",
+        ] {
+            XCTAssertTrue(card.contains(piece), "no longer in the card: \(piece)")
+        }
+        XCTAssertEqual(card.components(separatedBy: "RekordboxStripBand.color(part)").count - 1, 2, "the chip and the columns")
+        XCTAssertTrue(try source("Sources/RaysEngine/TrackPicture.swift").contains(#"String(localized: "\(name) in 1 bar")"#))
+    }
+
     // MARK: - What comes next
 
     func testWhatComesNextInTheSingularAndThePlural() {
