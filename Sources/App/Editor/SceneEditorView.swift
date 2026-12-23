@@ -22,6 +22,8 @@ struct SceneEditorView: View, Equatable {
 
     @State private var tab: InspectorTab = .hit
     @State private var confirmLeave = false
+    /// The full editor (tracks, matrix, inspector) instead of the one simple screen.
+    @State private var advanced = false
 
     static func == (a: Self, b: Self) -> Bool {
         a.session === b.session && a.live === b.live && a.controls === b.controls && a.window === b.window
@@ -34,26 +36,30 @@ struct SceneEditorView: View, Equatable {
             VStack(spacing: 0) {
                 EditorHeader(
                     session: session, chrome: session.chrome, controls: controls, window: window,
-                    confirmLeave: $confirmLeave)
+                    confirmLeave: $confirmLeave, advanced: $advanced)
                 Divider().overlay(Theme.stroke)
-                // Exact sizes for the three panels. With flexible frames the stacks above measured the matrix and
-                // the inspector several times per layout pass, with different proposals; every draft change then
-                // cost a multiple of their own layout (measured ~160 ms per slider step in the isolated harness).
-                GeometryReader { area in
-                    let left = max(0, area.size.width - inspectorWidth - 14)
-                    let stage = min(stageHeight, area.size.height)
-                    HStack(alignment: .top, spacing: 14) {
-                        VStack(spacing: 14) {
-                            EditorStageHost(focus: session.stageFocus, session: session, live: live, controls: controls)
-                                .frame(width: left, height: stage)
-                            RhythmPanel(session: session, chrome: session.chrome, live: live, width: left)
-                                .frame(width: left, height: max(0, area.size.height - stage - 14))
+                if !advanced {
+                    SimpleSceneEditor(session: session, live: live, controls: controls)
+                } else {
+                    // Exact sizes for the three panels. With flexible frames the stacks above measured the matrix and
+                    // the inspector several times per layout pass, with different proposals; every draft change then
+                    // cost a multiple of their own layout (measured ~160 ms per slider step in the isolated harness).
+                    GeometryReader { area in
+                        let left = max(0, area.size.width - inspectorWidth - 14)
+                        let stage = min(stageHeight, area.size.height)
+                        HStack(alignment: .top, spacing: 14) {
+                            VStack(spacing: 14) {
+                                EditorStageHost(focus: session.stageFocus, session: session, live: live, controls: controls)
+                                    .frame(width: left, height: stage)
+                                RhythmPanel(session: session, chrome: session.chrome, live: live, width: left)
+                                    .frame(width: left, height: max(0, area.size.height - stage - 14))
+                            }
+                            TrackInspector(session: session, program: session.program, tab: $tab)
+                                .frame(width: inspectorWidth, height: area.size.height)
                         }
-                        TrackInspector(session: session, program: session.program, tab: $tab)
-                            .frame(width: inspectorWidth, height: area.size.height)
                     }
+                    .padding(14)
                 }
-                .padding(14)
                 Divider().overlay(Theme.stroke)
                 EditorFooter(session: session, chrome: session.chrome, controls: controls, onToggleBlackout: onToggleBlackout)
             }
@@ -91,6 +97,7 @@ private struct EditorHeader: View {
     let controls: LiveState
     let window: EditorWindowState
     @Binding var confirmLeave: Bool
+    @Binding var advanced: Bool
     @State private var showSettings = false
 
     var body: some View {
@@ -127,16 +134,32 @@ private struct EditorHeader: View {
 
             Spacer(minLength: 8)
 
+            if advanced {
+                Button {
+                    showSettings.toggle()
+                } label: {
+                    Label("Scene settings", systemImage: "slider.horizontal.3").font(.system(size: 13.5, weight: .medium))
+                }
+                .controlSize(.large)
+                .help("Name, colors, energy, speed, white, zones and structure of the whole scene (not of the track).")
+                .popover(isPresented: $showSettings, arrowEdge: .bottom) {
+                    SceneSettingsView(session: session)
+                }
+            }
             Button {
-                showSettings.toggle()
+                advanced.toggle()
             } label: {
-                Label("Scene settings", systemImage: "slider.horizontal.3").font(.system(size: 13.5, weight: .medium))
+                Label(
+                    advanced ? String(localized: "Simple") : String(localized: "Advanced"),
+                    systemImage: advanced ? "square.grid.2x2" : "slider.vertical.3"
+                )
+                .font(.system(size: 13.5, weight: .medium))
             }
             .controlSize(.large)
-            .help("Name, colors, energy, speed, white, zones and structure of the whole scene (not of the track).")
-            .popover(isPresented: $showSettings, arrowEdge: .bottom) {
-                SceneSettingsView(session: session)
-            }
+            .help(
+                advanced
+                    ? String(localized: "Back to the simple editor: colors, rhythm, feel and laser.")
+                    : String(localized: "The full editor: tracks, targets and hit shapes for a bigger rig."))
 
             Spacer(minLength: 8)
 
@@ -509,7 +532,8 @@ struct SceneSettingsView: View {
     }
 }
 
-private struct ColorWell: View {
+/// One of the scene's three colors: a swatch with the system color picker. Shared by both editors.
+struct ColorWell: View {
     let index: Int
     @Binding var color: Color
 
