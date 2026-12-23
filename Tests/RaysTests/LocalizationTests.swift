@@ -175,11 +175,12 @@ final class LocalizationTests: XCTestCase {
 
         // The wrapper hands the app's three settings to the panel, and the panel shows a control for each.
         let wrapper = try XCTUnwrap(auto.range(of: "struct RekordboxAutoSetup: View {"))
-        let panel = try XCTUnwrap(auto.range(of: "struct RekordboxAutoPanel: View {"))
+        let panel = try XCTUnwrap(auto.range(of: "struct RekordboxAutoPanel<Strip: View>: View {"))
         let notes = try XCTUnwrap(auto.range(of: "struct AutoScenesNotes: View {"))
         let wiring = String(auto[wrapper.lowerBound..<panel.lowerBound])
         let calls = [
             "model.setAutoScenes($0)", "model.setAutoScenePads(pads)", "model.setAudioEnergyAmount($0)", "model.prefs.autoScenePads[level]",
+            "RekordboxStripSetup(listener: model.rekordbox)",
         ]
         for call in calls {
             XCTAssertTrue(wiring.contains(call), "the rekordbox block no longer sets \(call)")
@@ -187,7 +188,7 @@ final class LocalizationTests: XCTestCase {
         let drawn = String(auto[panel.lowerBound..<notes.lowerBound])
         let controls = [
             "Toggle(isOn: Binding(get: { auto }, set: setAuto))", "AutoPadChoices(pads: pads, padName: padName, pad: pad, setPad: setPad)",
-            "set: setEnergy)",
+            "set: setEnergy)", "strip()",
         ]
         for control in controls {
             XCTAssertTrue(drawn.contains(control), "the rekordbox block no longer shows \(control)")
@@ -205,6 +206,37 @@ final class LocalizationTests: XCTestCase {
             XCTAssertTrue(auto.contains("\"\(key)\""), "no longer shown: \(key)")
         }
         XCTAssertNotNil(it["Up to +%@"])
+    }
+
+    /// The strip of the loaded track under Auto, with the two lines that are dragged: it reads the
+    /// bars from rekordbox's listener and the lines from the preferences, saves a moved line through
+    /// the app, and every text it shows is translated.
+    func testTheRekordboxStripIsWiredAndTranslated() throws {
+        let it = try table("it")
+        let strip = try source("Sources/RaysApp/Setup/RekordboxStrip.swift")
+        let wiring = [
+            "bars: listener.bars", "settings: model.prefs.rekordboxDrop", "model.setRekordboxDrop($0)",
+            "RekordboxSections.Settings(lowShare: $0, midShare: settings.midShare)",
+            "RekordboxSections.Settings(lowShare: settings.lowShare, midShare: $0)", "set(.standard)",
+        ]
+        for piece in wiring { XCTAssertTrue(strip.contains(piece), "the strip no longer has \(piece)") }
+        let model = try source("Sources/RaysApp/Services/AppModel.swift")
+        XCTAssertTrue(model.contains("session.updatePreferences { $0.rekordboxDrop = settings }"))
+        XCTAssertTrue(model.contains("rekordbox.dropSettings = settings"))
+        XCTAssertTrue(model.contains("rekordbox.dropSettings = session.prefs.rekordboxDrop"), "the saved lines are used from the start")
+
+        let keys = [
+            "Bass", "Mids", "Breakdown", "Build", "Drop", "Reset lines", "Load a track in rekordbox to see its bars.",
+            "Puts both lines back where RAYS starts with them.",
+            "A bar counts towards a drop when it reaches both lines. Drag a line up if the laser comes on too early.",
+            "Drag the line up or down: how much a bar needs to count towards a drop.",
+        ]
+        for key in keys {
+            XCTAssertNotNil(it[key], "no Italian line for \(key)")
+            XCTAssertTrue(strip.contains("\"\(key)\""), "no longer shown: \(key)")
+        }
+        XCTAssertNotNil(it["%@ needed for a drop"])
+        XCTAssertTrue(strip.contains(#""\(title) needed for a drop""#))
     }
 
     /// The rekordbox beat source: the Tempo pill, the line and the notes in Setup › Controller, "Light

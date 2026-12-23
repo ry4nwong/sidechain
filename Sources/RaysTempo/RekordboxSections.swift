@@ -60,9 +60,65 @@ public enum RekordboxSections {
     /// A band counts towards a bar's weight up to this many times its top.
     static let weightLimit = 1.5
 
+    /// The two numbers of the rule the user may move: how much bass and how much of the mids a bar
+    /// needs to count towards a Drop, each as a share of the track's top (0.70 = 70 %). Higher is
+    /// stricter: fewer bars are heavy, so a Drop starts later or a busy build is no Drop at all.
+    ///
+    /// A bar stops counting `leaveGap` below each line. Values are kept to `range` in steps of
+    /// `step`. Saved in the preferences; a file without them, or with something else in their place,
+    /// gives the standard ones.
+    public struct Settings: Codable, Equatable, Sendable {
+        public static let range: ClosedRange<Double> = 0.20...1.20
+        public static let step = 0.05
+        /// A bar is light this far under a line.
+        public static let leaveGap = 0.05
+
+        public private(set) var lowShare: Double
+        public private(set) var midShare: Double
+
+        /// The tuned values: 70 % of the bass, 50 % of the mids.
+        public static let standard = Settings(lowShare: RekordboxSections.enterLowShare, midShare: RekordboxSections.enterMidShare)
+
+        public init(lowShare: Double, midShare: Double) {
+            self.lowShare = Self.limited(lowShare, standard: RekordboxSections.enterLowShare)
+            self.midShare = Self.limited(midShare, standard: RekordboxSections.enterMidShare)
+        }
+
+        public var leaveLowShare: Double { lowShare - Self.leaveGap }
+        public var leaveMidShare: Double { midShare - Self.leaveGap }
+
+        /// Inside `range`, on a multiple of `step`; a value that is not a number is the standard one.
+        private static func limited(_ value: Double, standard: Double) -> Double {
+            guard value.isFinite else { return standard }
+            let stepped = (value / step).rounded() * step
+            return (min(max(stepped, range.lowerBound), range.upperBound) * 100).rounded() / 100
+        }
+
+        private enum CodingKeys: String, CodingKey { case lowShare = "bass", midShare = "mids" }
+
+        public init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            let low = (try? c.decodeIfPresent(Double.self, forKey: .lowShare)) ?? nil
+            let mid = (try? c.decodeIfPresent(Double.self, forKey: .midShare)) ?? nil
+            self.init(lowShare: low ?? RekordboxSections.enterLowShare, midShare: mid ?? RekordboxSections.enterMidShare)
+        }
+    }
+
+    /// The top of each band of a track (step 1 of the rule): what "100 %" of the bass and of the
+    /// mids is in this track. 0 for a track without bars.
+    public static func tops(low: [Double], mid: [Double]) -> (low: Double, mid: Double) {
+        let count = low.count
+        guard count > 0 else { return (0, 0) }
+        func clean(_ value: Double) -> Double { value.isFinite && value > 0 ? value : 0 }
+        let index = Int(heavyPercentile * Double(count - 1))
+        let lows = low.map(clean).sorted()
+        let mids = (0..<count).map { $0 < mid.count ? clean(mid[$0]) : 0 }.sorted()
+        return (lows[index], mids[index])
+    }
+
     /// The part of every bar, in order, from the low end and the mids of every bar. A value that is
     /// not a number, or is below 0, counts as 0, and so does a bar `mid` has no value for.
-    public static func parts(low: [Double], mid: [Double]) -> [TrackPart] {
+    public static func parts(low: [Double], mid: [Double], settings: Settings = .standard) -> [TrackPart] {
         let count = low.count
         guard count > 0 else { return [] }
         func clean(_ value: Double) -> Double { value.isFinite && value > 0 ? value : 0 }
@@ -81,8 +137,8 @@ public enum RekordboxSections {
         var light = [Bool](repeating: false, count: count)
         var weight = [Double](repeating: 0, count: count)
         for bar in 0..<count {
-            heavy[bar] = lows[bar] >= enterLowShare * topLow && mids[bar] >= enterMidShare * topMid
-            light[bar] = lows[bar] < leaveLowShare * topLow || mids[bar] < leaveMidShare * topMid
+            heavy[bar] = lows[bar] >= settings.lowShare * topLow && mids[bar] >= settings.midShare * topMid
+            light[bar] = lows[bar] < settings.leaveLowShare * topLow || mids[bar] < settings.leaveMidShare * topMid
             weight[bar] = (min(lows[bar] / topLow, weightLimit) + min(mids[bar] / topMid, weightLimit)) / 2
         }
 
@@ -148,9 +204,9 @@ public enum RekordboxSections {
         return parts
     }
 
-    /// Writes `parts(low:mid:)` into the bars of a map.
-    public static func apply(to map: inout RekordboxTrackMap) {
-        let parts = Self.parts(low: map.bars.map(\.bass), mid: map.bars.map(\.mid))
+    /// Writes `parts(low:mid:settings:)` into the bars of a map.
+    public static func apply(to map: inout RekordboxTrackMap, settings: Settings = .standard) {
+        let parts = Self.parts(low: map.bars.map(\.bass), mid: map.bars.map(\.mid), settings: settings)
         for index in map.bars.indices { map.bars[index].part = parts[index] }
     }
 }

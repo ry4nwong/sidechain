@@ -31,6 +31,14 @@ final class RekordboxListener: ObservableObject {
     private(set) var bpm: Double?
     /// "Light timing" in milliseconds; positive puts the lights later.
     var offsetMs = 0.0
+    /// How much bass and how much of the mids a bar needs to count towards a Drop. A change names
+    /// the bars of the track that is loaded again, at once.
+    var dropSettings = RekordboxSections.Settings.standard {
+        didSet { if dropSettings != oldValue { nameBars() } }
+    }
+    /// The bars of the master deck's track with their bass, their mids and their part, for the strip
+    /// in Setup; empty without a track map. Assigned when the track or `dropSettings` changes.
+    @Published private(set) var bars: [RekordboxBar] = []
     /// Called on the main actor after every poll that read rekordbox, whenever `status` changed
     /// without one, and once when following stops.
     var onUpdate: (() -> Void)?
@@ -178,6 +186,7 @@ final class RekordboxListener: ObservableObject {
         track = next
         map = nil
         mapState = .none
+        if !bars.isEmpty { bars = [] }
         guard let next, !(next.analysisPath.isEmpty && next.title.isEmpty) else { return }
         mapState = .loading
         loadMap(for: next, at: time)
@@ -199,6 +208,19 @@ final class RekordboxListener: ObservableObject {
         guard asked == generation, timer != nil, track != nil else { return }
         map = loaded
         mapState = loaded == nil ? .missing : .loaded
+        nameBars()
+    }
+
+    /// Names every bar of the loaded map Breakdown, Build or Drop with `dropSettings` (a hundred
+    /// or two bars: microseconds) and shows them.
+    private func nameBars() {
+        guard var named = map else {
+            if !bars.isEmpty { bars = [] }
+            return
+        }
+        RekordboxSections.apply(to: &named, settings: dropSettings)
+        map = named
+        if bars != named.bars { bars = named.bars }
     }
 
     private func forgetTrack() {
@@ -207,6 +229,7 @@ final class RekordboxListener: ObservableObject {
         track = nil
         map = nil
         mapState = .none
+        if !bars.isEmpty { bars = [] }
         part = nil
         isFollowing = false
         hasTrack = false
@@ -245,7 +268,7 @@ private final class RekordboxMapLoader: @unchecked Sendable {
     private var index: [(key: String, folder: URL)]?
     private var indexedAt: TimeInterval = -.infinity
 
-    /// The map of a track with its parts named: from the folder its analysis path lies in, or,
+    /// The map of a track (its bars not yet named): from the folder its analysis path lies in, or,
     /// without a path (a track loaded before its analysis finished) or without a readable file
     /// there, from the folder found by title and artist.
     /// - Parameter completion: called on the loader's queue with the map, or nil when there is none.
@@ -272,10 +295,6 @@ private final class RekordboxMapLoader: @unchecked Sendable {
         return RekordboxLibrary.folder(title: title, artist: artist, in: fresh).flatMap(Self.map(in:))
     }
 
-    /// A folder's map with every bar named Breakdown, Build or Drop.
-    private static func map(in folder: URL) -> RekordboxTrackMap? {
-        guard var map = RekordboxLibrary.load(folder: folder) else { return nil }
-        RekordboxSections.apply(to: &map)
-        return map
-    }
+    /// A folder's map. The listener names its bars, with the user's settings.
+    private static func map(in folder: URL) -> RekordboxTrackMap? { RekordboxLibrary.load(folder: folder) }
 }

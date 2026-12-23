@@ -976,3 +976,10 @@
 "%@ ms later" = "%@ ms dopo";
 "rekordbox says which part of the track plays, bar by bar: a drop is where bass and mids are both strong, the eight bars before it are the build." = "rekordbox dice quale parte del brano suona, battuta per battuta: un drop è dove bassi e medi sono entrambi forti, le otto battute prima sono il build.";
 "Energy boost: nothing in a breakdown, half of this amount in a build, all of it in a drop." = "Spinta di Energy: niente in un breakdown, metà di questa quantità in un build, tutta in un drop.";
+"Mids" = "Medi";
+"Reset lines" = "Ripristina le linee";
+"Load a track in rekordbox to see its bars." = "Carica un brano in rekordbox per vederne le battute.";
+"Puts both lines back where RAYS starts with them." = "Riporta entrambe le linee dove RAYS le mette all'inizio.";
+"A bar counts towards a drop when it reaches both lines. Drag a line up if the laser comes on too early." = "Una battuta conta per un drop quando raggiunge entrambe le linee. Trascina una linea verso l'alto se il laser si accende troppo presto.";
+"Drag the line up or down: how much a bar needs to count towards a drop." = "Trascina la linea in su o in giù: quanto serve a una battuta per contare per un drop.";
+"%@ needed for a drop" = "%@ necessari per un drop";

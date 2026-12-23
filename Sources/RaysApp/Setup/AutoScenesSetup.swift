@@ -153,14 +153,17 @@ struct RekordboxAutoSetup: View {
                 pads[level] = slot
                 model.setAutoScenePads(pads)
             },
-            setEnergy: { model.setAudioEnergyAmount($0) })
+            setEnergy: { model.setAudioEnergyAmount($0) }
+        ) {
+            RekordboxStripSetup(listener: model.rekordbox)
+        }
     }
 }
 
-/// Auto with rekordbox, drawn from plain values: the switch, the pad of each part of a track and
-/// how far a drop pushes Energy. There is no meter and there are no thresholds: rekordbox's bars
-/// say which part plays.
-struct RekordboxAutoPanel: View {
+/// Auto with rekordbox, drawn from plain values: the switch, the pad of each part of a track, the
+/// loaded track bar by bar (`strip`: where the lines for a Drop are dragged) and how far a drop
+/// pushes Energy. rekordbox's bars say which part plays.
+struct RekordboxAutoPanel<Strip: View>: View {
     let auto: Bool
     let pads: [SceneID]
     let padName: (SceneID) -> String
@@ -170,6 +173,7 @@ struct RekordboxAutoPanel: View {
     let setAuto: (Bool) -> Void
     let setPad: (AutoLevel, SceneID) -> Void
     let setEnergy: (Double) -> Void
+    @ViewBuilder let strip: () -> Strip
 
     var body: some View {
         SetupSection {
@@ -179,6 +183,7 @@ struct RekordboxAutoPanel: View {
                 .accessibilityLabel(String(localized: "Auto: the music picks the scene"))
         } content: {
             AutoPadChoices(pads: pads, padName: padName, pad: pad, setPad: setPad)
+            strip()
             SettingSlider(
                 title: String(localized: "Energy boost"), value: energyAmount, range: 0...1, step: 0.05, text: energyText, set: setEnergy)
             MoreInfo {

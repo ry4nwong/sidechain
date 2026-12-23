@@ -485,7 +485,16 @@ final class AppModel: ObservableObject {
 
     private func startRekordbox() {
         rekordbox.offsetMs = session.prefs.audioOffsetMs
+        rekordbox.dropSettings = session.prefs.rekordboxDrop
         rekordbox.start()
+    }
+
+    /// rekordbox: how much bass and how much of the mids a bar needs to count towards a Drop. The
+    /// track that is loaded is named again at once.
+    func setRekordboxDrop(_ settings: RekordboxSections.Settings) {
+        guard settings != session.prefs.rekordboxDrop else { return }
+        session.updatePreferences { $0.rekordboxDrop = settings }
+        rekordbox.dropSettings = settings
     }
 
     /// rekordbox's report, about thirty times a second while it is read and once when following
