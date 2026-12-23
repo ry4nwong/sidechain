@@ -12,6 +12,8 @@ struct SceneGrid: View {
     @State private var bankEditor: BankEditorRequest?
     @State private var bankName = ""
     @State private var bankToDelete: SceneBankInfo?
+    /// The pad whose Look and Laser pop-up is open.
+    @State private var padSettings: SceneID?
 
     /// The keys of the bank a new bank would start from, as `SceneBankInfo.keyRange` writes them
     /// (House when no bank is being created).
@@ -24,9 +26,11 @@ struct SceneGrid: View {
         let s = live.snapshot
         let bank = model.sceneBankInfo
         let keys = bank.keyRange
+        let hasLaser = model.patchedLaser != nil
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 10) {
                 SectionLabel("Scenes")
+                Spacer()
                 HStack(spacing: 3) {
                     ForEach(store.sceneBanks) { bank in
                         Button {
@@ -74,13 +78,12 @@ struct SceneGrid: View {
                 .help(
                     "Choose a bank, then a scene. Switching banks keeps the current scene playing and doesn't change the BPM. Keys \(keys) and controller pads follow the selected bank."
                 )
-                Spacer()
-                Text(verbatim: keys).font(.system(size: 10)).foregroundStyle(Theme.tertiary)
             }
             HStack(spacing: 12) {
                 // The pads the bank shows: six in House, Breakdown, Build and Drop in the EDM bank.
                 ForEach(Array(bank.pads.enumerated()), id: \.element) { index, scene in
                     let saved = store.preset(scene, bank: model.sceneBank)
+                    let variants = model.variants(for: scene)
                     let active =
                         model.presetLook(scene).map { model.activeCustomSceneID == $0.id }
                         ?? (model.activeCustomSceneID == nil && s.scene == scene)
@@ -91,13 +94,33 @@ struct SceneGrid: View {
                         selected: active && !s.stopped && s.pendingScene == nil,
                         pending: active && s.pendingScene == scene,
                         countdown: model.live,
+                        hasSettings: !variants.isEmpty || hasLaser, showingSettings: settingsOpen(scene),
                         action: { model.selectScene(scene) }, edit: { model.editPreset(scene) }
-                    )
+                    ) {
+                        PadSettings {
+                            if !variants.isEmpty {
+                                FieldColumn("Look") {
+                                    PadVariantPicker(
+                                        pad: FactoryScenes.scene(for: scene, in: bank).name, variants: variants, saved: saved?.id
+                                    ) { chooseLook($0, for: scene, variants: variants, saved: saved?.id) }
+                                }
+                            }
+                            if hasLaser {
+                                let pad = LaserPad(bank: model.sceneBank, slot: scene)
+                                FieldColumn("Laser") {
+                                    PadLaserPicker(
+                                        pad: FactoryScenes.scene(for: scene, in: bank).name, looks: model.laserSettings.looks,
+                                        assigned: model.laserSettings.assignedLookID(bank: pad.bank, slot: pad.slot),
+                                        defaultLook: model.laserSettings.defaultLook
+                                    ) { model.assignLaserLook($0, to: pad) }
+                                }
+                            }
+                        }
+                    }
                     .contextMenu {
                         Button("Edit scene…") { model.editPreset(scene) }
                         Button("Make a personal copy…") { model.copyPreset(scene) }
                         // Ready-made variants of the pad: choosing one saves it as the pad's scene.
-                        let variants = model.variants(for: scene)
                         if !variants.isEmpty {
                             Menu("Variants") {
                                 ForEach(variants) { variant in
@@ -123,52 +146,6 @@ struct SceneGrid: View {
                 }
             }
             .frame(height: 112)
-            // Under each pad that has ready-made variants (Breakdown, Build and Drop of the EDM bank):
-            // which one the pad plays, in plain sight.
-            if bank.pads.contains(where: { !model.variants(for: $0).isEmpty }) {
-                HStack(spacing: 12) {
-                    ForEach(bank.pads, id: \.self) { scene in
-                        let variants = model.variants(for: scene)
-                        if variants.isEmpty {
-                            Color.clear.frame(maxWidth: .infinity).frame(height: 1)
-                        } else {
-                            let saved = store.preset(scene, bank: model.sceneBank)
-                            PadVariantPicker(
-                                pad: FactoryScenes.scene(for: scene, in: bank).name, variants: variants, saved: saved?.id
-                            ) { look in
-                                switch look {
-                                case let .variant(id):
-                                    if let variant = variants.first(where: { $0.id == id }) { model.useVariant(variant) }
-                                case .original:
-                                    if EDMVariants.current(variants, saved: saved?.id) == .own {
-                                        // The user's own edit of the pad would be lost: ask first, as the menu does.
-                                        presetToReset = scene; showResetConfirmation = true
-                                    } else {
-                                        // Back from a variant: nothing of the user's is lost.
-                                        model.resetPreset(scene)
-                                    }
-                                case .own: break
-                                }
-                            }
-                            .frame(maxWidth: .infinity)
-                        }
-                    }
-                }
-            }
-            // With a laser in the light list: which laser look each pad plays, under its scene look.
-            if model.patchedLaser != nil {
-                HStack(spacing: 12) {
-                    ForEach(bank.pads, id: \.self) { scene in
-                        let pad = LaserPad(bank: model.sceneBank, slot: scene)
-                        PadLaserPicker(
-                            pad: FactoryScenes.scene(for: scene, in: bank).name, looks: model.laserSettings.looks,
-                            assigned: model.laserSettings.assignedLookID(bank: pad.bank, slot: pad.slot),
-                            defaultLook: model.laserSettings.defaultLook
-                        ) { model.assignLaserLook($0, to: pad) }
-                        .frame(maxWidth: .infinity)
-                    }
-                }
-            }
         }
         .confirmationDialog("Restore the original preset?", isPresented: $showResetConfirmation) {
             Button("Restore original", role: .destructive) {
@@ -212,6 +189,48 @@ struct SceneGrid: View {
             Text("Its pads and their edits will be removed. Your personal scenes stay.")
         }
     }
+
+    /// Whether the Look and Laser pop-up of `scene` is open: one pad's at a time.
+    private func settingsOpen(_ scene: SceneID) -> Binding<Bool> {
+        Binding(
+            get: { padSettings == scene },
+            set: { open in
+                if open { padSettings = scene } else if padSettings == scene { padSettings = nil }
+            })
+    }
+
+    /// A look was chosen in a pad's pop-up.
+    private func chooseLook(_ look: EDMVariants.Look, for scene: SceneID, variants: [CustomScene], saved: UUID?) {
+        switch look {
+        case let .variant(id):
+            if let variant = variants.first(where: { $0.id == id }) { model.useVariant(variant) }
+        case .original:
+            if EDMVariants.current(variants, saved: saved) == .own {
+                // The user's own edit of the pad would be lost: ask first, as the menu does. The question
+                // belongs to the window, so the pop-up closes before it is asked.
+                padSettings = nil
+                presetToReset = scene; showResetConfirmation = true
+            } else {
+                // Back from a variant: nothing of the user's is lost.
+                model.resetPreset(scene)
+            }
+        case .own: break
+        }
+    }
+}
+
+/// The pop-up of a pad: its settings one under the other, in the app's dark look.
+private struct PadSettings<Content: View>: View {
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) { content }
+            .padding(14)
+            .frame(width: 260)
+            .background(Theme.panelRaised)
+            .foregroundStyle(Theme.text)
+            .preferredColorScheme(.dark)
+    }
 }
 
 /// What the bank name alert is for.
@@ -222,7 +241,7 @@ private enum BankEditorRequest: Equatable {
     var isCreate: Bool { if case .create = self { return true } else { return false } }
 }
 
-struct SceneCard: View {
+struct SceneCard<Settings: View>: View {
     let scene: SceneID
     let modified: CustomScene?
     let customized: Bool
@@ -232,8 +251,13 @@ struct SceneCard: View {
     let pending: Bool
     /// 30 Hz state for the countdown ring of a queued scene (the card itself follows the stable controls).
     let countdown: LiveState
+    /// Whether the pad has something to set in its pop-up: ready-made looks, or a laser in the rig.
+    let hasSettings: Bool
+    @Binding var showingSettings: Bool
     let action: () -> Void
     let edit: () -> Void
+    /// What the pop-up shows. The card is a plain view: it is given the controls, not the model.
+    @ViewBuilder let settings: () -> Settings
 
     var body: some View {
         ZStack(alignment: .topTrailing) {
@@ -288,6 +312,21 @@ struct SceneCard: View {
                     Text("EDITED").font(.system(size: 8, weight: .semibold)).tracking(0.5)
                         .foregroundStyle(Theme.text.opacity(0.8))
                 }
+                if hasSettings {
+                    Button {
+                        showingSettings.toggle()
+                    } label: {
+                        Image(systemName: "slider.horizontal.3").font(.system(size: 11, weight: .semibold))
+                            .frame(width: 28, height: 28)
+                            .background(Circle().fill(.black.opacity(0.35)))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Look and laser of \(String(describing: modified?.name ?? scene.title))")
+                    .help("Look and laser of this pad")
+                    .popover(isPresented: $showingSettings, arrowEdge: .bottom, content: settings)
+                    // A pad that has nothing left to set (another bank, no laser any more) forgets its pop-up.
+                    .onDisappear { showingSettings = false }
+                }
                 Button(action: edit) {
                     Image(systemName: "pencil").font(.system(size: 11, weight: .semibold))
                         .frame(width: 28, height: 28)
@@ -322,7 +361,7 @@ struct PendingCountdownRing: View {
     }
 }
 
-/// Which look a pad plays, under the pad: the factory scene, one of its ready-made variants
+/// Which look a pad plays, in the pad's pop-up: the factory scene, one of its ready-made variants
 /// (`EDMVariants`) or the user's own edit. Choosing a variant puts it on the pad at once.
 struct PadVariantPicker: View {
     /// The pad's factory name ("Drop"), cut from the front of the variants' names.
@@ -350,14 +389,14 @@ struct PadVariantPicker: View {
         case .own: return String(localized: "Your own edit")
         case let .variant(id):
             guard let variant = variants.first(where: { $0.id == id }) else { return "" }
-            // "Drop · Rainbow" under the Drop pad reads "Rainbow".
+            // "Drop · Rainbow" in the Drop pad's pop-up reads "Rainbow".
             let prefix = pad + " · "
             return variant.name.hasPrefix(prefix) ? String(variant.name.dropFirst(prefix.count)) : variant.name
         }
     }
 }
 
-/// The laser look a pad plays, in plain sight under the pad: a list of the saved looks, and "Default"
+/// The laser look a pad plays, in the pad's pop-up: a list of the saved looks, and "Default"
 /// for a pad without a look of its own, which plays the default look whatever that becomes (the same
 /// choice as "Look for this pad" in the Laser panel).
 ///
@@ -377,7 +416,7 @@ struct PadLaserPicker: View {
         Dropdown(
             options: [UUID?.none] + looks.map { UUID?.some($0.id) },
             selection: Binding(get: { assigned }, set: { id in if id != assigned { choose(id) } }),
-            label: { id in String(localized: "Laser · \(name(id))") },
+            label: name,
             title: String(localized: "Laser look of \(pad)")
         )
         .help("What the laser shows while this pad plays.")
