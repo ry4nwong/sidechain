@@ -27,7 +27,9 @@ The lights are not on the network: nothing RAYS itself writes listens for packet
 ## Administrator rights
 
 The app never asks for an administrator password and runs nothing as root. (The original project
-could add an address to a network adapter for its Art-Net box; that went with Art-Net.)
+could add the address 192.168.0.20 to a network adapter for its Art-Net box; that went with
+Art-Net. An address it added is not permanent: it is gone after a restart, or at once with
+`sudo ifconfig enN inet 192.168.0.20 -alias`.)
 
 ## Reading rekordbox
 
