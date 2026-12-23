@@ -6,7 +6,7 @@ Console luci nativa SwiftUI per macOS 14+, ENTTEC ODE MK3 e Ableton Link. Interf
 
 ## Uso
 
-Apri **RAYS.app**: cerca automaticamente ENTTEC e Xone K2. Il rig predefinito è già configurato; **Attiva luci** ricorda la tua scelta anche alla riapertura. Se l’ENTTEC si scollega, l’invio si sospende e riprende automaticamente quando lo stesso dispositivo torna disponibile. **Spegni luci** annulla anche la ripresa automatica. Il blackout resta al buio, anche alla riapertura. Le vecchie preferenze partono in anteprima finché attivi l’uscita una volta; modificare il patch o scegliere un altro nodo disattiva l’uscita.
+Apri **RAYS.app**: cerca automaticamente l’ENTTEC. Il rig predefinito è già configurato; **Attiva luci** ricorda la tua scelta anche alla riapertura. Se l’ENTTEC si scollega, l’invio si sospende e riprende automaticamente quando lo stesso dispositivo torna disponibile. **Spegni luci** annulla anche la ripresa automatica. Il blackout resta al buio, anche alla riapertura. Le vecchie preferenze partono in anteprima finché attivi l’uscita una volta; modificare il patch o scegliere un altro nodo disattiva l’uscita.
 
 | Luce | Posizione | Modalità | Indirizzo DMX |
 |---|---|---|---|
@@ -22,7 +22,7 @@ All’avvio il vecchio patch della sola TRI180 A008 viene esteso al rig completo
 
 Scene nel banco **House**: **Ambra**, **Tramonto**, **Pulse**, **Chase**, **Build**, **Drop**. Il centro usa sei gruppi RGB e tre COB indipendenti, le laterali un gruppo RGB e un COB ciascuna. Nessun programma o strobo interno delle lampade viene attivato. Build e Drop sono scelte dal DJ, senza fingere di riconoscere la struttura del brano.
 
-Il banco **EDM** (prima “Club 130–138”) ha quattro scene per la bass music intorno ai 140–150 BPM con batteria in half-time, tutte costruite con tracce modificabili e tutte in ciclo finché suonano: **Breakdown** (un bagliore lento e tenue tra circa il 20 % e il 45 %, senza colpi e senza bianco), **Build** (un ciclo di 16 battiti che continua a salire: un impulso per battito dall’inizio alla fine, fino al massimo sull’ultimo battito, mai sotto il 30 %) e **Drop** (half-time: colpi pieni su 1 e 3, colpi deboli su 2 e 4 che seguono l’Energia, un colore per battuta, un impatto ogni 16 battiti, mai sotto il 35 %, nemmeno mentre aspetta l’inizio della battuta), più **Drop 2** (un secondo drop per il laser: le luci restano su un bagliore profondo intorno al 4 %, con una spinta leggera su 1 e 3 che non supera mai il 12 %, un colore profondo ogni 8 battiti, senza bianco). Breakdown, Build e Drop passano da più luminoso a meno luminoso senza mai andare al buio, anche nel cambio dall’una all’altra. Si leggono bene anche su una sola luce di un solo colore, come una corda luminosa. Il banco si sceglie sopra i pulsanti delle scene: cambiare banco non avvia una scena e non modifica il BPM della sessione Link. I tasti numerici e i pad Xone scelgono le scene del banco visibile (nel banco EDM i tasti 1–4; su un controller a sei pad, i pad 1–2 suonano Breakdown, 3 e 5 Build, 4 Drop 2 e 6 Drop); il gesto Build → Drop usa la coppia dello stesso banco. Le modifiche House e EDM sono indipendenti, anche sullo stesso tasto. Il **+** accanto ai banchi ne crea uno tuo, che parte dalle scene House o EDM: i suoi pad si modificano come gli altri, e con il clic destro lo rinomini o lo elimini. Il banco e l’ultimo BPM interno vengono ricordati; una sessione Link esterna resta la sorgente autorevole.
+Il banco **EDM** (prima “Club 130–138”) ha quattro scene per la bass music intorno ai 140–150 BPM con batteria in half-time, tutte costruite con tracce modificabili e tutte in ciclo finché suonano: **Breakdown** (un bagliore lento e tenue tra circa il 20 % e il 45 %, senza colpi e senza bianco), **Build** (un ciclo di 16 battiti che continua a salire: un impulso per battito dall’inizio alla fine, fino al massimo sull’ultimo battito, mai sotto il 30 %) e **Drop** (half-time: colpi pieni su 1 e 3, colpi deboli su 2 e 4 che seguono l’Energia, un colore per battuta, un impatto ogni 16 battiti, mai sotto il 35 %, nemmeno mentre aspetta l’inizio della battuta), più **Drop 2** (un secondo drop per il laser: le luci restano su un bagliore profondo intorno al 4 %, con una spinta leggera su 1 e 3 che non supera mai il 12 %, un colore profondo ogni 8 battiti, senza bianco). Breakdown, Build e Drop passano da più luminoso a meno luminoso senza mai andare al buio, anche nel cambio dall’una all’altra. Si leggono bene anche su una sola luce di un solo colore, come una corda luminosa. Il banco si sceglie sopra i pulsanti delle scene: cambiare banco non avvia una scena e non modifica il BPM della sessione Link. I tasti numerici scelgono le scene del banco visibile (nel banco EDM i tasti 1–4; sui sei pad dello Stream Deck, i pad 1–2 suonano Breakdown, 3 e 5 Build, 4 Drop 2 e 6 Drop); il gesto Build → Drop usa la coppia dello stesso banco. Le modifiche House e EDM sono indipendenti, anche sullo stesso tasto. Il **+** accanto ai banchi ne crea uno tuo, che parte dalle scene House o EDM: i suoi pad si modificano come gli altri, e con il clic destro lo rinomini o lo elimini. Il banco e l’ultimo BPM interno vengono ricordati; una sessione Link esterna resta la sorgente autorevole.
 
 **Primo beat della scena** (icona ↺ accanto ai quattro battiti, tasto **R**): riparte dal primo passo dell’intero ciclo della scena in esecuzione, anche quando dura più battute e con velocità ¼×, ½× o 2×. Riallinea anche l’indicatore al beat 1. Il BPM e la griglia condivisa Ableton Link restano invariati. La correzione rimane attiva anche con i beat successivi della console, fino a un nuovo riallineamento o alla chiusura dell’app. Non accende le luci e non rimuove il blackout.
 
@@ -38,27 +38,7 @@ Le vecchie scene senza tracce si aprono identiche: si sceglie esplicitamente se 
 
 Sotto il BPM, la **miniatura della scena** mostra le tracce (o gli inviluppi delle tre luci per le coreografie originali), battuta e cursore in diretta. Usa il tempo della scena realmente in esecuzione, inclusa la velocità del movimento; una scena in attesa non sostituisce prematuramente la struttura visibile. Il clic apre l’editor della scena in esecuzione, indipendentemente dal banco sfogliato. Mostra stato Stop/Blackout. Le etichette musicali descrivono la coreografia: l’app non analizza né riconosce l’audio.
 
-## Xone K2
-
-In Configurazione → Controller, **Disposizione** permette di scegliere **Classica** o **Live v2**. I file MIDI esistenti restano sulla Classica e i controlli personalizzati con Impara hanno sempre la precedenza. La guida mostra le assegnazioni effettive.
-
-**Live v2** mantiene i quattro fader Sinistra/Centro/Destra/Master e le scene A–C / E–G. D sceglie House, H sceglie EDM; il cambio banco lascia suonare la scena corrente. I–L e i pulsanti sullo schermo condividono l'ordine **¼× · ½× · 1× · 2×**. M è **Flash** (tieni, massimo 2 s), N riparte dal primo beat dell'intera scena, O annulla solo il lancio ancora in coda, P sfuma con Stop. Il grande tasto inferiore sinistro Layer esegue Build → Drop (tieni/rilascia); il destro Exit commuta Blackout. I due encoder inferiori regolano Energia e Livello Flash, con delta relativi; la pressione degli encoder resta libera. I LED dei due grandi tasti usano i loro indirizzi specifici, non l'offset della matrice.
-
-La barra comandi mostra Luminosità generale, Luce calda ed Energia, poi un fader per ogni gruppo di luci del patch col nome del gruppo (Sinistra/Centro/Destra sul rig classico, in due righe da tre). Luce calda compare solo se una luce del patch ha un canale bianco. Con il tasto destro sui fader (o il pulsante dei cursori in modalità Disposizione) si scelgono quali fader mostrare e in che ordine; la Luminosità generale resta sempre e un fader nascosto mantiene il suo livello. **Luce calda** regola l'intensità del bianco COB indipendentemente dai colori, non la temperatura colore. Blackout, uscita, Build → Drop, Flash e Stop sono raggruppati sulla destra. Le azioni di navigazione MIDI non sostituiscono la scena mentre è aperta una bozza nell'editor.
-
-La disposizione **Classica** conserva le assegnazioni seguenti:
-
-Preset automatico, riconoscimento del canale MIDI al primo messaggio e Learn per personalizzare. Una sola pagina, **Latching Layers OFF** sulla K2.
-
-- Fader da sinistra: **Sinistra · Centro · Destra · Intensità**.
-- Manopola in basso a destra: **Energia**. Quella subito sopra: **livello accento**.
-- A/B/C: Ambra/Tramonto/Pulse; E/F/G: Chase/Build/Drop.
-- **H: tieni Build, rilascia Drop**. Il rilascio sul primo battito non rimanda il drop di un’intera battuta.
-- D: Stop con sfumatura; I/J/K/L: velocità ¼× / ½× / 1× / 2×.
-- M: accento bianco caldo momentaneo, massimo 2 s; P: blackout.
-- LED ambra: anteprima o in attesa; verde: scena realmente in uscita; rosso: blackout.
-
-I fader usano soft takeover: si attivano raggiungendo il valore sullo schermo. Gli encoder infiniti usano delta relativi, così 127 significa un passo indietro, non piena intensità. Scelta scena, Learn e collegamento controller non armano l’uscita.
+La barra comandi mostra Luminosità generale, Luce calda ed Energia, poi un fader per ogni gruppo di luci del patch col nome del gruppo (Sinistra/Centro/Destra sul rig classico, in due righe da tre). Luce calda compare solo se una luce del patch ha un canale bianco. Con il tasto destro sui fader (o il pulsante dei cursori in modalità Disposizione) si scelgono quali fader mostrare e in che ordine; la Luminosità generale resta sempre e un fader nascosto mantiene il suo livello. **Luce calda** regola l'intensità del bianco COB indipendentemente dai colori, non la temperatura colore. Blackout, uscita, Build → Drop, Flash e Stop sono raggruppati sulla destra.
 
 ## Rete e tempo
 
@@ -78,7 +58,7 @@ Collega Mac e ODE allo switch; uno switch Ethernet normale non richiede configur
 
 Provati fisicamente Mac → ODE MK3 → TRI180 08CH A008: rosso fisso confermato dall’utente, lettura buffer DMX delle due uscite e blackout. Provato anche lo switch con Mac+ODE: ODE raggiungibile e Internet HTTPS via Wi-Fi funzionante.
 
-Xone K2 e rig completo restano da provare insieme quando collegati. La preview è un modello vettoriale delle facce triangolari a specchio e delle strisce COB, con valori decodificati dagli stessi byte DMX. Non è una simulazione fotometrica; l’ordine fisico dei sei segmenti centrali richiede verifica sulla TRI380.
+Il rig completo resta da provare quando collegato. La preview è un modello vettoriale delle facce triangolari a specchio e delle strisce COB, con valori decodificati dagli stessi byte DMX. Non è una simulazione fotometrica; l’ordine fisico dei sei segmenti centrali richiede verifica sulla TRI380.
 
 Scorciatoie: Esc blackout; B alterna blackout; Spazio uscita luci; 1–6 scene (1–4 nel banco EDM); R imposta il primo beat; ⌘. annulla l’editor o chiude Configurazione. In Configurazione → Luci ci sono prove rosso/bianco di 5 secondi.
 
@@ -91,15 +71,14 @@ Scripts/build-app.sh
 
 Swift 6.2 / Xcode, linguaggio Swift 5.10. Il bundle firmato ad hoc viene creato in `dist/RAYS.app`, con icona, SDK Link e licenze. La build non cambia impostazioni di rete e non scarica dipendenze. Per creare una copia senza toccare l’app aperta: `LIGHT_SYSTEM_DIST="$PWD/dist-next" Scripts/build-app.sh`. Lo script rifiuta di sovrascrivere il bundle in uso. Richiede `Vendor/link` (con ASIO) già presente.
 
-I moduli `RaysOutput` (Art-Net), `RaysTempo` (tempo), `RaysCore` (patch, DMX, coreografie, sequencer, scene personali), `RaysControl` (MIDI router e layout controller) e `RaysEngine` (motore e configurazione) sono solo Foundation e coperti da test. `LightEngine` lavora su coda seriale a 30 Hz. La preview decodifica gli stessi universi composti per l’uscita; blackout e master zero includono tutti i COB. Il sequencer gestisce fasi negative, salti della timeline, cambi scena e dissolvenze. `LinkBridge` usa l’SDK ufficiale Ableton.
+I moduli `RaysOutput` (Art-Net), `RaysTempo` (tempo), `RaysCore` (patch, DMX, coreografie, sequencer, scene personali), `RaysControl` (Stream Deck) e `RaysEngine` (motore e configurazione) sono solo Foundation e coperti da test. `LightEngine` lavora su coda seriale a 30 Hz. La preview decodifica gli stessi universi composti per l’uscita; blackout e master zero includono tutti i COB. Il sequencer gestisce fasi negative, salti della timeline, cambi scena e dissolvenze. `LinkBridge` usa l’SDK ufficiale Ableton.
 
-Configurazioni JSON atomiche in `~/Library/Application Support/RAYS/`: patch, preferenze, show, MIDI e scene personali. Un file scene personali illeggibile non viene sovrascritto automaticamente.
+Configurazioni JSON atomiche in `~/Library/Application Support/RAYS/`: patch, preferenze, show e scene personali. Un file scene personali illeggibile non viene sovrascritto automaticamente.
 
 ## Fonti e licenze
 
 - [TRI180, manuale ufficiale](https://images.thomann.de/pics/atg/atgdata/document/manual/585812_c_585812_en_online.pdf)
 - [TRI380, manuale ufficiale](https://images.thomann.de/pics/atg/atgdata/document/manual/585819_c_585819_en_online.pdf)
-- [Xone K2, manuale Allen & Heath](https://www.allen-heath.com/content/uploads/2023/06/XoneK2_UG_AP8509_3.pdf)
 - [ENTTEC ODE MK3](https://support.enttec.com/user-manuals/ode-mk3)
 - [Ableton Link](https://github.com/Ableton/link)
 
@@ -109,6 +88,6 @@ Revisione prestazioni1.1.1: preview CoreGraphics con geometrie e aloni riutilizz
 
 Controlli luminosità1.1.3: “Luminosità generale” limita insieme RGB e COB; “Bianco COB” regola soltanto il bianco caldo, anche durante gli accenti. Energia modella il ritmo e il contrasto, senza applicare un secondo dimmer globale. I picchi RGB e COB delle sei scene possono raggiungere255 a master100% anche a energia0/50/100%; i respiri e le pause rimangono musicali. Le palette vengono trattate come tinte a valore pieno; il nero rimane spento. I livelli di zona e il bianco della scena personale continuano ad applicarsi. All'apertura di una seconda copia viene portata in primo piano la precedente senza aprire un'altra portaDMX.
 
-Prestazioni 1.5.1: fotogrammi consegnati direttamente alle viste AppKit; cursori come piccoli layer senza ridisegnare la matrice, navigazione separata dall’ispettore e ridisegni sospesi quando la finestra non è visibile. Motore, Link, beat e MIDI continuano alla cadenza originale. Aspetto della preview e dati delle scene conservati. Riferimento minimo richiesto: Mac M1 con 8 GB; le misure locali non sostituiscono una prova su quell’hardware.
+Prestazioni 1.5.1: fotogrammi consegnati direttamente alle viste AppKit; cursori come piccoli layer senza ridisegnare la matrice, navigazione separata dall’ispettore e ridisegni sospesi quando la finestra non è visibile. Motore, Link e beat continuano alla cadenza originale. Aspetto della preview e dati delle scene conservati. Riferimento minimo richiesto: Mac M1 con 8 GB; le misure locali non sostituiscono una prova su quell’hardware.
 
 Interazioni editor (dopo 1.5.1): l’editor si impagina con dimensioni esatte e ogni pannello osserva solo ciò che mostra, quindi slider, selezione tracce e pagine non ricalcolano più l’intera finestra; apertura e chiusura dell’editor animano la finestra sopra un contenuto già impaginato alla misura finale; le anteprime non riscrivono stato invariato e il motore decide da sé se rilanciare una scena ferma. Preview, motore, DMX, Link e dati invariati. Misurato in un harness isolato su M3 Max, non su M1.

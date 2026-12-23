@@ -1,12 +1,11 @@
 import Foundation
 import RaysOutput
 import RaysCore
-import RaysControl
 
-/// The show decisions behind the app's controls: which scene or look a pad, the bank or a MIDI
-/// command launches, preset editing, the scene editor's checkpoint, soft-takeover resets and
-/// which preferences get saved. Foundation only, so it runs in `swift test` against fakes;
-/// `AppModel` forwards UI events here and publishes the resulting state for SwiftUI.
+/// The show decisions behind the app's controls: which scene or look a pad or the bank
+/// launches, preset editing, the scene editor's checkpoint and which preferences get saved.
+/// Foundation only, so it runs in `swift test` against fakes; `AppModel` forwards UI events
+/// here and publishes the resulting state for SwiftUI.
 @MainActor
 public final class ShowSession {
     /// State the editor restores on cancel, and the state saved while the editor is open.
@@ -36,12 +35,6 @@ public final class ShowSession {
 
     /// Called after any published value above changes.
     public var onChange: (() -> Void)?
-    /// Soft takeover: a control moved on screen (or a new look) must be picked up again by its fader.
-    public var onResetTakeover: ((ControlAction?) -> Void)?
-    /// The selected bank changed: controller LEDs need fresh feedback.
-    public var onSceneBankChanged: (() -> Void)?
-    /// MIDI asked for a lighting downbeat (the tempo source lives in the app).
-    public var onSceneFirstBeat: (() -> Void)?
 
     private let engine: ShowEngine
     private let store: ShowStateStore
@@ -49,7 +42,6 @@ public final class ShowSession {
     private let defaults: UserDefaults
     private let saveScheduler: SaveScheduling
     private var editorBackup: EditorBackup?
-    private var handlingMIDI = false
     private var buildIsHeld = false
     private var sceneCommandID = UUID()
     /// The look the engine was last given, to send only changes; `laserLookSent` is false until the first one.
@@ -146,7 +138,6 @@ public final class ShowSession {
         guard presets.sceneBanks.contains(where: { $0.id == bank }) else { return }
         sceneBank = bank
         defaults.set(bank.rawValue, forKey: DefaultsKey.sceneBank)
-        onSceneBankChanged?()
     }
 
     /// The bank of the scene that is playing: nil when stopped, not yet launched or a personal scene.
@@ -184,7 +175,7 @@ public final class ShowSession {
 
     public func sceneTitle(_ slot: SceneID) -> String { presetScene(slot).name }
 
-    /// The user starts a pad of the selected bank (screen, keyboard, MIDI, Stream Deck). Auto goes off.
+    /// The user starts a pad of the selected bank (screen, keyboard, Stream Deck). Auto goes off.
     public func selectScene(_ s: SceneID) {
         endAutoScenes()
         startPad(s)
@@ -252,7 +243,6 @@ public final class ShowSession {
         if nextShow != showSettings { showSettings = nextShow }
         engine.setShowSettings(nextShow)
         previewedCustom = clean
-        onResetTakeover?(nil)
         if persist {
             defaults.set(clean.id.uuidString, forKey: DefaultsKey.customScene)
             scheduleSave()
@@ -522,7 +512,6 @@ public final class ShowSession {
         activeCustomSceneID = before.custom?.id
         engine.finishScenePreview(restore: true)
         startLaserPad(before.laserPad)
-        onResetTakeover?(nil)
         scheduleSave()
         return true
     }
@@ -530,28 +519,25 @@ public final class ShowSession {
     // MARK: Levels
 
     public func setMaster(_ v: Double) {
-        if !handlingMIDI { onResetTakeover?(.master) }
         prefs.master = v
         engine.setMaster(v)
         scheduleSave()
     }
 
     public func setEnergy(_ v: Double) {
-        if !handlingMIDI { onResetTakeover?(.energy) }
         prefs.energy = v
         engine.setEnergy(v)
         scheduleSave()
     }
 
     public func setLevel(_ role: FixtureRole, _ value: Double) {
-        if !handlingMIDI { onResetTakeover?(Self.takeoverAction(for: role)) }
         showSettings.setLevel(role, value)
         engine.setLevel(role, value)
         scheduleSave()
     }
 
-    /// Master of any rig group. The classic groups go through `setLevel(_:_:)` (their own MIDI
-    /// takeover); another group updates the show levels and the engine.
+    /// Master of any rig group. The classic groups go through `setLevel(_:_:)`; another group
+    /// updates the show levels and the engine.
     public func setLevel(group id: RigGroupID, _ value: Double) {
         if let role = FixtureRole(groupID: id) { return setLevel(role, value) }
         showSettings.setLevel(group: id, value)
@@ -566,7 +552,6 @@ public final class ShowSession {
     }
 
     public func setAccentLevel(_ value: Double) {
-        if !handlingMIDI { onResetTakeover?(.accentLevel) }
         showSettings.accentLevel = value
         engine.setAccentLevel(value)
         scheduleSave()
@@ -577,25 +562,6 @@ public final class ShowSession {
         prefs.subdivision = s
         engine.setSubdivision(s, immediate: false)
         scheduleSave()
-    }
-
-    static func takeoverAction(for role: FixtureRole) -> ControlAction {
-        switch role {
-        case .left: return .levelLeft
-        case .center: return .levelCenter
-        case .right: return .levelRight
-        }
-    }
-
-    /// The on-screen value of a continuous control, for soft takeover and controller feedback.
-    public func controlValue(_ action: ControlAction) -> Double {
-        if let role = action.role { return showSettings.level(role) }
-        switch action {
-        case .master: return prefs.master
-        case .energy: return prefs.energy
-        case .accentLevel: return showSettings.accentLevel
-        default: return 0
-        }
     }
 
     // MARK: Blackout, output, transport
@@ -879,38 +845,6 @@ public final class ShowSession {
         scheduleSave()
     }
 
-    // MARK: MIDI
-
-    /// Runs a controller command. Values it sets are not "moved on screen", so they keep soft takeover.
-    public func perform(_ command: MIDICommand) {
-        // Performance navigation cannot replace the live preview behind an unsaved editor.
-        if editorBackup != nil {
-            switch command {
-            case .scene, .bank, .sceneFirstBeat, .cancelPending, .buildHold(true): return
-            default: break
-            }
-        }
-        handlingMIDI = true
-        defer { handlingMIDI = false }
-        switch command {
-        case let .scene(s): selectScene(s)
-        case let .master(v): setMaster(v)
-        case let .energy(v): setEnergy(v)
-        case let .level(group, value): setLevel(group: group, value)
-        case let .accentLevel(value): setAccentLevel(value)
-        case let .accent(on): engine.setAccent(on)
-        case let .buildHold(on): setBuildDropHeld(on)
-        case let .rate(rate): setSubdivision(rate)
-        case .stop: stopShow()
-        case .toggleBlackout: toggleBlackout()
-        case .toggleOutput: toggleOutput()
-        case let .bank(bank): setSceneBank(bank)
-        case .sceneFirstBeat: onSceneFirstBeat?()
-        case .cancelPending: cancelPendingLaunch()
-        case .toggleAutoScenes: setAutoScenes(!prefs.autoScenes)
-        }
-    }
-
     // MARK: Persistence
 
     private func scheduleSave() {
@@ -945,13 +879,6 @@ public final class ShowSession {
             laserDirty = false
         } catch {
             storageErrors.append(String(localized: "Could not save the laser looks: \(String(describing: error.localizedDescription))"))
-        }
-    }
-
-    /// Writes the MIDI map (learned mappings); a failure is shown with the other storage errors.
-    public func saveMIDIMap(_ map: MIDIMap) {
-        do { try store.saveMIDIMap(map) } catch {
-            storageErrors.append(String(localized: "Could not save the MIDI map: \(String(describing: error.localizedDescription))"))
         }
     }
 

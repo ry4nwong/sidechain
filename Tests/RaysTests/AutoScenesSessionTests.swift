@@ -1,7 +1,6 @@
 import XCTest
 @testable import RaysOutput
 @testable import RaysCore
-@testable import RaysControl
 @testable import RaysEngine
 
 /// Auto in the session: the music starts the pads, the user takes over with a pad and hands the
@@ -336,9 +335,9 @@ final class AutoScenesSessionTests: XCTestCase {
             XCTAssertEqual(session.prefs.scene, FactoryScenes.scene(for: slot(pad), in: .club).base, "slot \(asked)")
             XCTAssertEqual(engine.looks.last??.presetSlot, slot(pad), "slot \(asked)")
         }
-        session.perform(.scene(slot(3)))
-        XCTAssertEqual(session.laserPad, LaserPad(bank: .club, slot: slot(5)), "a MIDI pad or a key is a slot too")
-        session.perform(.scene(slot(4)))
+        session.selectScene(slot(3))
+        XCTAssertEqual(session.laserPad, LaserPad(bank: .club, slot: slot(5)), "a Stream Deck pad names a slot too")
+        session.selectScene(slot(4))
         XCTAssertEqual(session.laserPad, LaserPad(bank: .club, slot: slot(4)), "slot 4 is Drop 2")
         XCTAssertEqual(session.activeCustomSceneID, ClubSceneBank.scene(for: .chase).id)
     }
@@ -598,12 +597,6 @@ final class AutoScenesSessionTests: XCTestCase {
         XCTAssertFalse(session.prefs.autoScenes)
     }
 
-    func testAMIDIScenePadTurnsAutoOff() {
-        let session = sessionWithAutoOn()
-        session.perform(.scene(.sunset))
-        XCTAssertFalse(session.prefs.autoScenes)
-    }
-
     func testAPersonalSceneTurnsAutoOff() {
         let session = sessionWithAutoOn()
         session.useCustomScene(CustomScene(name: "Mine", base: .pulse))
@@ -617,10 +610,6 @@ final class AutoScenesSessionTests: XCTestCase {
         XCTAssertEqual(engine.calls.last, "stop")
         scheduler.fire()
         XCTAssertEqual(store.preferences.last?.autoScenes, false)
-
-        let byMIDI = sessionWithAutoOn()
-        byMIDI.perform(.stop)
-        XCTAssertFalse(byMIDI.prefs.autoScenes)
     }
 
     func testBuildDropTurnsAutoOff() {
@@ -631,10 +620,6 @@ final class AutoScenesSessionTests: XCTestCase {
         engine.calls = []
         music(session, 0.3, beats: 16)
         XCTAssertTrue(engine.calls.isEmpty, "the Drop the user released keeps playing")
-
-        let byMIDI = sessionWithAutoOn()
-        byMIDI.perform(.buildHold(true))
-        XCTAssertFalse(byMIDI.prefs.autoScenes)
     }
 
     func testAReleaseWithoutAHoldDoesNotTurnAutoOff() {
@@ -649,21 +634,16 @@ final class AutoScenesSessionTests: XCTestCase {
         let session = sessionWithAutoOn()
         session.toggleBlackout()
         session.blackoutOn()
-        session.perform(.toggleBlackout)
         session.setMaster(0.9)
         session.setEnergy(0.3)
-        session.perform(.master(0.5))
-        session.perform(.energy(0.5))
         session.setLevel(.left, 0.4)
+        session.setLevel(group: .right, 0.5)
         session.setWhiteLevel(0.2)
         session.setAccentLevel(0.7)
-        session.perform(.accent(true))
-        session.perform(.accent(false))
         session.setSubdivision(.two)
         session.toggleOutput()
         session.setSceneBank(.club)
-        session.perform(.bank(.house))
-        session.perform(.sceneFirstBeat)
+        session.setSceneBank(.house)
         session.setStartStopSync(true)
         XCTAssertTrue(session.prefs.autoScenes)
         XCTAssertEqual(started.count, 1, "none of them started a scene")
@@ -818,25 +798,25 @@ final class AutoScenesSessionTests: XCTestCase {
         XCTAssertTrue(session.prefs.autoScenes)
     }
 
-    // MARK: MIDI
+    // MARK: The Auto key (Stream Deck, top bar): on, then off
 
-    func testTheMIDIActionTogglesAuto() {
+    func testTogglingAutoTurnsItOnAndOffAgain() {
         let session = makeSession()
         music(session, 0.9)
-        session.perform(.toggleAutoScenes)
+        session.setAutoScenes(!session.prefs.autoScenes)
         XCTAssertTrue(session.prefs.autoScenes)
         XCTAssertEqual(started, ["scene respiro look=none immediate=false"])
-        session.perform(.toggleAutoScenes)
+        session.setAutoScenes(!session.prefs.autoScenes)
         XCTAssertFalse(session.prefs.autoScenes)
         XCTAssertEqual(started.count, 1, "turning Auto off leaves the scene playing")
     }
 
-    func testTheMIDIActionWithTheEditorOpenWaitsForTheEditorToClose() {
+    func testAutoTurnedOnWithTheEditorOpenWaitsForTheEditorToClose() {
         let session = makeSession()
         music(session, 0.9)
         XCTAssertTrue(session.beginEditing())
         engine.calls = []
-        session.perform(.toggleAutoScenes)
+        session.setAutoScenes(true)
         XCTAssertTrue(session.prefs.autoScenes)
         music(session, 0.9, beats: 4)
         XCTAssertTrue(started.isEmpty)

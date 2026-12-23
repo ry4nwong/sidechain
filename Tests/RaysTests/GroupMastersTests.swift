@@ -2,7 +2,6 @@ import XCTest
 @testable import RaysOutput
 @testable import RaysTempo
 @testable import RaysCore
-@testable import RaysControl
 @testable import RaysEngine
 
 /// Group masters and direct commands (ADR 0005 step 5): saved-file compatibility, the order of the
@@ -109,19 +108,10 @@ final class GroupMastersTests: XCTestCase {
         XCTAssertEqual(empty.sanitized.masters, [.left: 1, .center: 1, .right: 1])
     }
 
-    // MARK: MIDI
-
-    func testLevelFadersRouteToTheirClassicGroups() {
-        XCTAssertEqual(ControlAction.levelLeft.group, .left)
-        XCTAssertEqual(ControlAction.levelCenter.group, .center)
-        XCTAssertEqual(ControlAction.levelRight.group, .right)
-        XCTAssertNil(ControlAction.master.group)
-        XCTAssertEqual(MIDICommand.continuous(.levelCenter, 0.5), .level(.center, 0.5))
-        XCTAssertEqual(MIDICommand.continuous(.master, 0.5), .master(0.5))
-    }
+    // MARK: Session
 
     @MainActor
-    func testALevelCommandForAnyGroupReachesTheShowAndTheEngine() {
+    func testALevelForAnyGroupReachesTheShowAndTheEngine() {
         let engine = RecordingShowEngine()
         let store = FakeShowStore()
         let scheduler = ManualSaveScheduler()
@@ -130,8 +120,8 @@ final class GroupMastersTests: XCTestCase {
         let session = ShowSession(
             engine: engine, store: store, presets: FakePresetStore(), defaults: UserDefaults(suiteName: name)!,
             saveScheduler: scheduler, preferences: Preferences(), showSettings: ShowSettings())
-        session.perform(.level(.left, 0.3))
-        session.perform(.level(g1, 0.6))
+        session.setLevel(group: .left, 0.3)
+        session.setLevel(group: g1, 0.6)
         XCTAssertEqual(session.showSettings.levelLeft, 0.3)
         XCTAssertEqual(session.showSettings.level(group: g1), 0.6)
         XCTAssertEqual(engine.calls, ["level left 0.3", "show"])

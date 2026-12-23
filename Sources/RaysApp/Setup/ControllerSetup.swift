@@ -1,19 +1,15 @@
 import SwiftUI
 import RaysOutput
 import RaysCore
-import RaysControl
 import RaysEngine
 
 private let small = Font.system(size: 12)
 private let note = Font.system(size: 11.5)
 
-// MARK: - Controller (Stream Deck, beat source, MIDI controllers)
+// MARK: - Controller (Stream Deck, beat source, Auto)
 
 struct ControllerSetup: View {
     @EnvironmentObject private var model: AppModel
-    @EnvironmentObject private var midi: MIDIService
-    /// The list that assigns MIDI controls: closed until "Assign controls" is pressed.
-    @State private var showAssignments = false
 
     var body: some View {
         SetupSections {
@@ -30,11 +26,7 @@ struct ControllerSetup: View {
                 SectionRule()
                 RekordboxAutoSetup()
             }
-            SectionRule()
-            midiControllers
         }
-        .onAppear { midi.rescan() }
-        .onDisappear { midi.learn(nil) }
     }
 
     /// Where the beat comes from, and the settings of the source chosen.
@@ -61,86 +53,6 @@ struct ControllerSetup: View {
                 Text("RAYS follows the Ableton Link session. With no other Link app, set the tempo with TAP.")
                     .font(note).foregroundStyle(Theme.tertiary).fixedSize(horizontal: false, vertical: true)
             }
-        }
-    }
-
-    /// MIDI controllers: what is connected, and the list that assigns a control to each function.
-    private var midiControllers: some View {
-        let routed = midi.connectedControllers.compactMap { c in c.profile.map { (name: c.name, profile: $0) } }
-        let learnOnly = midi.connectedControllers.filter { $0.profile == nil }.map(\.name)
-        let connected = midi.connectedNames + midi.connectedControllers.map(\.name)
-        return SetupSection {
-            SectionLabel("MIDI controllers")
-            Spacer()
-            Button {
-                showAssignments.toggle()
-                if !showAssignments { midi.learn(nil) }
-            } label: {
-                Label(
-                    showAssignments ? String(localized: "Done") : String(localized: "Assign controls"),
-                    systemImage: showAssignments ? "checkmark" : "slider.horizontal.3")
-            }
-        } content: {
-            if connected.isEmpty {
-                Label("No MIDI controller connected", systemImage: "cable.connector.slash").font(small).foregroundStyle(Theme.tertiary)
-            } else {
-                Label(
-                    "Connected · \(String(describing: connected.joined(separator: ", ")))",
-                    systemImage: "checkmark.circle.fill"
-                )
-                .font(small).foregroundStyle(Theme.good)
-            }
-            ForEach(routed, id: \.name) { c in ProfileGuide(portName: c.name, profile: c.profile) }
-            if !learnOnly.isEmpty {
-                Label(
-                    "Learn only · \(String(describing: learnOnly.joined(separator: ", ")))",
-                    systemImage: "dot.radiowaves.left.and.right"
-                )
-                .font(small).foregroundStyle(Theme.secondary)
-            }
-            if let error = midi.error { Text(error).font(note).foregroundStyle(Theme.warn) }
-            if let pickup = midi.pickupMessage { Text(pickup).font(note).foregroundStyle(Theme.amber) }
-            if showAssignments { assignments }
-            MoreInfo {
-                Text(
-                    "To assign a control: press “Learn”, then move it on the controller. Faders take over when they reach the value on screen."
-                )
-                Text("Layouts live in Controllers/ inside the app and in Application Support/RAYS/Controllers.")
-            }
-        }
-    }
-
-    /// One row per function, with the control assigned to it and "Learn": a form that opens in the
-    /// section, so it is drawn as a card.
-    private var assignments: some View {
-        Panel {
-            VStack(alignment: .leading, spacing: Theme.Space.row) {
-                Toggle(
-                    String(localized: "Listen to every MIDI input for “Learn”"),
-                    isOn: Binding(get: { midi.map.learnFromAllInputs }, set: { midi.setLearnFromAllInputs($0) })
-                )
-                .font(small)
-                .help(
-                    String(
-                        localized:
-                            "Off: RAYS listens only to the controllers described in Controllers/. On: every other MIDI input too, so you can assign functions with “Learn”."
-                    )
-                )
-                ForEach(ControlGroup.allCases) { group in
-                    VStack(alignment: .leading, spacing: Theme.Space.tight) {
-                        Text(group.label).font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.lavender)
-                        LazyVGrid(
-                            columns: [GridItem(.flexible(), spacing: 18), GridItem(.flexible())], alignment: .leading, spacing: 8
-                        ) {
-                            ForEach(group.actions) { action in LearnRow(action: action) }
-                        }
-                    }
-                }
-                if let learned = midi.lastLearned {
-                    Label(learned, systemImage: "checkmark").font(small).foregroundStyle(Theme.good)
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 }
@@ -409,39 +321,5 @@ private struct AudioLevelMeter: View {
         .animation(.linear(duration: 0.1), value: level)
         .accessibilityLabel("Audio level")
         .accessibilityValue("\(String(describing: Int((level * 100).rounded()))) percent")
-    }
-}
-
-struct LearnRow: View {
-    @EnvironmentObject private var midi: MIDIService
-    @EnvironmentObject private var model: AppModel
-    let action: ControlAction
-
-    private var title: String {
-        action.sceneIndex.map { model.sceneTitle(SceneID.allCases[$0]) } ?? action.label
-    }
-
-    var body: some View {
-        let isLearning = midi.learning == action
-        HStack(spacing: 8) {
-            Text(title).font(.system(size: 12.5, weight: .medium)).lineLimit(1).frame(width: 150, alignment: .leading)
-            Text(
-                isLearning
-                    ? (action.isContinuous ? String(localized: "Move a fader…") : String(localized: "Press a button…"))
-                    : (midi.effectiveControl(action)?.label ?? "—")
-            )
-            .font(small).foregroundStyle(isLearning ? Theme.amber : Theme.secondary)
-            .lineLimit(1).frame(width: 120, alignment: .leading)
-            Button(isLearning ? String(localized: "Cancel") : String(localized: "Learn")) { midi.learn(isLearning ? nil : action) }
-                .controlSize(.small)
-            if midi.map.control(for: action) != nil, !isLearning {
-                Button {
-                    midi.unbind(action)
-                } label: {
-                    Image(systemName: "xmark.circle")
-                }
-                .buttonStyle(.borderless).accessibilityLabel("Remove assignment \(String(describing: title))")
-            }
-        }
     }
 }

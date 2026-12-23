@@ -56,11 +56,11 @@ lighting, native on the Mac and built around the DJ's clock.
   your own, edited on a shared rhythm grid with per-track step, cycle, envelopes and timing.
 - **A preview that tells the truth.** The stage view decodes the very same DMX bytes that go out
   on the wire. It also runs with no light connected, so you can design scenes on the train.
-- **Hands on.** Akai APC40 mkII layout, MIDI Learn for anything else, Build → Drop gesture, Flash, Blackout.
+- **Hands on.** An Elgato Stream Deck with keys you arrange, keyboard shortcuts, Build → Drop gesture, Flash, Blackout.
 - **Made for real gigs.** Auto-discovery of Art-Net nodes, automatic reconnection,
   safe blackout on Esc, no App Nap while lights are on.
-- **Your rig, as data.** Around 320 fixture modes from 112 lights and 12 brands, and controller
-  layouts, all in plain JSON. Adding yours takes one file and no Swift.
+- **Your rig, as data.** Around 320 fixture modes from 112 lights and 12 brands, all in plain JSON.
+  Adding yours takes one file and no Swift.
 
 ## Quick start
 
@@ -98,17 +98,15 @@ open dist/RAYS.app
 | Fixtures | Generic RGB, RGBW, Dimmer+RGB, Dimmer+RGBW | ✅ built in |
 | Fixtures | ~320 modes of PARs, bars and washes from Chauvet DJ, ADJ, Cameo, Eurolite, Stairville, Showtec, BeamZ, Martin, Elation and more | 🟡 converted from the [Open Fixture Library](https://open-fixture-library.org) |
 | Fixtures | Varytec Event Par, LED Pad 7 and generic RGBA / RGBWA / UV profiles | 🟡 from the manuals |
-| Controllers | Akai APC40 mkII | 🟡 from Akai's published protocol |
-| Controllers | Any MIDI controller | ✅ via MIDI Learn |
+| Controllers | Elgato Stream Deck MK.2 | driven directly, nothing to install |
 | Tempo | Ableton Link | ✅ |
 | Tempo | rekordbox 7.2.18 on the same Mac (opt-in; rekordbox must be re-signed once: [docs/rekordbox.md](docs/rekordbox.md)) | experimental |
 
 🟡 means implemented from public specifications and covered by tests, but not yet confirmed on
 the device. Full matrix, including what is not supported and why: [docs/hardware.md](docs/hardware.md).
 
-**Your light or controller is missing?** Adding it takes one JSON file:
-see [Add a fixture](docs/adding-a-fixture.md) and [Add a controller](docs/adding-a-controller.md).
-Every new profile is a welcome first PR.
+**Your light is missing?** Adding it takes one JSON file:
+see [Add a fixture](docs/adding-a-fixture.md). Every new profile is a welcome first PR.
 
 ## How it works
 
@@ -116,7 +114,7 @@ Every new profile is a welcome first PR.
                                                                 ┌─► Stage preview
  Ableton Link ──► Tempo ─► Scene sequencer ─► DMX composer ─────┤
                           (choreographies)    (patch+profiles)  └─► Art-Net / USB DMX ─► lights
- MIDI controllers ─► Router ─┘
+ Stream Deck, keyboard ──────┘
 ```
 
 The engine runs at 30 Hz on its own queue and never waits for the UI. Everything except the app
@@ -127,10 +125,10 @@ target is Foundation-only and fully unit-tested without hardware.
 | `Sources/RaysOutput` | Art-Net and Open DMX drivers, node discovery, the `OutputDriver` protocol. |
 | `Sources/RaysTempo` | Tempo snapshots, internal clock, tap tempo, the `TempoSource` registry. |
 | `Sources/RaysCore` | Fixtures, patch, profiles, scenes, choreography, sequencer, DMX composer, stage geometry. |
-| `Sources/RaysControl` | MIDI decoding, controller layouts, the router (Learn, soft takeover). |
+| `Sources/RaysControl` | The Stream Deck: its reports, the key layout and what each key shows. |
 | `Sources/RaysEngine` | The 30 Hz `LightEngine` and the JSON config store. |
 | `Sources/RaysApp` | The SwiftUI macOS app. |
-| `Profiles/`, `Controllers/` | Fixture profiles and controller layouts (JSON), bundled into the app. |
+| `Profiles/` | Fixture profiles (JSON), bundled into the app. |
 
 More in [docs/architecture.md](docs/architecture.md) and the [design decisions](docs/adr/README.md).
 
@@ -154,9 +152,8 @@ Adding a language takes one translation file: see [Localization/README.md](Local
 RAYS grows with the people who use it on stage. The easiest ways in:
 
 1. **Add a fixture profile** for a light you own ([guide](docs/adding-a-fixture.md)).
-2. **Add a controller layout** ([guide](docs/adding-a-controller.md)).
-3. **Report hardware** that works, or doesn't ([form](../../issues/new?template=hardware-report.yml)).
-4. **Share a scene idea** in [Discussions](../../discussions).
+2. **Report hardware** that works, or doesn't ([form](../../issues/new?template=hardware-report.yml)).
+3. **Share a scene idea** in [Discussions](../../discussions).
 
 Read [CONTRIBUTING.md](CONTRIBUTING.md) and look for
 [`good first issue`](../../issues?q=is%3Aopen+label%3A%22good+first+issue%22).

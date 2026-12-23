@@ -24,9 +24,8 @@ show that something crossing one of these boundaries can do more than it should:
 |---|---|---|
 | ArtPollReply packets (UDP 6454) | anyone on the LAN | crash, hang the 30 Hz engine, grow memory without bound |
 | Ableton Link session | anyone on the LAN | crash or block the engine |
-| MIDI | connected devices | crash, or enable strobe/macro channels |
-| Fixture profiles and controller layouts (JSON) | community pull requests, files users copy in | crash, write outside the fixture's DMX footprint, override blackout |
-| Saved files (patch, scenes, MIDI map, preferences) | the user's own disk | crash on a damaged file |
+| Fixture profiles (JSON) | community pull requests, files users copy in | crash, write outside the fixture's DMX footprint, override blackout |
+| Saved files (patch, scenes, preferences) | the user's own disk | crash on a damaged file |
 | The administrator prompt for the direct-cable IP alias | the app | run anything other than the one `ifconfig` alias command |
 | Release builds | GitHub Actions | ship code that is not in this repository at the release tag |
 

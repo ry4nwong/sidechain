@@ -2,7 +2,6 @@ import XCTest
 @testable import RaysOutput
 @testable import RaysTempo
 @testable import RaysCore
-@testable import RaysControl
 @testable import RaysEngine
 
 /// The bundled 34-channel L2600 profile, loaded once from `Profiles/`.
@@ -532,9 +531,9 @@ final class LaserSessionTests: XCTestCase {
         session.setBuildDropHeld(false)
         XCTAssertEqual(sent.count, 3, "a release without a hold does nothing")
 
-        session.perform(.buildHold(true))
-        session.perform(.scene(.sunset))
-        XCTAssertEqual(sent, ["Calm", "Groove", "Drop", "Groove", "Calm"], "MIDI pads take the same path")
+        session.setBuildDropHeld(true)
+        session.selectScene(.sunset)
+        XCTAssertEqual(sent, ["Calm", "Groove", "Drop", "Groove", "Calm"], "a pad after the gesture brings its own look back")
     }
 
     func testPersonalScenesUseTheDefaultLookAndPadEditsUseTheirPad() {

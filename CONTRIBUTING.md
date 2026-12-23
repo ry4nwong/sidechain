@@ -1,14 +1,13 @@
 # Contributing to RAYS
 
 Thanks for helping RAYS light up more stages. Contributions of every size are welcome:
-a fixture profile, a controller layout, a translation, a bug report, a scene idea.
+a fixture profile, a translation, a bug report, a scene idea.
 
 ## Ways to contribute
 
 | You want to… | Do this | Swift needed? |
 |---|---|---|
 | Add a light you own | [docs/adding-a-fixture.md](docs/adding-a-fixture.md) | No, one JSON file |
-| Add a MIDI controller | [docs/adding-a-controller.md](docs/adding-a-controller.md) | A little |
 | Propose a scene or feature | Open an [idea](../../issues/new?template=idea.yml) or a Discussion | No |
 | Report hardware that works | [Hardware report](../../issues/new?template=hardware-report.yml) | No |
 | Fix a bug / build a feature | Pick an issue, comment that you're on it, open a PR | Yes |
@@ -32,7 +31,7 @@ Foundation-only and fully covered by unit tests, and the app's stage preview wor
 
 ## Ground rules for code
 
-- **Keep the library modules Foundation-only.** No SwiftUI, AppKit or CoreMIDI in `RaysOutput`,
+- **Keep the library modules Foundation-only.** No SwiftUI or AppKit in `RaysOutput`,
   `RaysTempo`, `RaysCore`, `RaysControl` or `RaysEngine`. Anything that can be tested without
   hardware belongs there, not in `RaysApp`. Lower layers never import higher ones (see
   [architecture](docs/architecture.md#modules)).
@@ -40,7 +39,7 @@ Foundation-only and fully covered by unit tests, and the app's stage preview wor
   `swift format lint --configuration .swift-format <files you touched>`; don't reformat files you
   didn't change.
 - **Every behavior change comes with a test** in `Tests/RaysTests`.
-- **Never break saved user data.** Scene, patch and MIDI files in
+- **Never break saved user data.** Scene, patch and preference files in
   `~/Library/Application Support/RAYS/` must keep loading. If you change a `Codable`
   type, add a compatibility test with an old JSON sample.
 - **Safety first.** Never enable fixtures' internal strobe/macro channels by default. Blackout
@@ -57,7 +56,7 @@ Foundation-only and fully covered by unit tests, and the app's stage preview wor
 
 ## Pull requests
 
-1. Fork, create a branch (`fixture/varytec-pad7`, `fix/k2-led-feedback`, …).
+1. Fork, create a branch (`fixture/varytec-pad7`, `fix/stream-deck-keys`, …).
 2. Keep the PR focused on one thing. Small PRs get merged fast.
 3. Make sure `swift test` passes locally. CI runs the same.
 4. Add a line under *Unreleased* in [CHANGELOG.md](CHANGELOG.md).

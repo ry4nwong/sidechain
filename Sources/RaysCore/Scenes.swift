@@ -36,8 +36,8 @@ public struct LightColor: Equatable, Sendable {
     return r < 0 ? r + m : r
 }
 
-/// Scene identifiers are persisted (preferences, MIDI slots): raw values never change.
-/// The case order is the on-screen / K2 / keyboard order (house → tech house → build → drop).
+/// Scene identifiers are persisted (preferences, saved scenes): raw values never change.
+/// The case order is the on-screen / keyboard order (house → tech house → build → drop).
 public enum SceneID: String, Codable, CaseIterable, Identifiable, Sendable {
     case ambra, sunset, pulse, chase, aurora, respiro
     public var id: String { rawValue }
@@ -121,7 +121,7 @@ public enum Subdivision: Double, Codable, CaseIterable, Identifiable, Sendable {
         }
     }
 
-    /// Slow → fast, as on screen and on the K2 pads I–L.
+    /// Slow → fast, as on screen.
     public static let rateOrder: [Subdivision] = [.four, .two, .one, .half]
 }
 

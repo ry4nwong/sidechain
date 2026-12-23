@@ -123,7 +123,7 @@ final class ClubSceneBankTests: XCTestCase {
         XCTAssertNotEqual(ClubSceneBank.scene(for: .aurora).program?.tracks[0].floor, 0.9)
     }
 
-    /// Keys, MIDI pads and saved settings still name six slots: each one answers with the pad that
+    /// Stream Deck pads and saved settings still name six slots: each one answers with the pad that
     /// stands in for it.
     func testEverySlotAnswersWithThePadThatStandsInForIt() {
         let standIn: [SceneID: SceneID] = [

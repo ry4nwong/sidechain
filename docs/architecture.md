@@ -7,13 +7,13 @@ Tempo sources                Engine (30 Hz, serial queue)              Outputs
 ─────────────                ────────────────────────────              ───────
 Ableton Link ──┬─► Tempo ─► SceneSequencer ─► Choreography/SceneProgram ─► DMXComposer ─► OutputDriver (Art-Net) ─► node
 Internal clock ┘                 ▲                                         │
-MIDI controllers ─► MIDIRouter ──┘                                         └─► LatestMailbox ─► Stage preview
+Stream Deck, keyboard ───────────┘                                         └─► LatestMailbox ─► Stage preview
 ```
 
 - **One source of truth for light.** The preview decodes the same composed DMX universes that
   are sent on the wire, so what you see is what the fixtures receive.
-- **Engine never blocks.** UI receives only the latest frame (`LatestMailbox`); network and MIDI
-  run on their own queues.
+- **Engine never blocks.** UI receives only the latest frame (`LatestMailbox`); the network
+  runs on its own queue.
 - **Data is plain JSON** in `~/Library/Application Support/RAYS/`, written atomically.
 
 ## Modules
@@ -28,7 +28,7 @@ RaysCore         │            uses RaysOutput addresses (PortAddress, ArtNet.d
     ▲            │
 RaysControl      │
     ▲            ▼
-RaysEngine ◄─────┘            engine + config (Preferences embeds the MIDI map)
+RaysEngine ◄─────┘            engine + config (Preferences embeds the Stream Deck keys)
     ▲
 RaysApp  ◄── LinkBridge       SwiftUI app, executable "LightSystem"
 ```
@@ -38,10 +38,10 @@ RaysApp  ◄── LinkBridge       SwiftUI app, executable "LightSystem"
 | `RaysOutput` | Foundation | Art-Net packets, `ArtNetController`, Open DMX + serial port, `NodeRegistry`, UDP transport, direct-cable policy, `OutputActivity`, `LatestMailbox`, `OutputDriver` + registry |
 | `RaysTempo` | Foundation | `TempoSource`, `TempoSnapshot`, internal clock, downbeat alignment, tap tempo, `TempoSourceRegistry` |
 | `RaysCore` | RaysOutput | Fixtures, patch, profiles, Varytec rig, scenes, choreography, scene programs and editing, custom scenes, sequencer, DMX composer, stage geometry |
-| `RaysControl` | RaysCore | MIDI decoder, `ControlAction`, `MIDIRouter` (Learn, soft takeover, relative encoders), `XoneK2`, LED feedback, `ControllerProfile` |
+| `RaysControl` | RaysCore | Stream Deck MK.2: HID reports, key edges, the key layout (`StreamDeckKeys`) and key faces |
 | `RaysEngine` | all of the above | `LightEngine` (30 Hz), `OutputGate` (output safety rules), `ShowSession` (show decisions behind the controls, tested with fakes), `ConfigStore`, `Preferences`, `ShowSettings`, `DefaultsKey` |
 | `LinkBridge` | Ableton Link SDK | C API over Link's C++ session state |
-| `RaysApp` | everything, SwiftUI/AppKit/CoreMIDI | The macOS app: `Stage/`, `Editor/`, `Setup/`, `Live/`, `Services/`, `Theme/` |
+| `RaysApp` | everything, SwiftUI/AppKit | The macOS app: `Stage/`, `Editor/`, `Setup/`, `Live/`, `Services/`, `Theme/` |
 
 Cross-module helpers that are not public API use Swift's `package` access level.
 
@@ -50,7 +50,6 @@ Cross-module helpers that are not public API use Swift's `package` access level.
 | Extend | Where | Format |
 |---|---|---|
 | Fixtures | `Profiles/*.json` | `FixtureProfile` JSON, no code ([guide](adding-a-fixture.md)) |
-| Controllers | `Controllers/*.json` | `ControllerProfile` JSON ([guide](adding-a-controller.md)) |
 | Outputs | `OutputDriver` in `RaysOutput` | Swift: conform, then `OutputDriverRegistry.register` ([guide](adding-an-output.md)) |
 | Tempo | `TempoSource` in `RaysTempo` | Swift: conform, then `TempoSourceRegistry.register` |
 | Scenes | `SceneProgram` / `CustomScene` | JSON, editable in-app |
@@ -101,24 +100,17 @@ smoothing.
 
 ### Controllers
 
-Layouts are data: `Controllers/*.json` is bundled into `Resources/Controllers`, and
-`Application Support/RAYS/Controllers/*.json` is loaded on top (same id = user file wins).
-Invalid files appear in Setup like invalid fixture profiles.
-
-`MIDIService` connects K2 inputs (built-in `XoneK2` profiles), inputs whose name matches a loaded
-layout, and, only when the user enables Learn from all inputs, every other input. Each CoreMIDI
-connection carries a tag, so `MIDIRouter.handle(_:fromK2:profile:)` gets the layout of the port
-a message came from. LED feedback (`K2Feedback.leds(map:profile:state:)`) uses the same colour
-rules for every layout. The K2 layouts stay built into Swift so the app works without any
-resource files; `Controllers/xone-k2-*.json` are tested to match them.
+The Elgato Stream Deck MK.2 is the one hardware controller. `RaysControl` holds what can be
+tested without it: the HID reports (`StreamDeckMK2`), key edges, the layout the user arranges
+(`StreamDeckKeys`, saved in the preferences) and what each key shows (`StreamDeckFaces`).
+`StreamDeckService` in the app talks to the device over IOKit HID and calls the same actions of
+`AppModel` the screen and the keyboard use.
 
 ## Roadmap
 
 Contributions welcome on any of these. Open an issue to coordinate before large work.
 
 - [ ] English UI and String Catalog localization (it, en, then community languages)
-- [x] `ControllerProfile` JSON format and loader, Xone:K2 layouts as data
-- [x] Route non-K2 controllers from their `ControllerProfile` (MIDI ports, LED feedback, on-screen guide)
 - [x] `OutputDriver` protocol and registry (Art-Net)
 - [x] More drivers: Open DMX cable, driver choice in Setup
 - [x] `TempoSource` registry (internal clock, Ableton Link)

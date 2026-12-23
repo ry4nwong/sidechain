@@ -49,8 +49,8 @@ void ls_link_set_tempo(LSLink *link, double bpm);
 /// reports. On macOS that is the mach host clock in microseconds
 /// (`mach_absolute_time()` ticks times `numer / denom` of `mach_timebase_info`,
 /// divided by 1000; see ableton/platforms/darwin/Clock.hpp). Seconds on that
-/// clock (`ProcessInfo.systemUptime`, Core Audio and CoreMIDI host times converted
-/// to seconds) become microseconds by multiplying by 1 000 000.
+/// clock (`ProcessInfo.systemUptime`, Core Audio host times converted to seconds)
+/// become microseconds by multiplying by 1 000 000.
 /// Negative times are ignored.
 void ls_link_follow_beat_at(LSLink *link, double bpm, int beatInBar, int64_t hostTimeMicros);
 

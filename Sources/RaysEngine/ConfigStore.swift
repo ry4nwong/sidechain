@@ -287,25 +287,9 @@ public struct ConfigStore: Sendable {
     public var patchURL: URL { directory.appendingPathComponent("patch.json") }
     public var preferencesURL: URL { directory.appendingPathComponent("preferences.json") }
     public var profilesDirectory: URL { directory.appendingPathComponent("Profiles", isDirectory: true) }
-    public var controllersDirectory: URL { directory.appendingPathComponent("Controllers", isDirectory: true) }
-    public var midiURL: URL { directory.appendingPathComponent("midi.json") }
 
     /// False on a fresh machine: `launchPatch(library:)` then saves the starting rig, unconfirmed.
     public var hasSavedPatch: Bool { FileManager.default.fileExists(atPath: patchURL.path) }
-
-    public func loadMIDIMap() -> MIDIMap {
-        var issue: String?
-        return loadMIDIMap(issue: &issue)
-    }
-
-    /// Like `loadMIDIMap()`, but a `midi.json` that exists and cannot be decoded is first copied aside
-    /// (see `preserveUnreadable(_:)`), so the next save cannot silently destroy the learned mappings.
-    /// `issue` receives a user-facing message in that case.
-    public func loadMIDIMap(issue: inout String?) -> MIDIMap {
-        decodeKeepingUnreadable(MIDIMap.self, from: midiURL, issue: &issue) ?? MIDIMap()
-    }
-
-    public func saveMIDIMap(_ map: MIDIMap) throws { try write(map, to: midiURL) }
 
     public func loadPatch() throws -> Patch {
         guard FileManager.default.fileExists(atPath: patchURL.path) else { return .empty }

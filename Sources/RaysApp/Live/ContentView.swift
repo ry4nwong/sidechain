@@ -39,7 +39,6 @@ struct ContentView: View {
                 // its forms from re-rendering 30 times a second.
                 .environmentObject(model.controls)
                 .environmentObject(model.cable)
-                .environmentObject(model.midi)
         }
         .environmentObject(model.cable)
     }

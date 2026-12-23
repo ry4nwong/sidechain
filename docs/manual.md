@@ -162,8 +162,8 @@ selected in the Live window. In the EDM bank those are its three scenes of the s
 bank they are Amber, Pulse and Drop. Choose other pads in *Setup › Controller*, below the Listen settings
 (**Breakdown plays**, **Build plays**, **Drop plays**).
 
-- Turn it on with **AUTO** in the top bar of the Live window (or the switch in Setup, or a controller
-  button assigned to *Auto scenes* with Learn). The button shows the part it reads.
+- Turn it on with **AUTO** in the top bar of the Live window (or the switch in Setup, or the Auto key
+  of the Stream Deck). The button shows the part it reads.
 - The meter in Setup shows the true loudness of what plays, on a fixed scale: **100 %** is the loudest a
   track can be (0 dB), **0 %** is 30 dB below that. It is not compared with the rest of the track, so a
   threshold means the same in every track.
@@ -226,7 +226,7 @@ real unit does not turn, zoom or move by itself, whatever its manual says about 
 
 Breakdown, Build and Drop move between brighter and less bright and are never dark, also while one
 changes to another; only Drop 2 keeps the lights very low. All four read well on a single light that
-shows one color at a time, such as an LED rope. On a controller with six pads, the pads the EDM bank
+shows one color at a time, such as an LED rope. On the Stream Deck's six pads, the pads the EDM bank
 has no scene for play its nearest one: pads 1–2 Breakdown, pads 3 and 5 Build, pad 4 Drop 2, pad 6
 Drop.
 
@@ -323,17 +323,8 @@ Nothing is saved to a look until **Update look** or **Save as new look**. Names 
 
 ## Controllers
 
-Open **Setup → Controller**. The Stream Deck and the beat source come first; **MIDI controllers** is the
-last block.
-
-- **Akai APC40 mkII**: layout from Akai's published protocol.
-- **Other MIDI controllers**: any controller described in `Controllers/` gets its layout and on-screen
-  guide automatically. For anything else, press **Assign controls**, turn on *Listen to every MIDI input
-  for “Learn”*, press **Learn** next to an action and move the control. Learned controls always win over a
-  built-in layout. Faders use soft takeover: they act once they reach the value on screen.
-
-A controller layout is one JSON file: see [Add a controller](adding-a-controller.md). Choosing scenes,
-learning and plugging in a controller never turn the output on.
+Open **Setup → Controller**: the Stream Deck comes first, then the beat source and Auto. Choosing
+scenes and plugging in the Stream Deck never turn the output on.
 
 ### Elgato Stream Deck MK.2
 
@@ -389,8 +380,8 @@ Blackout always work.
 ## Where your data lives
 
 Everything is plain JSON in `~/Library/Application Support/RAYS/` (older versions used
-`Light System/`; RAYS moves it on first launch): `patch.json`, `preferences.json`, `midi.json`,
-`custom-scenes.json`, and your own `Profiles/` and `Controllers/`. Files are written atomically. A file
+`Light System/`; RAYS moves it on first launch): `patch.json`, `preferences.json`,
+`custom-scenes.json`, and your own `Profiles/`. Files are written atomically. A file
 that can't be read is kept aside as `<name>.unreadable.json` and reported in Setup, never overwritten.
 Setup shows the exact folder (*Data saved in …*).
 

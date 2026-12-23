@@ -7,7 +7,7 @@ import PackageDescription
 // Module layers (lower layers never import higher ones):
 //   RaysOutput, RaysTempo   Foundation-only leaves: Art-Net/UDP output, tempo maths
 //   RaysCore                fixtures, patch, scenes, choreography, sequencer (uses RaysOutput addresses)
-//   RaysControl             MIDI decoding, controller layouts, routing to actions
+//   RaysControl             Stream Deck: reports, key layout and key faces
 //   RaysEngine              30 Hz engine, persisted configuration
 //   RaysApp                 SwiftUI app (executable "LightSystem")
 

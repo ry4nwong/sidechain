@@ -299,7 +299,7 @@ final class LocalizationTests: XCTestCase {
             XCTAssertFalse(key.contains("six pads") || key.contains("six scenes"), "the pads follow the bank: \(key)")
         }
         for key in [
-            "EDM bank", "EDM preset · key %@", "the EDM bank",
+            "EDM preset · key %@", "the EDM bank",
             "Keys %@ play its scenes. Edit each pad with the pencil.",
             "Its pads and their edits will be removed. Your personal scenes stay.",
             "New bank: its pads start from the House or EDM scenes and you edit them as you like.",
@@ -308,10 +308,9 @@ final class LocalizationTests: XCTestCase {
             XCTAssertNotNil(it[key], "no Italian line for \(key)")
         }
         let sources = [
-            "Sources/RaysControl/MIDIMapping.swift", "Sources/RaysApp/Setup/ControllerSetup.swift",
-            "Sources/RaysApp/Live/ContentView.swift",
+            "Sources/RaysApp/Setup/ControllerSetup.swift", "Sources/RaysApp/Live/ContentView.swift",
             "Sources/RaysApp/Editor/SceneEditorView.swift", "Sources/RaysApp/Editor/SceneEditorSession.swift",
-            "Sources/RaysApp/Setup/AdvancedSetup.swift", "Controllers/xone-k2-live-v2.json",
+            "Sources/RaysApp/Setup/AdvancedSetup.swift",
         ]
         for path in sources {
             let text = try source(path)

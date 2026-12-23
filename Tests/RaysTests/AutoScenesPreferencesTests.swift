@@ -1,9 +1,8 @@
 import XCTest
 @testable import RaysCore
-@testable import RaysControl
 @testable import RaysEngine
 
-/// Auto in the saved files: its preference keys, and the MIDI action for Learn.
+/// Auto in the saved files: its preference keys.
 final class AutoScenesPreferencesTests: XCTestCase {
     private func keys(_ prefs: Preferences) throws -> [String: Any] {
         try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(prefs)) as? [String: Any])
@@ -194,55 +193,6 @@ final class AutoScenesPreferencesTests: XCTestCase {
         XCTAssertEqual(p.autoScenePads, AutoScenePads(quiet: .sunset, medium: .pulse, loud: .respiro))
         let one = try JSONDecoder().decode(AutoScenePads.self, from: Data(#"{"loud":"chase"}"#.utf8))
         XCTAssertEqual(one, AutoScenePads(quiet: .ambra, medium: .pulse, loud: .chase))
-    }
-
-    // MARK: MIDI
-
-    func testTheMIDIActionKeepsItsSavedNameAndIsAButton() {
-        XCTAssertEqual(ControlAction.autoScenes.rawValue, "autoScenes")
-        XCTAssertEqual(ControlAction(rawValue: "autoScenes"), .autoScenes)
-        XCTAssertFalse(ControlAction.autoScenes.isContinuous)
-        XCTAssertFalse(ControlAction.autoScenes.isMomentary)
-        XCTAssertNil(ControlAction.autoScenes.sceneIndex)
-        XCTAssertEqual(ControlAction.autoScenes.label, "Auto scenes")
-        XCTAssertEqual(ControlAction.autoScenes.setupGroup, .scenes)
-        XCTAssertTrue(ControlGroup.scenes.actions.contains(.autoScenes))
-    }
-
-    func testALearnedButtonTogglesAutoOncePerPress() {
-        var router = MIDIRouter()
-        let pad = MIDIControl(.note, channel: 0, number: 60)
-        router.learning = .autoScenes
-        XCTAssertEqual(router.handle(MIDIEvent(control: pad, value: 127, isNoteOn: true)), .learned(.autoScenes, pad))
-        XCTAssertEqual(router.handle(MIDIEvent(control: pad, value: 0, isNoteOn: false)), MIDIRouter.Result.none)
-        XCTAssertEqual(router.handle(MIDIEvent(control: pad, value: 127, isNoteOn: true)), .command(.toggleAutoScenes))
-        XCTAssertEqual(router.handle(MIDIEvent(control: pad, value: 0, isNoteOn: false)), MIDIRouter.Result.none, "release does nothing")
-        XCTAssertEqual(router.handle(MIDIEvent(control: pad, value: 127, isNoteOn: true)), .command(.toggleAutoScenes))
-    }
-
-    func testALearnedAutoButtonSurvivesTheMIDIFile() throws {
-        var map = MIDIMap()
-        map.bind(.autoScenes, to: MIDIControl(.cc, channel: 2, number: 14))
-        let back = try JSONDecoder().decode(MIDIMap.self, from: JSONEncoder().encode(map))
-        XCTAssertEqual(back, map)
-        XCTAssertEqual(back.control(for: .autoScenes), MIDIControl(.cc, channel: 2, number: 14))
-    }
-
-    func testAMIDIFileFromBeforeAutoStillDecodes() throws {
-        let old = #"""
-            {"bindings":[{"action":"blackout","control":{"kind":"note","channel":14,"number":27}}],"k2Preset":true,"k2Layout":"liveV2"}
-            """#
-        let map = try JSONDecoder().decode(MIDIMap.self, from: Data(old.utf8))
-        XCTAssertEqual(map.bindings.count, 1)
-        XCTAssertNil(map.control(for: .autoScenes))
-        XCTAssertEqual(try JSONDecoder().decode(MIDIMap.self, from: JSONEncoder().encode(map)), map)
-    }
-
-    func testTheAutoPadLightsGreenWhileAutoIsOn() {
-        var state = K2FeedbackState(scene: .ambra)
-        XCTAssertEqual(K2Feedback.color(.autoScenes, state), .off)
-        state.autoScenes = true
-        XCTAssertEqual(K2Feedback.color(.autoScenes, state), .green)
     }
 
     // MARK: Status words

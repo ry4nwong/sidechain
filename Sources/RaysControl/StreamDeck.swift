@@ -213,9 +213,9 @@ public enum StreamDeckAction: Equatable, Sendable {
     case stop
     case toggleBlackout
 
-    /// Behind an open scene editor nothing may replace the preview being edited: the same rule
-    /// as for MIDI controllers (`ShowSession.perform`), plus Play, which starts a scene. Auto may
-    /// be switched: the session starts no pad for it while the editor is open.
+    /// Behind an open scene editor nothing may replace the preview being edited, and Play, which
+    /// starts a scene, is held back too. Auto may be switched: the session starts no pad for it
+    /// while the editor is open.
     public var blockedWhileEditing: Bool {
         switch self {
         case .pad, .nextBank, .firstBeat, .playPause, .buildDrop(true): return true

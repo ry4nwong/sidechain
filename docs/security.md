@@ -19,14 +19,12 @@ defence is careful parsing and bounded state, not trust in the sender.
 
 ## Files
 
-- **Fixture profiles and controller layouts** are data only. They are decoded with
+- **Fixture profiles** are data only. They are decoded with
   `JSONDecoder` into fixed types, so a file can describe channels but never run code.
   `Patch.validate` and `DMXComposer` refuse a fixture whose footprint leaves the 512-slot
-  universe; segments are clamped to 0–63; MIDI channels and notes are clamped to their
-  ranges. There is no channel kind for strobe, macro or program channels: profiles map them
+  universe; segments are clamped to 0–63. There is no channel kind for strobe, macro or program channels: profiles map them
   to `ignore`, which is always 0, and blackout zeroes every slot, constants included.
-  `CommunityProfilesTests` and `CommunityControllersTests` validate every file in the
-  repository on each pull request.
+  `CommunityProfilesTests` validates every file in the repository on each pull request.
 - **Saved files** live in `~/Library/Application Support/RAYS/` and are written
   atomically. A damaged file is reported in the app and falls back to defaults; it never
   crashes the app.

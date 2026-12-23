@@ -15,4 +15,4 @@ body:
     validations: { required: true }
   - type: textarea
     id: setup
-    attributes: { label: Setup, description: "macOS version, Mac model, Art-Net node, fixtures, controller" }
+    attributes: { label: Setup, description: "macOS version, Mac model, DMX interface, fixtures, Stream Deck" }

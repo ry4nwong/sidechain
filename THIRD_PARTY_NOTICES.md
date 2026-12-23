@@ -39,7 +39,7 @@ under its MIT licence:
 - **Closed-source forks** that ship binaries need a commercial Link license from Ableton,
   or must build without Link.
 
-Product names (ENTTEC, Varytec, Allen & Heath Xone, Pioneer DJ, AlphaTheta rekordbox, Ableton, and the fixture brands
+Product names (ENTTEC, Varytec, Pioneer DJ, AlphaTheta rekordbox, Ableton, and the fixture brands
 in `Profiles/ofl/`) are trademarks of
 their owners and are used only to describe compatibility. RAYS is not affiliated with them.
 Manufacturer manuals are linked, never redistributed.

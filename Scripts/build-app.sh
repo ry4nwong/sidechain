@@ -40,13 +40,10 @@ BIN_DIR="$(swift build -c release ${ARCH_FLAGS[@]+"${ARCH_FLAGS[@]}"} --show-bin
 
 echo "==> Assembling the bundle"
 rm -rf "$APP"
-mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources/Licenses" "$APP/Contents/Resources/Profiles" \
-  "$APP/Contents/Resources/Controllers"
+mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources/Licenses" "$APP/Contents/Resources/Profiles"
 cp "$BIN_DIR/LightSystem" "$APP/Contents/MacOS/LightSystem"
 # Community fixture profiles (Profiles/**/*.json, subfolders kept), loaded at startup next to the built-in ones.
 /usr/bin/rsync -a --include='*/' --include='*.json' --exclude='*' "$ROOT/Profiles/" "$APP/Contents/Resources/Profiles/"
-# Controller layouts (Controllers/*.json), same loading rules.
-find "$ROOT/Controllers" -maxdepth 1 -name '*.json' -exec cp {} "$APP/Contents/Resources/Controllers/" \; 2>/dev/null || true
 
 # Translations (English is the source language in code; see Localization/README.md).
 # Every folder there is a shipped language: it is listed in CFBundleLocalizations below and in Setup.

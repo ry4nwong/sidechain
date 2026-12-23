@@ -9,7 +9,6 @@
 " · disconnected" = " · scollegato";
 " · muted" = " · silenziata";
 "%.1f beats per minute" = "%.1f battiti al minuto";
-"%@ %@ · ch. %@" = "%@ %@ · can. %@";
 "%@ (%@–%@) overlaps %@ (%@–%@) in universe %@." = "%@ (%@–%@) si sovrappone a %@ (%@–%@) nell'universo %@.";
 "%@ (copy %@)" = "%@ (copia %@)";
 "%@ bars" = "%@ battute";
@@ -26,7 +25,6 @@
 "%@ responds." = "%@ risponde.";
 "%@ stays unchanged underneath (100%%); you start from a kick in the center." = "%@ resta identica sotto (100%%); parti da una cassa al centro.";
 "%@ tracks · original underneath at %@." = "%@ tracce · originale sotto al %@.";
-"%@ · channel %@" = "%@ · canale %@";
 "%@ · disconnected" = "%@ · scollegato";
 "%@ · preview" = "%@ · anteprima";
 "%@. Steps only (and the step size if needed): everything else stays as it is." = "%@. Solo i passi (e il passo minimo se serve): tutto il resto resta com’è.";
@@ -34,7 +32,6 @@
 "%@: address %@ is outside 1–512." = "%@: indirizzo %@ fuori da 1–512.";
 "%@: attack %@, hold %@, release %@ beats. Floor and peak are kept." = "%@: attacco %@, tenuta %@, rilascio %@ battiti. Fondo e picco restano.";
 "%@: channels %@–%@ go past the 512 limit." = "%@: canali %@–%@ oltre il limite di 512.";
-"%@: move the fader to the value on screen" = "%@: porta il fader al valore sullo schermo";
 "%@: universe %@ is not available (allowed %@–%@)." = "%@: universo %@ non disponibile (ammessi %@–%@).";
 "%@: unknown profile “%@”. No data will be sent." = "%@: profilo sconosciuto «%@». Nessun dato verrà inviato.";
 ", hold" = ", tieni premuto";
@@ -60,7 +57,6 @@
 "Drag ≡ or use the arrows to reorder, − and + to resize. The lights keep running." = "Trascina ≡ o usa le frecce per riordinare, − e + per ridimensionare. Le luci continuano a funzionare.";
 "Edit layout" = "Modifica disposizione";
 "Edit the running scene" = "Modifica la scena in corso";
-"EDM bank" = "Banco EDM";
 "EDM preset · key %@" = "Preset EDM · tasto %@";
 "Half-time · 1 and 3" = "Half-time · colpi su 1 e 3";
 "Hide %@" = "Nascondi %@";
@@ -88,10 +84,8 @@
 "Search scenes and actions · ⌘K" = "Cerca scene e azioni · ⌘K";
 "Search scenes and actions" = "Cerca scene e azioni";
 "Selected lights" = "Luci selezionate";
-"Show" = "Show";
 "Show %@" = "Mostra %@";
 "Show panel: %@" = "Mostra pannello: %@";
-"Speed" = "Velocità";
 "Stage" = "Palco";
 "Tempo on the right" = "Tempo a destra";
 "Universe %@ · DMX %@" = "Universo %@ · DMX %@";
@@ -120,7 +114,6 @@
 "Attack %@, hold %@, release %@ beats; floor %@, peak %@" = "Attacco %@, tenuta %@, rilascio %@ battiti; fondo %@, picco %@";
 "Automatic" = "Automatico";
 "Automatic (first found)" = "Automatico (primo trovato)";
-"To assign a control: press “Learn”, then move it on the controller. Faders take over when they reach the value on screen." = "Per assegnare un controllo: premi «Impara», poi muovilo sul controller. I fader entrano in azione quando raggiungono il valore sullo schermo.";
 "Automatic reconnection" = "Riconnessione automatica";
 "Automatic rig: %@" = "Rig automatico: %@";
 "B · resume" = "B · riprendi";
@@ -159,10 +152,8 @@
 "Build → Drop (hold)" = "Build → Drop (tieni)";
 "Build → Drop follows the real tempo" = "Build → Drop segue il tempo reale";
 "Cancel" = "Annulla";
-"Cancel queued" = "Annulla coda";
 "Center" = "Centro";
 "Center color, %@" = "Colore centro, %@";
-"Center level" = "Livello centro";
 "Center TRI 380: Mode → DMX, CH Mode → 25CH, Address → 024" = "TRI 380 centro: Mode → DMX, CH Mode → 25CH, Address → 024";
 "Center warm white, %@" = "Bianco caldo centro, %@";
 "Center · TRI 380" = "Centro · TRI 380";
@@ -195,20 +186,16 @@
 "Colors" = "Colori";
 "Colors 1, 2 and 3 in turn" = "Colori 1, 2 e 3 a turno";
 "Colors and warm whites come from the same DMX values. The layout of the six center segments still has to be checked on the TRI 380." = "Colori e bianchi caldi derivano dagli stessi valori DMX. La disposizione dei sei segmenti centrali va verificata sulla TRI 380.";
-"Community layout, not verified on this controller. Learned controls take priority." = "Layout dalla comunità, non verificato su questo controller. I controlli appresi restano prioritari.";
 "Confirm model, mode and addresses in Setup" = "Conferma modello, modalità e indirizzi nella configurazione";
 "Confirm the lights in Setup" = "Conferma le luci in Configurazione";
 "Connect the Ethernet adapter and power on the ODE." = "Collega l’adattatore Ethernet e accendi l’ODE.";
 "Connect the Ethernet adapter." = "Collega l’adattatore Ethernet.";
 "Connect the Ethernet cable from the Mac to the ENTTEC and power on the ODE." = "Collega il cavo Ethernet dal Mac all’ENTTEC e accendi l’ODE.";
 "Connected" = "Collegato";
-"Connected · %@" = "Collegata · %@";
 "Connected · %@ peers" = "Collegato · %@ peer";
-"CoreMIDI unavailable (%@)." = "CoreMIDI non disponibile (%@).";
 "Could not prepare Ethernet: %@" = "Impossibile preparare Ethernet: %@";
 "Could not read patch.json: %@. The real patch stays empty." = "Impossibile leggere patch.json: %@. Il patch reale resta vuoto.";
 "Could not save preferences: %@" = "Impossibile salvare le preferenze: %@";
-"Could not save the MIDI map: %@" = "Impossibile salvare la mappa MIDI: %@";
 "Could not set the unreadable file aside: %@" = "Impossibile mettere da parte il file illeggibile: %@";
 "Create profile" = "Crea profilo";
 "Custom" = "Personale";
@@ -272,7 +259,6 @@
 "Fix the errors before saving." = "Correggi gli errori prima di salvare.";
 "Fixed value" = "Valore fisso";
 "Flash (hold)" = "Flash (tieni)";
-"Flash level" = "Livello Flash";
 "Flat" = "No";
 "Floor" = "Fondo";
 "Follow" = "Segui";
@@ -289,7 +275,6 @@
 "Glow · slow breath" = "Bagliore · respiro lento";
 "Green" = "Verde";
 "Grid" = "Griglia";
-"H: hold to build, release on the drop · M: Flash · P: blackout. Bottom-right knob: Energy; the one above: Flash level." = "H: tieni per caricare, rilascia sul drop · M: Flash · P: blackout. Manopola in basso a destra: Energia; quella sopra: livello Flash.";
 "Hit" = "Colpo";
 "hit" = "colpo";
 "Hit shape" = "Forma del colpo";
@@ -297,7 +282,6 @@
 "hold" = "tieni premuto";
 "Hold for the build, release on the drop. The musical grid stays locked to the tempo." = "Tieni per la salita, rilascia sul drop. La griglia musicale resta agganciata al tempo.";
 "hold · release" = "tieni · rilascia";
-"House bank" = "Banco House";
 "House bed · %@" = "Fondo House · %@";
 "House preset · key %@" = "Preset House · tasto %@";
 "House · offbeat groove" = "House · groove in levare";
@@ -331,18 +315,13 @@
 "L → R" = "Sx → Dx";
 "Label" = "Etichetta";
 "Laser · lights low" = "Laser · luci basse";
-"Latching Layers OFF · amber LED = preview or selection, green = live output, red = blackout. The bank on output and the selected bank can differ." = "Latching Layers OFF · LED ambra = anteprima o selezione, verde = uscita reale, rosso = blackout. Il banco in uscita e il banco selezionato possono essere diversi.";
 "late" = "ritarda";
 "Late %@" = "Ritardo %@";
 "Layout" = "Disposizione";
-"Layouts live in Controllers/ inside the app and in Application Support/RAYS/Controllers." = "I layout si trovano in Controllers/ dentro l’app e in Application Support/RAYS/Controllers.";
-"Learn" = "Impara";
-"Learn only · %@" = "Solo Impara · %@";
 "Leave the editor?" = "Uscire dall’editor?";
 "Leave without saving" = "Esci senza salvare";
 "Left" = "Sinistra";
 "left bottom" = "sinistra basso";
-"Left level" = "Livello sinistra";
 "left top" = "sinistra alto";
 "Left TRI 180: Mode → DMX, CH Mode → 08CH, Address → 008" = "TRI 180 sinistra: Mode → DMX, CH Mode → 08CH, Address → 008";
 "Left · TRI 180" = "Sinistra · TRI 180";
@@ -357,9 +336,7 @@
 "Lights on" = "Luci attive";
 "Lights on/off" = "Luci on/off";
 "Link only" = "Solo Link";
-"Listen to every MIDI input for “Learn”" = "Ascolta tutti gli ingressi MIDI per «Impara»";
 "LIVE" = "LIVE";
-"Live v2 follows the console's layout. Controls you assign with Learn take priority." = "Live v2 segue la disposizione della console. I controlli personalizzati con Impara restano prioritari.";
 "Load" = "Carica";
 "Long" = "Lungo";
 "Long 3+3+2 rhythm" = "Ritmo lungo 3+3+2";
@@ -370,10 +347,8 @@
 "Map channel by channel following the light's manual. “Fixed value” is for things like an open shutter; unused channels stay at 0." = "Mappa canale per canale secondo il manuale della luce. «Valore fisso» serve per es. otturatore aperto; i canali non usati restano a 0.";
 "Master brightness" = "Luminosità generale";
 "Master brightness, Left/Center/Right levels and COB white stay the final controls, as before." = "Luminosità generale, livelli Sinistra/Centro/Destra e Bianco COB restano i controlli finali, come prima.";
-"MIDI port unavailable (%@)." = "Porta MIDI non disponibile (%@).";
 "Music" = "Musica";
 "missing version" = "versione mancante";
-"Move a fader…" = "Muovi un fader…";
 "Move down" = "Sposta giù";
 "Move up" = "Sposta su";
 "Movement" = "Movimento";
@@ -398,7 +373,6 @@
 "Next bars" = "Battute successive";
 "No active IPv4 network found. Connect the Mac and the Art-Net node to the same router or switch." = "Nessuna rete IPv4 attiva trovata. Collega Mac e ODE MK3 allo stesso router/switch.";
 "No changes" = "Nessuna modifica";
-"No controller layouts loaded." = "Nessun layout controller caricato.";
 "No DMX interface selected" = "Nessun ENTTEC selezionato";
 "No ENTTEC node answered ArtPoll. Check power/PoE and the cable, and that the node and the Mac are on the same network (same router with DHCP)." = "Nessun ENTTEC ha risposto all'ArtPoll. Verifica alimentazione/PoE, cavo, e che ODE MK3 e Mac siano sulla stessa rete (stesso router con DHCP).";
 "No ENTTEC node found yet." = "Nessun ENTTEC trovato finora.";
@@ -415,14 +389,12 @@
 "No tracks: add one with “Add track”. Without tracks the original choreography underneath stays at %@." = "Nessuna traccia: aggiungine una con «Aggiungi traccia». Senza tracce la coreografia originale sotto resta al %@.";
 "No tracks: the original %@ choreography plays as always. To draw hits, choose how to start in the Rhythm panel." = "Nessuna traccia: suona la coreografia originale di %@, come sempre. Per disegnare i colpi scegli come iniziare nel pannello Ritmo.";
 "None" = "Nessuno";
-"None of the described controllers is connected: %@." = "Nessun controller collegato tra quelli descritti: %@.";
 "Not responding" = "Non risponde";
 "not responding" = "non risponde";
 "Not saved" = "Non salvato";
 "Not verified" = "Non verificato";
 "off" = "spento";
 "Off" = "Spento";
-"Off: RAYS listens only to the controllers described in Controllers/. On: every other MIDI input too, so you can assign functions with “Learn”." = "Spento: RAYS ascolta solo i controller descritti in Controllers/. Acceso: anche ogni altro ingresso MIDI, per assegnargli funzioni con «Impara».";
 "Offbeats (eighths)" = "In levare (ottavi)";
 "Offbeats, alternating sides" = "In levare, laterali alternate";
 "Offset in beats" = "Spostamento in battiti";
@@ -444,8 +416,6 @@
 "Order of the chase, alternation and spread. From center: symmetric positions together." = "Ordine di corsa, alternanza e sfalsamento. Dal centro: le posizioni simmetriche insieme.";
 "Original colors" = "Colori originali";
 "Original underneath %@" = "Originale sotto %@";
-"MIDI controllers" = "Controller MIDI";
-"Assign controls" = "Assegna controlli";
 "Output closed" = "Uscita chiusa";
 "Output off · preview only" = "Uscita spenta · solo anteprima";
 "Output on" = "Uscita attiva";
@@ -462,7 +432,6 @@
 "Prepare the direct cable to the ODE. macOS will ask for administrator permission." = "Prepara il cavo diretto all’ODE. macOS chiederà l’autorizzazione amministratore.";
 "Preparing…" = "Preparazione…";
 "Preset %@" = "Preset %@";
-"Press a button…" = "Premi un tasto…";
 "Preview" = "Anteprima";
 "PREVIEW" = "ANTEPRIMA";
 "Preview of the %@ lights, drawn as the real fixtures with their colours" = "Anteprima delle %@ luci, disegnate come le fixture reali con i loro colori";
@@ -495,7 +464,6 @@
 "Remembered across restarts. If the interface disconnects, output resumes automatically when it's back. Turn lights off also cancels the reconnection; Blackout stays dark." = "Ricorda la scelta anche alla riapertura. Se l’ENTTEC si scollega, riprende automaticamente quando torna disponibile. Spegni luci annulla anche la riconnessione; Blackout resta al buio.";
 "Remove" = "Rimuovi";
 "Remove %@" = "Rimuovi %@";
-"Remove assignment %@" = "Rimuovi assegnazione %@";
 "Remove the lights address (192.168.0.20)" = "Rimuovi indirizzo luci (192.168.0.20)";
 "Rename and label" = "Rinomina ed etichetta";
 "Rename, label, order, duplicate, delete (⌘Z undoes)" = "Rinomina, etichetta, ordine, duplica, elimina (⌘Z annulla)";
@@ -513,7 +481,6 @@
 "Rhythm of %@" = "Ritmo di %@";
 "Right" = "Destra";
 "right bottom" = "destra basso";
-"Right level" = "Livello destra";
 "right top" = "destra alto";
 "Right TRI 180: Mode → DMX, CH Mode → 08CH, Address → 016" = "TRI 180 destra: Mode → DMX, CH Mode → 08CH, Address → 016";
 "Right · TRI 180" = "Destra · TRI 180";
@@ -523,7 +490,6 @@
 "Rise in beats" = "Salita in battiti";
 "Rotates the steps by one %@ within the cycle. For finer shifts use Timing." = "Ruota i passi di un %@ sul ciclo. Per spostamenti più fini usa Tempo.";
 "Same colors on the lights" = "Stessi colori sulle luci";
-"Same layout as on screen: I–L = ¼× · ½× · 1× · 2×. N restarts from the first beat of the whole scene; O cancels only the queued launch. Learned controls take priority." = "Stessa disposizione sullo schermo: I–L = ¼× · ½× · 1× · 2×. N riparte dal primo beat dell’intera scena; O annulla solo il lancio in coda. I controlli appresi restano prioritari.";
 "Save" = "Salva";
 "Save changes" = "Salva modifiche";
 "Save scene" = "Salva scena";
@@ -537,7 +503,6 @@
 "Scene stopped" = "Scena ferma";
 "Scene white (COB)" = "Bianco della scena (COB)";
 "Scene's 1" = "1 della scena";
-"Scene's first beat" = "Primo beat della scena";
 "Scene's first beat · R\nRestart from the first step of the whole scene, even in multi-bar cycles. The BPM and the grid of other Link devices stay unchanged." = "Primo beat della scena · R\nRiparti dal primo passo dell’intera scena, anche nei cicli di più battute. Il BPM e la griglia degli altri dispositivi Link restano invariati.";
 "Scenes" = "Scene";
 "Scenes set the Left, Center and Right levels when they start." = "Le scene impostano i livelli Sinistra, Centro e Destra quando partono.";
@@ -564,7 +529,6 @@
 "Source" = "Sorgente";
 "Space" = "Spazio";
 "Space bar" = "Barra spaziatrice";
-"Speed %@" = "Velocità %@";
 "Spread" = "Sfalsa";
 "spread %@" = "sfalsa %@";
 "Spread, beats" = "Sfalsa, battiti";
@@ -682,7 +646,6 @@
 "With low Energy, weak steps are dimmed. Strong steps always reach the peak." = "Con Energia bassa i passi deboli si attenuano. I passi forti arrivano sempre al picco.";
 "with structure" = "con struttura";
 "with the original and the tracks above" = "con l’originale e le tracce sopra";
-"No MIDI controller connected" = "Nessun controller MIDI collegato";
 "Your changes to this preset will be removed. You can keep them first with Make a personal copy." = "Le modifiche di questo preset verranno rimosse. Puoi conservarle prima con Crea copia personale.";
 "Zones" = "Zone";
 "×1 is the natural speed; ×2 speeds up, ×½ and ×¼ slow down. Everything stays locked to the BPM." = "×1 è la velocità naturale; ×2 accelera, ×½ e ×¼ rallentano. Tutto resta agganciato al BPM.";

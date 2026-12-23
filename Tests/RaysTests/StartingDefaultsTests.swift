@@ -269,6 +269,14 @@ final class StartingDefaultsTests: XCTestCase {
         XCTAssertEqual(try keys(p.output), ["driverID"], "`sacn` and `dmxUSBPro` (the removed drivers) are not written back")
     }
 
+    func testFreshPreferencesStartLowButSavedValuesSurvive() throws {
+        XCTAssertEqual(Preferences().master, 0.25)
+        let saved = try preferences(#"{"master":0.1,"scene":"aurora"}"#)
+        XCTAssertEqual(saved.master, 0.1, accuracy: 1e-9)
+        XCTAssertEqual(saved.beatSource, Preferences().beatSource, "a value the file does not have is the default")
+        XCTAssertEqual(saved.beatSource, .audio)
+    }
+
     func testAMissingOrUnknownBeatSourceIsTheStartingOne() throws {
         XCTAssertEqual(try preferences(#"{"master":0.4}"#).beatSource, .audio)
         XCTAssertEqual(try preferences(#"{"beatSource":"something-new"}"#).beatSource, .audio)
