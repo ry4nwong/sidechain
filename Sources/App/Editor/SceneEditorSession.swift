@@ -57,7 +57,7 @@ final class SceneEditorSession: ObservableObject {
         onCancel: @escaping () -> Void,
         onDirtyChange: @escaping (Bool) -> Void = { _ in }
     ) {
-        let start = (initial ?? CustomScene()).sanitized
+        let start = (initial ?? CustomScene.simpleStart).sanitized
         self.initial = start
         isNew = initial == nil
         self.bank = start.presetSlot == nil ? nil : (bank ?? SceneBankInfo.builtIn.first { $0.id == start.presetBank })
@@ -269,6 +269,17 @@ final class SceneEditorSession: ObservableObject {
     func setBaseLevel(_ value: Double) {
         edit("baseLevel") { scene in scene.program?.baseLevel = min(1, max(0, value.isFinite ? value : 0)) }
     }
+
+    // MARK: Simple editor
+
+    /// A ready-made rhythm. A scene that is not simple becomes one: its tracks are replaced (one undo step).
+    func setRhythm(_ rhythm: SceneRhythm) { edit(nil) { $0.setRhythm(rhythm) } }
+
+    /// A feel. A scene that is not simple becomes one: its tracks are replaced (one undo step).
+    func setFeel(_ feel: SceneFeel) { edit(nil) { $0.setFeel(feel) } }
+
+    /// A click on a step of the simple editor's bar: full hit, soft hit, off.
+    func cycleSimpleStep(_ index: Int) { edit(nil) { $0.cycleSimpleStep(index) } }
 
     // MARK: Track operations
 
