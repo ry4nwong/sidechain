@@ -35,44 +35,31 @@ struct TempoPanel: View {
                     }
                 }
 
-                HStack(spacing: 8) {
-                    Button {
-                        model.nudgeTempo(-1)
-                    } label: {
-                        Image(systemName: "minus").frame(width: 30, height: 22)
+                // Tap and the two nudges set the tempo of Link: with Listen or rekordbox the music sets it.
+                if model.prefs.beatSource == .link {
+                    HStack(spacing: 8) {
+                        Button {
+                            model.nudgeTempo(-1)
+                        } label: {
+                            Image(systemName: "minus").frame(width: 30, height: 22)
+                        }
+                        .accessibilityLabel("Decrease tempo")
+                        Button {
+                            model.tap()
+                        } label: {
+                            Text("TAP").font(.system(size: 14, weight: .semibold)).tracking(2).frame(maxWidth: .infinity, minHeight: 22)
+                        }
+                        .accessibilityLabel("Tap tempo")
+                        Button {
+                            model.nudgeTempo(1)
+                        } label: {
+                            Image(systemName: "plus").frame(width: 30, height: 22)
+                        }
+                        .accessibilityLabel("Increase tempo")
                     }
-                    .accessibilityLabel("Decrease tempo")
-                    Button {
-                        model.tap()
-                    } label: {
-                        Text("TAP").font(.system(size: 14, weight: .semibold)).tracking(2).frame(maxWidth: .infinity, minHeight: 22)
-                    }
-                    .accessibilityLabel("Tap tempo")
-                    Button {
-                        model.nudgeTempo(1)
-                    } label: {
-                        Image(systemName: "plus").frame(width: 30, height: 22)
-                    }
-                    .accessibilityLabel("Increase tempo")
+                    .buttonStyle(.bordered)
+                    .controlSize(.large)
                 }
-                .buttonStyle(.bordered)
-                .controlSize(.large)
-
-                Spacer(minLength: 0)
-                SectionLabel("Movement speed")
-                SegmentedChoice(
-                    options: Subdivision.rateOrder,
-                    selection: Binding(
-                        get: { live.snapshot.movementLocked ? .one : model.prefs.subdivision }, set: { model.setSubdivision($0) }),
-                    label: \.label
-                )
-                .disabled(live.snapshot.movementLocked)
-                .accessibilityLabel("Movement speed relative to the tempo")
-                .help("×1 is the natural speed; ×2 speeds up, ×½ and ×¼ slow down. Everything stays locked to the BPM.")
-                Text(
-                    live.snapshot.movementLocked
-                        ? String(localized: "Build → Drop follows the real tempo") : String(localized: "relative to the tempo")
-                ).font(.system(size: 11)).foregroundStyle(Theme.tertiary)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
