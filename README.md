@@ -8,8 +8,9 @@
 <h3 align="center">Lights that follow the DJ's beat, on a Mac.</h3>
 
 A fork of [RAYS](https://github.com/gasparoff/rays) by Manuel Gasparini, trimmed and extended for a
-DJ playing bass music from rekordbox on a laptop, with a small laser and an LED rope. It has gone its
-own way and is not kept in step with the original project.
+DJ playing bass music from rekordbox on a laptop. It drives any DMX light that has a profile; it is
+built and tried on a small laser and an LED rope. It has gone its own way and is not kept in step
+with the original project.
 
 ## The setup it is built for
 
