@@ -21,6 +21,8 @@ struct TopBar: View {
         HStack(spacing: 10) {
             Wordmark()
                 .frame(width: 150, height: 32)
+                // A little in from the edge of the window.
+                .padding(.leading, 8)
             // Between the wordmark and Blackout, which stay: the window's controls, or in Layout mode
             // the layout's.
             ZStack {
