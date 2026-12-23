@@ -104,7 +104,7 @@ private struct StageTargetOverlay: View, Equatable {
 
     var body: some View {
         GeometryReader { geo in
-            let layout = StageLayout(size: geo.size, specs: rig.map(\.spec))
+            let layout = StageLayout.tidy(size: geo.size, specs: rig.map(\.spec))
             Canvas { ctx, _ in
                 guard let target else { return }
                 draw(&ctx, layout: layout, target: target)
