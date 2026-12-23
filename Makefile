@@ -14,7 +14,7 @@ coverage: ## Run the tests with code coverage and print line coverage per module
 	swift test --parallel --enable-code-coverage
 	Scripts/coverage-summary.sh
 
-build: ## Build dist/RAYS.app
+build: ## Build dist/Sidechain.app
 	Scripts/build-app.sh
 
 lint: ## Lint Swift sources with swift-format

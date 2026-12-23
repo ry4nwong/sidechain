@@ -1,8 +1,9 @@
 # Notes for AI coding agents
 
-This is a personal fork of RAYS for one setup (rekordbox 7.2.18, a laser and an LED rope on an Open DMX
-cable, a Bluetooth light, a Stream Deck). [README.md](README.md) says what it does and what was removed
-from the original project. This file is the rules for coding agents (Claude Code, Codex, Copilot…)
+Sidechain runs a DJ's lights from rekordbox 7.2.18 (a laser and an LED rope on an Open DMX cable, a
+Bluetooth light, a Stream Deck). It began as a fork of RAYS by Manuel Gasparini and was called RAYS
+until December 2026. [README.md](README.md) says what it does and what was removed from the original
+project. This file is the rules for coding agents (Claude Code, Codex, Copilot…)
 working in this repository.
 
 ## Build and test
@@ -11,20 +12,20 @@ working in this repository.
 make bootstrap   # once: Ableton Link submodule
 make test        # must pass before every commit
 make lint        # swift-format, on files you touched
-make build       # dist/RAYS.app (Scripts/build-app.sh; RAYS_ARCH=x86_64 for an Intel Mac)
+make build       # dist/Sidechain.app (Scripts/build-app.sh; SIDECHAIN_ARCH=x86_64 for an Intel Mac)
 ```
 
-The library modules build and test without hardware. `LinkBridgeTests` fail when RAYS or another
+The library modules build and test without hardware. `LinkBridgeTests` fail when Sidechain or another
 Ableton Link app is open on the Mac: rerun the suite with it closed before calling that a failure.
 
 ## Layout
 
 | Path | Rule |
 |---|---|
-| `Sources/RaysOutput`, `Sources/RaysTempo` | Foundation only. No imports of other RAYS modules. |
-| `Sources/RaysCore` | Foundation + RaysOutput. Pure, deterministic, fully unit-tested. |
-| `Sources/RaysControl`, `Sources/RaysEngine` | No SwiftUI/AppKit. |
-| `Sources/RaysApp` | The only place for SwiftUI, AppKit, Core Audio, CoreBluetooth and the Mach calls that read rekordbox. No test target: put logic in a library module and test it there. |
+| `Sources/Output`, `Sources/Tempo` | Foundation only. No imports of other Sidechain modules. |
+| `Sources/Core` | Foundation + SidechainOutput. Pure, deterministic, fully unit-tested. |
+| `Sources/Control`, `Sources/Engine` | No SwiftUI/AppKit. |
+| `Sources/App` | The only place for SwiftUI, AppKit, Core Audio, CoreBluetooth and the Mach calls that read rekordbox. No test target: put logic in a library module and test it there. |
 | `Profiles/*.json` | Data only. Validated by `CommunityProfilesTests`. |
 | `Vendor/link` | Ableton Link submodule. Never edit. |
 | `docs/plans/` | Working notes. Untracked: never commit anything in it. |
@@ -44,7 +45,7 @@ Ableton Link app is open on the Mac: rerun the suite with it closed before calli
 
 ## Git and GitHub
 
-- Push and open pull requests only on `origin` (`ry4nwong/rays`). Never push to, or open a pull request against, `upstream`.
+- Push and open pull requests only on `origin` (`ry4nwong/sidechain`). Never push to, or open a pull request against, `upstream`.
 - GitHub checks are manual-only: run `make test` and lint locally before pushing. Do not push tags.
 - No attribution lines in commits or pull requests.
 - Merge only when the owner says so.

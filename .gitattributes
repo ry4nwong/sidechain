@@ -3,7 +3,7 @@
 *.icns binary
 *.pdf binary
 
-# Keep GitHub's language stats about RAYS, not vendored SDKs
+# Keep GitHub's language stats about Sidechain, not vendored SDKs
 Vendor/** linguist-vendored
 docs/** linguist-documentation
 Profiles/*.json linguist-detectable=false

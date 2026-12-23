@@ -1,4 +1,4 @@
-# Contributing to RAYS
+# Contributing to Sidechain
 
 This is a fork of [RAYS](https://github.com/gasparoff/rays) that has gone its own way (see the
 [README](README.md) for what it keeps and what it dropped). Contributions of every size are welcome:
@@ -16,38 +16,38 @@ a fixture profile, a bug report, a scene idea.
 ## Development setup
 
 ```sh
-git clone --recursive https://github.com/ry4nwong/rays.git
-cd rays
+git clone --recursive https://github.com/ry4nwong/sidechain.git
+cd sidechain
 make bootstrap   # Ableton Link submodule
 make test
-make build       # dist/RAYS.app
+make build       # dist/Sidechain.app
 ```
 
 `make help` lists every task (`lint`, `format`, `clean`). Big design choices are recorded in
 [docs/adr](docs/adr/README.md): read them before proposing to change one.
 
 Requirements: macOS 14+, Xcode 16 or a Swift 6 toolchain.
-You don't need any lighting hardware to work on most of the code: the `Rays*` library modules are
+You don't need any lighting hardware to work on most of the code: the `Sidechain*` library modules are
 Foundation-only and fully covered by unit tests, and the app's stage preview works offline.
 
 ## Ground rules for code
 
-- **Keep the library modules Foundation-only.** No SwiftUI or AppKit in `RaysOutput`,
-  `RaysTempo`, `RaysCore`, `RaysControl` or `RaysEngine`. Anything that can be tested without
-  hardware belongs there, not in `RaysApp`. Lower layers never import higher ones (see
+- **Keep the library modules Foundation-only.** No SwiftUI or AppKit in `SidechainOutput`,
+  `SidechainTempo`, `SidechainCore`, `SidechainControl` or `SidechainEngine`. Anything that can be tested without
+  hardware belongs there, not in `SidechainApp`. Lower layers never import higher ones (see
   [architecture](docs/architecture.md#modules)).
 - **Formatting:** `.swift-format` describes the house style. Run
   `swift format lint --configuration .swift-format <files you touched>`; don't reformat files you
   didn't change.
-- **Every behavior change comes with a test** in `Tests/RaysTests`.
+- **Every behavior change comes with a test** in `Tests/SidechainTests`.
 - **Never break saved user data.** Scene, patch and preference files in
-  `~/Library/Application Support/RAYS/` must keep loading. If you change a `Codable`
+  `~/Library/Application Support/Sidechain/` must keep loading. If you change a `Codable`
   type, add a compatibility test with an old JSON sample.
 - **Safety first.** Never enable fixtures' internal strobe/macro channels by default. Blackout
   must always win. Output must never turn on as a side effect of editing.
 - **Realtime path stays lean.** The engine runs at 30 Hz on a serial queue: no allocations in
   hot loops you can avoid, no blocking I/O, no UI work.
-- **No data races.** The library modules (everything except `RaysApp` and `LinkBridge`) build
+- **No data races.** The library modules (everything except `SidechainApp` and `LinkBridge`) build
   with complete strict concurrency checking, and any compiler warning from them is a failure.
   Make new value types `Sendable` and closures that cross queues `@Sendable`. Use
   `@unchecked Sendable` only for a class whose state is owned by one serial queue or guarded by

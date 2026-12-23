@@ -1,6 +1,6 @@
 cff-version: 1.2.0
 message: "If you use this software in a project, show or publication, please credit it as below."
-title: "RAYS (rekordbox fork): beat-synced DMX lighting for DJs"
+title: "Sidechain: beat-synced DMX lighting for DJs"
 type: software
 authors:
   - family-names: Wong
@@ -10,5 +10,5 @@ authors:
     given-names: Manuel
     alias: gasparoff
 license: MIT
-repository-code: "https://github.com/ry4nwong/rays"
+repository-code: "https://github.com/ry4nwong/sidechain"
 keywords: [dmx, lighting, laser, rekordbox, ableton-link, stream-deck, macos, swift]

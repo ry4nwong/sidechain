@@ -3,12 +3,12 @@
 **Status:** Proposed, 2026-11-23
 
 ## Context
-RAYS was built around one reference rig (two TRI 180 on the sides, one TRI 380 in the centre), and that
+Sidechain was built around one reference rig (two TRI 180 on the sides, one TRI 380 in the centre), and that
 shape is hard-wired through the core:
 
-- `FixtureRole` (`RaysCore/Fixtures.swift`) is a closed enum `left, center, right`. `Patch.roles(library:)`
+- `FixtureRole` (`Core/Fixtures.swift`) is a closed enum `left, center, right`. `Patch.roles(library:)`
   guesses a role when the patch has none: 6+ RGB segments means centre, otherwise by position.
-- `RigFrame` (`RaysCore/Choreography.swift`) has three stored `RoleFrame`s, with
+- `RigFrame` (`Core/Choreography.swift`) has three stored `RoleFrame`s, with
   `centerSegments = 6` and `centerCOBs = 3`; sides are always 1 RGB + 1 COB. Every choreography in
   `Choreography` writes those three fields directly.
 - `SceneLook` orders emitters left to right with static tables (`rgbX`, `cobX`) that name `.left`,
@@ -31,7 +31,7 @@ Replace the three fixed roles with an ordered list of **groups**. A group is a n
 with its own segment and COB counts. Choreographies render into a frame of groups; the composer keeps
 mapping a group's frame onto each fixture's profile with the existing resampling.
 
-### Data model (RaysCore)
+### Data model (SidechainCore)
 ```swift
 public struct RigGroupID: Hashable, Codable, Sendable { public var rawValue: String }  // "left", "g-3F2A…"
 public enum FixtureShape: String, Codable, Sendable {
@@ -151,7 +151,7 @@ what it needs:
   in the preview opens direct commands (colour, intensity, flash, solo, mute).
 - **Views share one model.** `RigLayout` + `Patch` + `EngineSnapshot` (fixture visuals with group id and
   position) are everything a view needs, so new views (a compact live view, a large canvas, a scene
-  miniature) can be added without touching RaysCore. The preview stays a decoder of the real DMX bytes
+  miniature) can be added without touching SidechainCore. The preview stays a decoder of the real DMX bytes
   (ADR 0004).
 
 ## Incremental plan
@@ -182,7 +182,7 @@ it (steps 7–8).
    First user-visible change.
 8. **Per-group faders and direct commands (UI).** N faders generated from the groups, MIDI learn per
    group, selection on the canvas for colour, intensity, flash, solo and mute.
-9. **Cleanup.** Deprecate `FixtureRole` in public API once nothing in RaysCore uses it; stop writing the
+9. **Cleanup.** Deprecate `FixtureRole` in public API once nothing in SidechainCore uses it; stop writing the
    old keys after one release.
 
 ## Alternatives considered
@@ -199,7 +199,7 @@ it (steps 7–8).
   on top of groups.
 
 ## Consequences
-- RAYS works with any combination of profiles without pretending to be the reference rig; the classic
+- Sidechain works with any combination of profiles without pretending to be the reference rig; the classic
   layout keeps today's shows byte-identical.
 - More surface to test: choreographies must be checked for several layouts, not one.
 - Old files keep opening; files saved with a non-classic layout do not open in older versions (they are

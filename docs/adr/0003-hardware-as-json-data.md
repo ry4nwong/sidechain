@@ -12,5 +12,5 @@ loaded from the user's Application Support folder. A test suite validates every 
 
 ## Consequences
 - A first contribution is one JSON file and one PR, checked by CI before review.
-- The engine only understands a small, safe set of channel kinds; fixture features RAYS cannot drive are mapped to `ignore`.
+- The engine only understands a small, safe set of channel kinds; fixture features Sidechain cannot drive are mapped to `ignore`.
 - Profiles not tested on real hardware are marked `isVerified: false` and shown as such.

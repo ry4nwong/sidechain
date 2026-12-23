@@ -1,11 +1,15 @@
 <p align="center">
+  <img src="Assets/sidechain-logo.png" alt="" width="96">
+</p>
+
+<p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="Assets/RAYS-wordmark-white.svg">
-    <img src="Assets/RAYS-wordmark-black.svg" alt="RAYS" width="320">
+    <source media="(prefers-color-scheme: dark)" srcset="Assets/sidechain-wordmark-white.png">
+    <img src="Assets/sidechain-wordmark-black.png" alt="Sidechain" width="360">
   </picture>
 </p>
 
-<h3 align="center">Lights that follow the DJ's beat, on a Mac.</h3>
+<h3 align="center">Your lights, sidechained to the track.</h3>
 
 A fork of [RAYS](https://github.com/gasparoff/rays) by Manuel Gasparini, trimmed and extended for a
 DJ playing bass music from rekordbox on a laptop. It drives any DMX light that has a profile; it is
@@ -25,12 +29,12 @@ with the original project.
 
 ## What it does
 
-- **Follows rekordbox exactly.** With **rekordbox** as the beat source, RAYS reads which track is on
+- **Follows rekordbox exactly.** With **rekordbox** as the beat source, Sidechain reads which track is on
   the master deck, its tempo and where the playhead is, and takes the beat grid from rekordbox's
   analysis files. Tempo, beat and beat 1 of the bar are rekordbox's own: nothing is listened to or
   guessed. All four decks are read. Setup and
   limits: [docs/rekordbox.md](docs/rekordbox.md).
-- **Knows the drop before it plays.** From the bass and the mids of every bar of the track, RAYS
+- **Knows the drop before it plays.** From the bass and the mids of every bar of the track, Sidechain
   names each bar Breakdown, Build or Drop. With **Auto** on, the scene changes exactly on the bar.
   A fakeout that keeps a low rumble before the drop stays Build. The two lines that decide what
   counts as a drop can be dragged on a bar-by-bar picture of the loaded track.
@@ -53,18 +57,18 @@ The user guide is [docs/manual.md](docs/manual.md).
 Requirements: macOS 14+, Xcode 16 or a Swift 6 toolchain.
 
 ```sh
-git clone --recursive git@github.com:ry4nwong/rays.git
-cd rays
+git clone --recursive git@github.com:ry4nwong/sidechain.git
+cd sidechain
 make bootstrap   # Ableton Link submodule
 make test        # about 1,240 tests, no hardware needed
-make build       # builds dist/RAYS.app for this Mac
-open dist/RAYS.app
+make build       # builds dist/Sidechain.app for this Mac
+open dist/Sidechain.app
 ```
 
 For an Intel Mac from an Apple silicon one:
 
 ```sh
-RAYS_ARCH=x86_64 LIGHT_SYSTEM_DIST="$PWD/dist-intel" Scripts/build-app.sh
+SIDECHAIN_ARCH=x86_64 SIDECHAIN_DIST="$PWD/dist-intel" Scripts/build-app.sh
 ```
 
 The app is signed ad hoc: open it the first time with right-click › Open. For the rekordbox beat
@@ -102,12 +106,12 @@ app target is unit-tested without hardware.
 
 | Module | What lives there |
 |---|---|
-| `Sources/RaysOutput` | The Open DMX cable's driver, the Bluetooth light's protocol, the `OutputDriver` protocol. |
-| `Sources/RaysTempo` | The timeline's types, tap tempo, Listen's beat and loudness analysis, and rekordbox: its analysis files, the rule that names the bars, and the follower. |
-| `Sources/RaysCore` | Fixtures, patch, profiles, scenes, the EDM bank and its looks, laser looks, sequencer, DMX composer, stage geometry. |
-| `Sources/RaysControl` | The Stream Deck: its reports, the key layout and what each key shows. |
-| `Sources/RaysEngine` | The 30 Hz `LightEngine`, the show session, Auto, and the JSON config store. |
-| `Sources/RaysApp` | The SwiftUI macOS app: windows, Setup, and the services that touch the system (audio, Bluetooth, rekordbox's memory, the Stream Deck). |
+| `Sources/Output` | The Open DMX cable's driver, the Bluetooth light's protocol, the `OutputDriver` protocol. |
+| `Sources/Tempo` | The timeline's types, tap tempo, Listen's beat and loudness analysis, and rekordbox: its analysis files, the rule that names the bars, and the follower. |
+| `Sources/Core` | Fixtures, patch, profiles, scenes, the EDM bank and its looks, laser looks, sequencer, DMX composer, stage geometry. |
+| `Sources/Control` | The Stream Deck: its reports, the key layout and what each key shows. |
+| `Sources/Engine` | The 30 Hz `LightEngine`, the show session, Auto, and the JSON config store. |
+| `Sources/App` | The SwiftUI macOS app: windows, Setup, and the services that touch the system (audio, Bluetooth, rekordbox's memory, the Stream Deck). |
 | `Profiles/` | Fixture profiles (JSON), bundled into the app. |
 
 More in [docs/architecture.md](docs/architecture.md) and the [design decisions](docs/adr/README.md).
@@ -131,7 +135,7 @@ Listen, a removed output as the Open DMX cable with the lights switched off.
 
 ## Safety
 
-RAYS can drive strobes, high-power blinders and a laser. Built-in scenes never trigger fixtures'
+Sidechain can drive strobes, high-power blinders and a laser. Built-in scenes never trigger fixtures'
 internal strobe or sound programs, and Esc always means blackout. Never aim the laser at people.
 
 ## Credits and license

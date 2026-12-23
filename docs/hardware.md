@@ -15,7 +15,7 @@ There is one output, the Open DMX cable. Its device and universe are in Setup �
 
 **Open DMX cables.** An Open DMX cable has no microcontroller: the
 computer generates the DMX signal itself (250 kbaud, 8N2, a break of at least 88 µs and a
-mark-after-break before every frame, refreshed continuously). RAYS does this through macOS's
+mark-after-break before every frame, refreshed continuously). Sidechain does this through macOS's
 built-in FTDI serial driver: the baud rate is set with `IOSSIOSPEED`, the break with
 `TIOCSBRK`/`TIOCCBRK`, then the start code and 512 slots are written, one frame for each engine
 frame (30 a second; a full frame takes 22.6 ms on the wire, so about 38 a second is the limit).
@@ -27,11 +27,11 @@ What is and isn't known:
 - The break and the mark-after-break are never shorter than 176 µs and 12 µs. How much longer
   they are depends on user-space scheduling and on the USB round trip to the cable (about a
   millisecond each); the FTDI latency timer can only be tuned through FTDI's proprietary D2XX
-  library, which RAYS does not use. Long breaks are legal, but if the built-in driver handles
+  library, which Sidechain does not use. Long breaks are legal, but if the built-in driver handles
   them badly the result is flicker, dropped channels or no output at all.
-- The cable has no memory, so RAYS keeps the line alive: from the first time the output is
-  turned on, the last frame is sent again about 26 times a second for as long as RAYS is open
-  (a black frame while the output is off). Before that first time, when RAYS quits or the Mac
+- The cable has no memory, so Sidechain keeps the line alive: from the first time the output is
+  turned on, the last frame is sent again about 26 times a second for as long as Sidechain is open
+  (a black frame while the output is off). Before that first time, when Sidechain quits or the Mac
   sleeps, and after the cable was unplugged, the line is silent until the output is on again.
   A fixture without DMX does what it is set to do: hold the last frame, go dark, or run its own
   programme. Check that setting, above all on lasers.

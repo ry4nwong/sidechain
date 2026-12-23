@@ -1,6 +1,6 @@
 # Third-party notices
 
-RAYS's own source code is MIT-licensed (see `LICENSE`). It builds on these projects,
+Sidechain's own source code is MIT-licensed (see `LICENSE`). It builds on these projects,
 which are **not** committed to this repository and keep their own licenses:
 
 | Component | Used for | License | How it gets here |
@@ -8,7 +8,7 @@ which are **not** committed to this repository and keep their own licenses:
 | [Ableton Link](https://github.com/Ableton/link) | Tempo/phase sync with DJ software and apps | GPLv2+ (commercial license available from Ableton) | git submodule `Vendor/link` |
 | [ASIO standalone](https://think-async.com/Asio/) | Networking inside Link | Boost Software License 1.0 | Link's own submodule |
 | [Open Fixture Library](https://github.com/OpenLightingProject/open-fixture-library) | Channel maps of the fixture profiles in `Profiles/ofl/` (converted by `Scripts/import-ofl.py`) | MIT, Copyright (c) 2017 Florian & Felix Edelmann and contributors | converted data committed in `Profiles/ofl/`; each profile names its OFL fixture and commit |
-| [rkbx_link](https://github.com/grufkork/rkbx_link) | The rekordbox beat source: where rekordbox 7.2.18 for macOS keeps the master deck, tempo, playback position and track in memory (its `data/offsets-macos`), and the way of following those locations | GPL-3.0 | no code of the project is included; the memory locations are numbers in `Sources/RaysTempo/RekordboxTypes.swift` |
+| [rkbx_link](https://github.com/grufkork/rkbx_link) | The rekordbox beat source: where rekordbox 7.2.18 for macOS keeps the master deck, tempo, playback position and track in memory (its `data/offsets-macos`), and the way of following those locations | GPL-3.0 | no code of the project is included; the memory locations are numbers in `Sources/Tempo/RekordboxTypes.swift` |
 | Deep Symmetry's [DJ Link Ecosystem Analysis](https://djl-analysis.deepsymmetry.org/) (analysis files, "ANLZ") | The rekordbox beat source: documentation used to read the beat grid and the waveform out of rekordbox's analysis files | documentation, © Deep Symmetry, LLC | no code and no text included; read as a reference |
 
 ### Open Fixture Library licence
@@ -32,7 +32,7 @@ under its MIT licence:
 ## What this means for you
 
 - **Using, studying, modifying the source:** MIT, no strings attached.
-- **Distributing a built `RAYS.app`:** because the app statically includes Ableton Link,
+- **Distributing a built `Sidechain.app`:** because the app statically includes Ableton Link,
   the distributed binary as a whole is under **GPLv2+**. That is compatible with MIT: you
   must ship the license texts (the build script copies them into `Contents/Resources/Licenses`)
   and offer the corresponding source, which this public repository already does.
@@ -41,5 +41,5 @@ under its MIT licence:
 
 Product names (ENTTEC, Varytec, Pioneer DJ, AlphaTheta rekordbox, Ableton, and the fixture brands
 in `Profiles/ofl/`) are trademarks of
-their owners and are used only to describe compatibility. RAYS is not affiliated with them.
+their owners and are used only to describe compatibility. Sidechain is not affiliated with them.
 Manufacturer manuals are linked, never redistributed.

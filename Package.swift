@@ -1,26 +1,27 @@
 // swift-tools-version:5.10
 import PackageDescription
 
-// RAYS — native macOS (SwiftUI) lighting console for DMX lights on a USB (Open DMX) cable,
+// Sidechain — native macOS (SwiftUI) lighting console for DMX lights on a USB (Open DMX) cable,
 // synchronised with Ableton Link (official SDK, GPLv2+, see README).
 //
 // Module layers (lower layers never import higher ones):
-//   RaysOutput, RaysTempo   Foundation-only leaves: DMX output, tempo maths
-//   RaysCore                fixtures, patch, scenes, choreography, sequencer (uses RaysOutput addresses)
-//   RaysControl             Stream Deck: reports, key layout and key faces
-//   RaysEngine              30 Hz engine, persisted configuration
-//   RaysApp                 SwiftUI app (executable "LightSystem")
+//   SidechainOutput, SidechainTempo   Foundation-only leaves: DMX output, tempo maths
+//   SidechainCore                     fixtures, patch, scenes, choreography, sequencer (uses SidechainOutput addresses)
+//   SidechainControl                  Stream Deck: reports, key layout and key faces
+//   SidechainEngine                   30 Hz engine, persisted configuration
+//   SidechainApp                      SwiftUI app (executable "Sidechain")
+// Their sources are in Sources/Output, Tempo, Core, Control, Engine and App.
 
 // Complete data-race checking for the library modules. CI fails on any compiler warning from
 // these targets (see .github/workflows/ci.yml), so a concurrency diagnostic cannot slip in.
 let strictConcurrency: [SwiftSetting] = [.enableExperimentalFeature("StrictConcurrency")]
 
 let package = Package(
-    name: "LightSystem",
+    name: "Sidechain",
     platforms: [.macOS(.v14)],
     products: [
-        .executable(name: "LightSystem", targets: ["RaysApp"]),
-        .library(name: "RaysEngine", targets: ["RaysEngine"]),
+        .executable(name: "Sidechain", targets: ["SidechainApp"]),
+        .library(name: "SidechainEngine", targets: ["SidechainEngine"]),
     ],
     targets: [
         // Thin C bridge over the official Ableton Link C++ SDK (header-only + standalone ASIO).
@@ -35,25 +36,25 @@ let package = Package(
                 .define("ASIO_NO_DEPRECATED", to: "1"),
             ]
         ),
-        .target(name: "RaysOutput", path: "Sources/RaysOutput", swiftSettings: strictConcurrency),
-        .target(name: "RaysTempo", path: "Sources/RaysTempo", swiftSettings: strictConcurrency),
-        .target(name: "RaysCore", dependencies: ["RaysOutput"], path: "Sources/RaysCore", swiftSettings: strictConcurrency),
-        .target(name: "RaysControl", dependencies: ["RaysCore"], path: "Sources/RaysControl", swiftSettings: strictConcurrency),
+        .target(name: "SidechainOutput", path: "Sources/Output", swiftSettings: strictConcurrency),
+        .target(name: "SidechainTempo", path: "Sources/Tempo", swiftSettings: strictConcurrency),
+        .target(name: "SidechainCore", dependencies: ["SidechainOutput"], path: "Sources/Core", swiftSettings: strictConcurrency),
+        .target(name: "SidechainControl", dependencies: ["SidechainCore"], path: "Sources/Control", swiftSettings: strictConcurrency),
         .target(
-            name: "RaysEngine",
-            dependencies: ["RaysCore", "RaysOutput", "RaysTempo", "RaysControl"],
-            path: "Sources/RaysEngine",
+            name: "SidechainEngine",
+            dependencies: ["SidechainCore", "SidechainOutput", "SidechainTempo", "SidechainControl"],
+            path: "Sources/Engine",
             swiftSettings: strictConcurrency
         ),
         .executableTarget(
-            name: "RaysApp",
-            dependencies: ["RaysEngine", "RaysCore", "RaysOutput", "RaysTempo", "RaysControl", "LinkBridge"],
-            path: "Sources/RaysApp"
+            name: "SidechainApp",
+            dependencies: ["SidechainEngine", "SidechainCore", "SidechainOutput", "SidechainTempo", "SidechainControl", "LinkBridge"],
+            path: "Sources/App"
         ),
         .testTarget(
-            name: "RaysTests",
-            dependencies: ["RaysEngine", "RaysCore", "RaysOutput", "RaysTempo", "RaysControl", "LinkBridge"],
-            path: "Tests/RaysTests"
+            name: "SidechainTests",
+            dependencies: ["SidechainEngine", "SidechainCore", "SidechainOutput", "SidechainTempo", "SidechainControl", "LinkBridge"],
+            path: "Tests/SidechainTests"
         ),
     ],
     cxxLanguageStandard: .cxx17
