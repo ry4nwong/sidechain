@@ -730,25 +730,25 @@ extension SceneProgram {
         case .ambra:
             return SceneProgram(tracks: [
                 ProgramTrack(
-                    name: "Respiro", sound: .bass, stepsPerBeat: 1, lengthBeats: 8, steps: steps(8, [0]),
+                    name: "Breath", sound: .bass, stepsPerBeat: 1, lengthBeats: 8, steps: steps(8, [0]),
                     target: .all, attack: 4, hold: 0, release: 4, floor: 0.45, color: .cycle),
                 ProgramTrack(
-                    name: "Cassa", sound: .kick, stepsPerBeat: 1, lengthBeats: 4, steps: steps(4, [0, 1, 2, 3]),
+                    name: "Kick", sound: .kick, stepsPerBeat: 1, lengthBeats: 4, steps: steps(4, [0, 1, 2, 3]),
                     target: .centerOnly, attack: 0.15, hold: 0, release: 0.6, floor: 0, peak: 0.85, color: .second),
                 ProgramTrack(
-                    name: "Onda calda", sound: .free, stepsPerBeat: 1, lengthBeats: 16, steps: steps(16, [0]),
+                    name: "Warm wave", sound: .free, stepsPerBeat: 1, lengthBeats: 16, steps: steps(16, [0]),
                     target: warmOnly, direction: .forward, spread: 1, attack: 4, hold: 0, release: 6, color: .first),
             ])
         case .sunset:
             return SceneProgram(tracks: [
                 ProgramTrack(
-                    name: "Fondo", sound: .free, stepsPerBeat: 1, lengthBeats: 4, steps: steps(4, []),
+                    name: "Background", sound: .free, stepsPerBeat: 1, lengthBeats: 4, steps: steps(4, []),
                     target: .all, floor: 0.4, color: .first),
                 ProgramTrack(
-                    name: "Cassa", sound: .kick, stepsPerBeat: 1, lengthBeats: 4, steps: steps(4, [0, 1, 2, 3]),
+                    name: "Kick", sound: .kick, stepsPerBeat: 1, lengthBeats: 4, steps: steps(4, [0, 1, 2, 3]),
                     target: .centerOnly, attack: 0.12, hold: 0, release: 0.5, color: .second),
                 ProgramTrack(
-                    name: "Levare", sound: .hat, stepsPerBeat: 2, lengthBeats: 1, steps: steps(2, [1]),
+                    name: "Offbeat", sound: .hat, stepsPerBeat: 2, lengthBeats: 1, steps: steps(2, [1]),
                     target: .sides, attack: 0.15, hold: 0, release: 0.45, floor: 0.3, color: .third),
                 ProgramTrack(
                     name: "Clap", sound: .clap, stepsPerBeat: 1, lengthBeats: 4, steps: steps(4, [0, 2]),
@@ -758,61 +758,61 @@ extension SceneProgram {
         case .pulse:
             return SceneProgram(tracks: [
                 ProgramTrack(
-                    name: "Fondo UV", sound: .free, stepsPerBeat: 1, lengthBeats: 4, steps: steps(4, []),
+                    name: "UV background", sound: .free, stepsPerBeat: 1, lengthBeats: 4, steps: steps(4, []),
                     target: .centerOnly, floor: 0.16, color: .first),
                 ProgramTrack(
-                    name: "Colpi 3+3+2", sound: .bass, stepsPerBeat: 2, lengthBeats: 4, steps: steps(8, [0, 3, 6]),
+                    name: "Hits 3+3+2", sound: .bass, stepsPerBeat: 2, lengthBeats: 4, steps: steps(8, [0, 3, 6]),
                     target: .centerOnly, motion: .chase, direction: .forward, attack: 0.1, hold: 0, release: 0.5,
                     floor: 0, color: .third),
                 ProgramTrack(
                     name: "Hi-hat", sound: .hat, stepsPerBeat: 2, lengthBeats: 1, steps: steps(2, [1]),
                     target: .sides, attack: 0.1, hold: 0, release: 0.3, floor: 0.12, color: .second),
                 ProgramTrack(
-                    name: "Bianco 1", sound: .accent, stepsPerBeat: 1, lengthBeats: 4, steps: steps(4, [0]),
+                    name: "White 1", sound: .accent, stepsPerBeat: 1, lengthBeats: 4, steps: steps(4, [0]),
                     target: TrackTarget(left: false, right: false, color: false, warm: true),
                     motion: .chase, attack: 0.1, hold: 0, release: 0.5, color: .first),
             ])
         case .chase:
             return SceneProgram(tracks: [
                 ProgramTrack(
-                    name: "Corsa", sound: .free, stepsPerBeat: 2, lengthBeats: 4, steps: steps(8, Array(0..<8)),
+                    name: "Run", sound: .free, stepsPerBeat: 2, lengthBeats: 4, steps: steps(8, Array(0..<8)),
                     target: .all, motion: .chase, direction: .bounce, attack: 0.1, hold: 0.1, release: 0.7,
                     floor: 0.1, color: .first),
                 ProgramTrack(
-                    name: "Rullante", sound: .clap, stepsPerBeat: 2, lengthBeats: 1, steps: steps(2, [1]),
+                    name: "Snare", sound: .clap, stepsPerBeat: 2, lengthBeats: 1, steps: steps(2, [1]),
                     target: TrackTarget(left: false, right: false, segments: [false, false, true, true, false, false]),
                     attack: 0.1, hold: 0, release: 0.5, color: .second),
                 ProgramTrack(
-                    name: "Bianco", sound: .accent, stepsPerBeat: 1, lengthBeats: 8, steps: steps(8, [0, 6]),
+                    name: "White", sound: .accent, stepsPerBeat: 1, lengthBeats: 8, steps: steps(8, [0, 6]),
                     target: TrackTarget(center: false, color: false, warm: true),
                     motion: .alternate, attack: 0.12, hold: 0, release: 0.8, color: .first),
             ])
         case .aurora:
             return SceneProgram(tracks: [
                 ProgramTrack(
-                    name: "Salita", sound: .kick, stepsPerBeat: 1, lengthBeats: 4, steps: steps(4, [0, 1, 2, 3]),
+                    name: "Rise", sound: .kick, stepsPerBeat: 1, lengthBeats: 4, steps: steps(4, [0, 1, 2, 3]),
                     target: .all, attack: 0.08, hold: 0, release: 0.6, floor: 0.28, color: .cycle, riseBeats: 16),
                 ProgramTrack(
-                    name: "Rullo", sound: .hat, stepsPerBeat: 4, lengthBeats: 1, steps: steps(4, [0, 2], soft: [1, 3]),
+                    name: "Roll", sound: .hat, stepsPerBeat: 4, lengthBeats: 1, steps: steps(4, [0, 2], soft: [1, 3]),
                     target: .centerOnly, motion: .chase, direction: .forward, attack: 0.05, hold: 0, release: 0.2,
                     color: .second, riseBeats: 16),
                 ProgramTrack(
-                    name: "Bianco", sound: .accent, stepsPerBeat: 1, lengthBeats: 4, steps: steps(4, [0]),
+                    name: "White", sound: .accent, stepsPerBeat: 1, lengthBeats: 4, steps: steps(4, [0]),
                     target: TrackTarget(color: false, warm: true), motion: .chase, direction: .center,
                     attack: 0.1, hold: 0, release: 0.6, color: .first, riseBeats: 16),
             ])
         case .respiro:
             return SceneProgram(tracks: [
                 ProgramTrack(
-                    name: "Impatto", sound: .accent, stepsPerBeat: 1, lengthBeats: 8, steps: steps(8, [0]),
+                    name: "Impact", sound: .accent, stepsPerBeat: 1, lengthBeats: 8, steps: steps(8, [0]),
                     target: TrackTarget(color: true, warm: true), attack: 0.06, hold: 0.1, release: 1.4,
                     color: .third),
                 ProgramTrack(
-                    name: "Cassa", sound: .kick, stepsPerBeat: 1, lengthBeats: 4, steps: steps(4, [0, 1, 2, 3]),
+                    name: "Kick", sound: .kick, stepsPerBeat: 1, lengthBeats: 4, steps: steps(4, [0, 1, 2, 3]),
                     target: .centerOnly, motion: .chase, attack: 0.06, hold: 0, release: 0.35, floor: 0.06,
                     color: .first),
                 ProgramTrack(
-                    name: "Levare", sound: .hat, stepsPerBeat: 2, lengthBeats: 2, steps: steps(4, [1, 3]),
+                    name: "Offbeat", sound: .hat, stepsPerBeat: 2, lengthBeats: 2, steps: steps(4, [1, 3]),
                     target: .sides, motion: .alternate, attack: 0.06, hold: 0, release: 0.3, color: .second),
                 ProgramTrack(
                     name: "Clap", sound: .clap, stepsPerBeat: 1, lengthBeats: 4, steps: steps(4, [2]),

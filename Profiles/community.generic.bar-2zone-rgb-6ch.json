@@ -1,7 +1,7 @@
 {
   "id": "community.generic.bar-2zone-rgb-6ch",
   "name": "Generic LED bar, 2 RGB zones",
-  "manufacturer": "Generico",
+  "manufacturer": "Generic",
   "mode": "6 CH",
   "isGeneric": true,
   "isVerified": false,

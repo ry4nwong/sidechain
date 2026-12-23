@@ -4,8 +4,7 @@ import RaysCore
 // Shared rhythm matrix: one row per track (up to 8) on a single beat axis.
 // Each track keeps its own resolution (1/4, 1/8, 1/16) and cycle (1–16 beats): a cycle shorter
 // than the view repeats, and every repetition edits the same stored step.
-// "Vista" (view) only chooses what is visible; "Passo" (step) and "Ciclo" (cycle) in the bar
-// below change the pattern.
+// "View" only chooses what is visible; "Step" and "Cycle" in the bar below change the pattern.
 
 private enum MatrixMetrics {
     static let caption: CGFloat = 176

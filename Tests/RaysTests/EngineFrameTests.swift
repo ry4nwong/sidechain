@@ -143,7 +143,7 @@ final class EngineFrameTests: XCTestCase {
         let off = state(engine)
         XCTAssertFalse(off.isDemo)
         XCTAssertEqual(off.fixtures.map(\.id), [left.id.uuidString, "preview-center", right.id.uuidString, right2.id.uuidString])
-        XCTAssertEqual(off.fixtures.map(\.label), ["L", "TRI 380 · centro", "R1", "R2"])
+        XCTAssertEqual(off.fixtures.map(\.label), ["L", "TRI 380 · center", "R1", "R2"])
         XCTAssertEqual(off.fixtures.map(\.role), [.left, .center, .right, .right])
         XCTAssertEqual(off.fixtures.map(\.address), [4, 24, 1, 7])
         XCTAssertEqual(off.fixtures.map(\.status), [.off, .previewOnly, .off, .off])

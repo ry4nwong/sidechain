@@ -1,7 +1,7 @@
 import SwiftUI
 import RaysCore
 
-// Inspector of the selected track: four explicit tabs (Luci = lights, Colpo = hit, Tempo, Mix).
+// Inspector of the selected track: four explicit tabs (Lights, Hit, Timing, Mix).
 // Each tab ends with a summary of the others; a dot marks values that differ from the default.
 
 enum InspectorTab: String, CaseIterable, Identifiable {
@@ -13,7 +13,7 @@ enum InspectorTab: String, CaseIterable, Identifiable {
         switch self {
         case .lights: return String(localized: "Lights")
         case .hit: return String(localized: "Hit")
-        case .timing: return String(localized: "Tempo")
+        case .timing: return String(localized: "Timing")
         case .mix: return "Mix"
         }
     }

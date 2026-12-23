@@ -4,7 +4,7 @@ import SwiftUI
 /// Window state around the full-window scene editor.
 ///
 /// On open: a normal window is enlarged to the screen's visible area (full screen stays full screen).
-/// On Save/Annulla: the window goes back exactly as it was, leaving full screen first if the editor
+/// On Save/Cancel: the window goes back exactly as it was, leaving full screen first if the editor
 /// entered it. The user can still resize, zoom or toggle full screen at any time. While the draft has
 /// unsaved changes the close button is disabled (closing the only window quits the app), so a click
 /// on it can neither save nor drop the draft; ⌘Q keeps the app's quit path (preview cancelled, engine restored).

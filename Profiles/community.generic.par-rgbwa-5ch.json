@@ -1,7 +1,7 @@
 {
   "id": "community.generic.par-rgbwa-5ch",
   "name": "Generic LED PAR RGBWA",
-  "manufacturer": "Generico",
+  "manufacturer": "Generic",
   "mode": "5 CH",
   "isGeneric": true,
   "isVerified": false,

@@ -30,7 +30,7 @@ public struct TempoSourceRegistry: Sendable {
     /// Internal free-running clock only.
     public static var builtIn: TempoSourceRegistry {
         var registry = TempoSourceRegistry()
-        registry.register(Descriptor(id: internalClockID, name: "Clock interno") { LocalTempoClock(bpm: $0) })
+        registry.register(Descriptor(id: internalClockID, name: "Internal clock") { LocalTempoClock(bpm: $0) })
         return registry
     }
 

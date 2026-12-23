@@ -1,7 +1,7 @@
 {
   "id": "community.generic.rope-arch-rgb-3ch",
   "name": "LED rope as an arch, RGB",
-  "manufacturer": "Generico",
+  "manufacturer": "Generic",
   "mode": "3 CH",
   "isGeneric": true,
   "isVerified": false,

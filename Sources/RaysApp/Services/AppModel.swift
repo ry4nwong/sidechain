@@ -20,7 +20,7 @@ final class AppModel: ObservableObject {
     /// True while the full-window scene editor replaces the main content.
     @Published private(set) var showSceneEditor = false
     @Published private(set) var editorSession: SceneEditorSession?
-    /// Enlarges the window for the editor and puts it back on Save/Annulla.
+    /// Enlarges the window for the editor and puts it back on Save/Cancel.
     let editorWindow = EditorWindowState()
     @Published private(set) var activeCustomSceneID: UUID?
     @Published private(set) var sceneBank = SceneBank.club
@@ -533,7 +533,7 @@ final class AppModel: ObservableObject {
     }
 
     /// Opens the full-window editor. Nothing is written until Save; the engine state is checkpointed
-    /// so Annulla (or quitting) restores it exactly.
+    /// so Cancel (or quitting) restores it exactly.
     func editRunningScene() { beginSceneEditing(session.runningSceneDraft()) }
 
     func beginSceneEditing(_ initial: CustomScene?) {

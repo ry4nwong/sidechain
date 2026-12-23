@@ -1,6 +1,12 @@
 import XCTest
 
-/// RAYS is English only: the Italian translation and the language choice in Setup › Advanced are gone.
+@testable import RaysCore
+@testable import RaysOutput
+@testable import RaysTempo
+
+/// RAYS is English only. The Italian translation and the language choice in Setup › Advanced are
+/// gone, and the words that were Italian without ever being translated (the generic profiles, the
+/// tracks a preset starts from in the editor, the labels of new lights) are English.
 ///
 /// The language choice was saved as `AppleLanguages` in the app's own defaults, the entry macOS reads
 /// at launch. Nothing reads or writes it any more. One that an older build left behind is harmless:
@@ -59,5 +65,126 @@ final class EnglishOnlyTests: XCTestCase {
                 XCTAssertFalse(source.contains(word), "\(path) still has \(word)")
             }
         }
+    }
+
+    // MARK: - Words that were Italian
+
+    func testTheInternalClockHasAnEnglishName() {
+        XCTAssertEqual(TempoSourceRegistry.builtIn.descriptor(id: TempoSourceRegistry.internalClockID)?.name, "Internal clock")
+    }
+
+    /// The hint Setup › DMX output gives for a direct cable to the Art-Net node.
+    func testTheDirectCableHintIsInEnglish() {
+        let linkLocal = NetworkInterface(
+            name: "en7", address: IPv4Address(169, 254, 10, 2), netmask: IPv4Address(255, 255, 0, 0),
+            broadcast: IPv4Address(169, 254, 255, 255))
+        let hints = NetworkDiagnosis.messages(interfaces: [linkLocal], nodes: [], manualIP: nil, socketError: nil, pollCount: 3)
+        XCTAssertTrue(hints.contains { $0.hasPrefix("A port of the Mac has a self-assigned address 169.254.x.x") })
+        XCTAssertTrue(hints.contains { $0.contains("192.168.0.10/24") && $0.contains("same router with DHCP") })
+    }
+
+    func testThePresetsStartFromTracksWithEnglishNames() {
+        let names = Dictionary(uniqueKeysWithValues: SceneID.allCases.map { ($0, SceneProgram.starter(for: $0).tracks.map(\.name)) })
+        XCTAssertEqual(names[.ambra], ["Breath", "Kick", "Warm wave"])
+        XCTAssertEqual(names[.sunset], ["Background", "Kick", "Offbeat", "Clap"])
+        XCTAssertEqual(names[.pulse], ["UV background", "Hits 3+3+2", "Hi-hat", "White 1"])
+        XCTAssertEqual(names[.chase], ["Run", "Snare", "White"])
+        XCTAssertEqual(names[.aurora], ["Rise", "Roll", "White"])
+        XCTAssertEqual(names[.respiro], ["Impact", "Kick", "Offbeat", "Clap"])
+    }
+
+    func testNewLightsAndTheReferenceRigAreLabelledInEnglish() throws {
+        let library = ProfileLibrary()
+        var patch = Patch()
+        patch.addGroup(profile: try XCTUnwrap(library.profile(id: "generic.rgb3")), count: 2, startAddress: 1, universe: 0)
+        XCTAssertEqual(patch.fixtures.map(\.label), ["Light 1", "Light 2"])
+        XCTAssertEqual(VarytecRig.referenceRig().fixtures.map(\.label), ["TRI 180 · left", "TRI 380 · center", "TRI 180 · right"])
+    }
+
+    /// The scene editor writes beats and levels with a decimal point ("0.10"); a typed comma is
+    /// still read.
+    func testTheEditorWritesADecimalPoint() throws {
+        let editor = try text("Sources/RaysApp/Editor/EditorComponents.swift")
+        let function = "func decimalText(_ v: Double, digits: Int = 2) -> String {\n    String(format: \"%.\\(digits)f\", v)\n}"
+        XCTAssertTrue(editor.contains(function))
+        XCTAssertTrue(editor.contains(#"text.replacingOccurrences(of: ",", with: ".")"#))
+    }
+
+    /// The tab of a track that shifts it early or late is "Timing", the name the editor's help texts
+    /// send the user to. It was "Tempo", the Italian word for it.
+    func testTheTimingTabOfATrackIsCalledTiming() throws {
+        let inspector = try text("Sources/RaysApp/Editor/TrackInspector.swift")
+        XCTAssertTrue(inspector.contains(#"case .timing: return String(localized: "Timing")"#))
+        XCTAssertTrue(try text("Sources/RaysApp/Editor/RhythmToolbar.swift").contains("For finer shifts use Timing."))
+        XCTAssertTrue(try text("Sources/RaysApp/Editor/RhythmMatrix.swift").contains(#""Track offset in beats (Timing)""#))
+    }
+
+    // MARK: - The generic profiles
+
+    private func shippedLibrary() -> ProfileLibrary {
+        ProfileLibrary(extra: ProfileLibrary.loadProfiles(in: Self.root.appendingPathComponent("Profiles")).profiles)
+    }
+
+    func testTheGenericProfilesAreNamedInEnglish() throws {
+        let library = shippedLibrary()
+        let shown = try ["generic.rgb3", "generic.rgbw4", "generic.drgb4", "generic.drgbw5", "community.generic.rope-arch-rgb-3ch"].map {
+            let profile = try XCTUnwrap(library.profile(id: $0))
+            return "\(profile.manufacturer) \(profile.displayName)"
+        }
+        XCTAssertEqual(
+            shown,
+            [
+                "Generic Generic RGB · 3 CH", "Generic Generic RGBW · 4 CH", "Generic Generic Dimmer+RGB · 4 CH",
+                "Generic Generic Dimmer+RGBW · 5 CH", "Generic LED rope as an arch, RGB · 3 CH",
+            ])
+        for profile in library.profiles {
+            XCTAssertNotEqual(profile.manufacturer, "Generico", profile.id)
+            XCTAssertFalse(profile.name.contains("Generico") || profile.mode.contains("canali"), profile.id)
+        }
+        XCTAssertEqual(FixtureProfile(id: "mine", name: "Mine", channels: [.init(.red)]).manufacturer, "Generic")
+    }
+
+    /// A rig is confirmed by a fingerprint that hashes the text of its profiles too. These are the
+    /// fingerprints of one light of each generic profile as they were while the profiles said
+    /// "Generico" (and "Generico RGB", "3 canali" for the built-in four): the English names must not
+    /// un-confirm a rig that was ticked then.
+    func testARigConfirmedWithTheItalianNamesStaysConfirmed() throws {
+        let confirmed = [
+            "generic.rgb3": "f59c8437a3a7db6d",
+            "generic.rgbw4": "3416f8beb28691da",
+            "generic.drgb4": "011bee2a317133fa",
+            "generic.drgbw5": "7b488ac13c06f935",
+            "community.generic.bar-2zone-rgb-6ch": "1d5cb1b6f36a16a6",
+            "community.generic.par-drgba-5ch": "310199138e8d1e87",
+            "community.generic.par-drgbwa-6ch": "e1d87c82f3fe175a",
+            "community.generic.par-drgbwauv-7ch": "488199c97b51fe52",
+            "community.generic.par-rgba-4ch": "d216fe7ec340c558",
+            "community.generic.par-rgbw-6ch": "d6c06713de3c3168",
+            "community.generic.par-rgbwa-5ch": "da2ebc12e1481941",
+            "community.generic.rope-arch-rgb-3ch": "e404e834076d12c7",
+            "community.generic.strip-rgb-3ch": "6bdd6fea49788186",
+        ]
+        let library = shippedLibrary()
+        let generic = library.profiles.filter { $0.manufacturer == "Generic" }.map(\.id)
+        XCTAssertEqual(Set(generic), Set(confirmed.keys), "a generic profile without a pinned fingerprint")
+        let id = try XCTUnwrap(UUID(uuidString: "B0DC4F2C-E823-43C0-AB87-232DE4A330D1"))
+        for (profile, fingerprint) in confirmed {
+            var patch = Patch(fixtures: [PatchedFixture(id: id, label: "Light", profileID: profile, universe: 0, address: 1)])
+            XCTAssertEqual(patch.fingerprint(library: library), fingerprint, profile)
+            patch.confirmedFingerprint = fingerprint
+            XCTAssertTrue(patch.isConfirmed(library: library), profile)
+        }
+    }
+
+    /// Only the shipped generic profiles are hashed with their first words. A profile of the user's
+    /// own is hashed as it is written, whatever its manufacturer says.
+    func testAProfileOfTheUsersOwnIsHashedAsWritten() throws {
+        func fingerprint(_ manufacturer: String) throws -> String {
+            let profile = FixtureProfile(id: "mine.par", name: "My PAR", manufacturer: manufacturer, mode: "3 CH", channels: [.init(.red)])
+            let id = try XCTUnwrap(UUID(uuidString: "B0DC4F2C-E823-43C0-AB87-232DE4A330D1"))
+            let fixture = PatchedFixture(id: id, label: "Light", profileID: profile.id, universe: 0, address: 1)
+            return Patch(fixtures: [fixture], customProfiles: [profile]).fingerprint(library: ProfileLibrary())
+        }
+        XCTAssertNotEqual(try fingerprint("Generic"), try fingerprint("Generico"))
     }
 }
