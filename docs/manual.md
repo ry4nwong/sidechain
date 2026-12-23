@@ -19,20 +19,14 @@ or a USB DMX interface. This guide takes you from a fresh install to a show.
 
 ## Install
 
-Download `RAYS-<version>-macOS-arm64.zip` from the
-[latest release](https://github.com/gasparoff/rays/releases/latest), unzip it and move **RAYS.app** to
-Applications. RAYS needs macOS 14 or later on Apple silicon.
+This fork has no downloads: build the app from source, as [Build and run](../README.md#build-and-run)
+in the README says. RAYS needs macOS 14 or later, on Apple silicon or Intel.
 
-From 0.2.0 releases are signed with a Developer ID and notarized by Apple: RAYS opens with a double
-click. With 0.1.0, which is not notarized,
-macOS says it can't check the app: open System Settings → Privacy & Security once and click
-**Open Anyway**. You can check any download against its SHA-256 file and build attestation, as
-described in [SECURITY.md](../SECURITY.md).
+The app is signed ad hoc, so macOS does not know its developer: the first time, open it with
+right-click › **Open** (or allow it once in System Settings → Privacy & Security).
 
 The first time RAYS looks for lights, macOS asks for permission to use the **local network**.
 Allow it: Art-Net and Ableton Link both need it.
-
-To build the app from source, see [Build and run](../README.md#build-and-run).
 
 ## First launch without lights
 
