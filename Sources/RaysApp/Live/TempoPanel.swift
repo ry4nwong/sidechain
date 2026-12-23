@@ -57,7 +57,7 @@ struct TempoPanel: View {
                         }
                         .accessibilityLabel("Increase tempo")
                     }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.bordered).pointer()
                     .controlSize(.large)
                 }
             }
@@ -96,7 +96,7 @@ struct TempoReadout: View {
                         .overlay(RoundedRectangle(cornerRadius: Theme.Radius.control).strokeBorder(Theme.stroke))
                         .contentShape(RoundedRectangle(cornerRadius: Theme.Radius.control))
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.plain).pointer()
                 .accessibilityLabel("Restart from the scene's first beat")
                 .help(
                     "Scene's first beat · R\nRestart from the first step of the whole scene, even in multi-bar cycles. The BPM and the grid of other Link devices stay unchanged."

@@ -134,7 +134,7 @@ struct LightInspector: View {
             Button(action: onClose) {
                 Image(systemName: "xmark").font(.system(size: 11, weight: .semibold)).frame(width: 26, height: 26)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.plain).pointer()
             .foregroundStyle(Theme.secondary)
             .help("Deselect")
             .accessibilityLabel("Deselect the lights")

@@ -341,7 +341,7 @@ private struct PanelTools: View {
         Button(action: action) {
             Image(systemName: symbol).frame(width: 26, height: 24).contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.plain).pointer()
         .help(label)
         .accessibilityLabel(label)
     }

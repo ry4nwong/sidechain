@@ -62,6 +62,7 @@ struct CommandPalette: View {
                         ForEach(Array(results.enumerated()), id: \.element.id) { index, command in
                             row(command, selected: index == selection)
                                 .onTapGesture { run(results, at: index) }
+                                .pointer()
                         }
                     }
                     .padding(6)

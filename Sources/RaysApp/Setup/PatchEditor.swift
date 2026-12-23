@@ -367,7 +367,7 @@ struct FixtureRow: View {
             }
             Spacer()
             Button(role: .destructive, action: onDelete) { Image(systemName: "trash").foregroundStyle(Theme.secondary) }
-                .buttonStyle(.plain).accessibilityLabel("Remove \(String(describing: fixture.label))")
+                .buttonStyle(.plain).pointer().accessibilityLabel("Remove \(String(describing: fixture.label))")
         }
     }
 }
@@ -407,7 +407,7 @@ struct CustomProfileEditor: View {
                     } label: {
                         Image(systemName: "minus.circle")
                     }
-                    .buttonStyle(.plain).foregroundStyle(Theme.secondary).disabled(channels.count <= 1)
+                    .buttonStyle(.plain).pointer().foregroundStyle(Theme.secondary).disabled(channels.count <= 1)
                 }
             }
             HStack {

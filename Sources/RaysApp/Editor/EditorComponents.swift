@@ -140,7 +140,7 @@ struct ChipButton: View {
             .foregroundStyle(selected ? Theme.text : Theme.secondary)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.plain).pointer()
         .accessibilityLabel(title)
         .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
     }
@@ -181,7 +181,7 @@ struct ColorChoiceChip: View {
             .foregroundStyle(selected ? Theme.text : Theme.secondary)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.plain).pointer()
         .accessibilityLabel(
             choice == .cycle
                 ? String(localized: "Colors 1, 2 and 3 in turn") : String(localized: "Color \(String(describing: choice.title))")
@@ -234,7 +234,7 @@ struct NumberStepper: View {
             } label: {
                 Image(systemName: "minus").frame(width: 22, height: 22).contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.plain).pointer()
             .disabled(value <= range.lowerBound + 1e-9)
             .accessibilityLabel("Decrease \(String(describing: title))")
             TextField(title, text: $text)
@@ -257,7 +257,7 @@ struct NumberStepper: View {
             } label: {
                 Image(systemName: "plus").frame(width: 22, height: 22).contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.plain).pointer()
             .disabled(value >= range.upperBound - 1e-9)
             .accessibilityLabel("Increase \(String(describing: title))")
             if !unit.isEmpty {
@@ -355,7 +355,7 @@ struct SummaryRow: View {
             .overlay(RoundedRectangle(cornerRadius: Theme.Radius.control).strokeBorder(Theme.stroke))
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.plain).pointer()
         .foregroundStyle(Theme.text)
         .accessibilityLabel("\(title): \(detail)")
         .accessibilityHint("Opens the \(String(describing: title)) tab")

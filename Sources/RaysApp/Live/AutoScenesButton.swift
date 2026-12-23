@@ -76,7 +76,7 @@ private struct AutoScenesFace: View {
             .overlay(shape.strokeBorder(on ? Theme.good.opacity(following ? 1 : 0.55) : Theme.stroke))
             .contentShape(shape)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.plain).pointer()
         .accessibilityLabel(String(localized: "Auto scenes"))
         .accessibilityValue(on ? String(localized: "on") + ", " + status.label : String(localized: "off"))
         .help(helpText)

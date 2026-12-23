@@ -24,7 +24,7 @@ struct SegmentedChoice<Value: Hashable>: View {
                         .frame(maxWidth: .infinity, minHeight: 20)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.plain).pointer()
                 .foregroundStyle(selected ? Theme.text : Theme.secondary)
                 .background(
                     RoundedRectangle(cornerRadius: Theme.Radius.chip, style: .continuous)

@@ -44,7 +44,7 @@ struct SceneGrid: View {
                                     RoundedRectangle(cornerRadius: Theme.Radius.control)
                                         .fill(model.sceneBank == bank.id ? Theme.lavender.opacity(0.22) : .clear))
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.plain).pointer()
                         .accessibilityLabel("Bank \(String(describing: bank.name))")
                         .accessibilityValue(model.sceneBank == bank.id ? String(localized: "selected") : "")
                         .contextMenu {
@@ -67,7 +67,7 @@ struct SceneGrid: View {
                         Image(systemName: "plus").font(.system(size: 10, weight: .semibold))
                             .foregroundStyle(Theme.secondary).padding(.horizontal, 7).padding(.vertical, 5)
                     }
-                    .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+                    .menuStyle(.borderlessButton).pointer().menuIndicator(.hidden).fixedSize()
                     .disabled(!store.canAddSceneBank)
                     .help("New bank: its pads start from the House or EDM scenes and you edit them as you like.")
                     .accessibilityLabel("New bank")
@@ -296,7 +296,7 @@ struct SceneCard<Settings: View>: View {
                 )
                 .contentShape(RoundedRectangle(cornerRadius: Theme.Radius.panel))
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.plain).pointer()
             .accessibilityLabel("Scene \(String(describing: modified?.name ?? scene.title))")
             .accessibilityValue(selected ? String(localized: "active") : (pending ? String(localized: "waiting for the beat") : ""))
             .accessibilityHint("Key \(String(describing: shortcut)). Use the pencil to edit the preset.")
@@ -320,7 +320,7 @@ struct SceneCard<Settings: View>: View {
                             .frame(width: 28, height: 28)
                             .background(Circle().fill(.black.opacity(0.35)))
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.plain).pointer()
                     .accessibilityLabel("Look and laser of \(String(describing: modified?.name ?? scene.title))")
                     .help("Look and laser of this pad")
                     .popover(isPresented: $showingSettings, arrowEdge: .bottom, content: settings)
@@ -332,7 +332,7 @@ struct SceneCard<Settings: View>: View {
                         .frame(width: 28, height: 28)
                         .background(Circle().fill(.black.opacity(0.35)))
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.plain).pointer()
                 .accessibilityLabel("Edit preset \(String(describing: modified?.name ?? scene.title))")
                 .help(
                     "Edit \(String(describing: modified?.name ?? scene.title)): colors, character and structure on the beat. Saves to the same button."

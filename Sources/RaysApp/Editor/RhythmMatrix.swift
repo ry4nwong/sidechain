@@ -124,7 +124,7 @@ private struct RhythmMatrix: View {
             } label: {
                 Label("View · \(String(describing: spanTitle(viewport.span)))", systemImage: "eye")
             }
-            .menuStyle(.borderlessButton)
+            .menuStyle(.borderlessButton).pointer()
             .fixedSize()
             .help("Only how much time you see in the grid. It doesn't change the steps: use Step and Cycle below for that.")
             .accessibilityLabel("View: \(String(describing: spanTitle(viewport.span)))")
@@ -136,7 +136,7 @@ private struct RhythmMatrix: View {
                         .font(.system(size: 11.5, weight: .medium))
                         .foregroundStyle(navigation.followsPlayhead ? Theme.lavender : Theme.secondary)
                 }
-                .buttonStyle(.borderless)
+                .buttonStyle(.borderless).pointer()
                 .accessibilityLabel("Follow the playhead")
                 .accessibilityValue(navigation.followsPlayhead ? String(localized: "on") : String(localized: "off"))
                 .help("Keeps the live position visible. Paging through bars or drawing steps turns Follow off.")
@@ -158,7 +158,7 @@ private struct RhythmMatrix: View {
                     .disabled(viewport.page >= viewport.pageCount - 1)
                     .accessibilityLabel("Next bars")
                 }
-                .buttonStyle(.borderless)
+                .buttonStyle(.borderless).pointer()
                 .help("The timeline is \(String(describing: viewport.total)) beats long (the longest cycle). Page through the bars.")
             }
             Spacer(minLength: 6)
@@ -199,7 +199,7 @@ private struct RhythmMatrix: View {
             } label: {
                 Label("Add track", systemImage: "plus")
             }
-            .menuStyle(.borderedButton)
+            .menuStyle(.borderedButton).pointer()
             .fixedSize()
             .disabled(!program.state.canAddTrack)
             .help(
@@ -308,7 +308,7 @@ private struct TrackRow: View, Equatable {
                     .frame(width: 24, height: 30)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.plain).pointer()
             .help(track.enabled ? String(localized: "Mute the track (it stays saved)") : String(localized: "Unmute the track"))
             .accessibilityLabel(
                 track.enabled
@@ -340,7 +340,7 @@ private struct TrackRow: View, Equatable {
                 .frame(maxHeight: .infinity)
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.plain).pointer()
             .accessibilityLabel("Track \(String(describing: track.name)), \(String(describing: rowCaption(track)))")
             .accessibilityValue(selected ? String(localized: "picked") : "")
         }
@@ -375,7 +375,7 @@ private struct TrackRow: View, Equatable {
         } label: {
             Image(systemName: "ellipsis").font(.system(size: 13, weight: .semibold)).frame(width: 22, height: 30)
         }
-        .menuStyle(.borderlessButton)
+        .menuStyle(.borderlessButton).pointer()
         .menuIndicator(.hidden)
         .frame(width: MatrixMetrics.menu)
         .help("Rename, label, order, duplicate, delete (⌘Z undoes)")

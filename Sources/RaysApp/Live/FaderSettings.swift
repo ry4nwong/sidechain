@@ -102,7 +102,7 @@ struct FaderSettings: View {
         } label: {
             Image(systemName: symbol).font(.system(size: 10, weight: .semibold)).frame(width: 20, height: 20).contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.plain).pointer()
         .disabled(!enabled)
         .opacity(enabled ? 1 : 0.3)
         .help(label)

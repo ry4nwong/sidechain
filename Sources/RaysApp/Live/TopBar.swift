@@ -219,7 +219,7 @@ struct TopBlackoutButton: View {
             )
             .contentShape(RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.plain).pointer()
         .accessibilityLabel(blackout ? String(localized: "Blackout on, press to resume") : "Blackout")
         .help("Esc always triggers blackout. B or click to resume.")
     }

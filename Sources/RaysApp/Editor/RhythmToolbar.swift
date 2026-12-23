@@ -79,7 +79,7 @@ struct RhythmToolbar: View, Equatable {
                 } label: {
                     Label(beatsTitle(track.lengthBeats), systemImage: "repeat")
                 }
-                .menuStyle(.borderedButton)
+                .menuStyle(.borderedButton).pointer()
                 .fixedSize()
                 .help(
                     String(
@@ -180,7 +180,7 @@ private struct StartCard: View {
             .overlay(RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous).strokeBorder(Theme.lavender.opacity(0.35)))
             .contentShape(RoundedRectangle(cornerRadius: Theme.Radius.control))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.plain).pointer()
         .foregroundStyle(Theme.text)
         .accessibilityLabel(title)
         .accessibilityHint(detail)

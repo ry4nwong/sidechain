@@ -65,7 +65,7 @@ struct SceneMiniatureView: View {
             .overlay(RoundedRectangle(cornerRadius: Theme.Radius.control).strokeBorder(Theme.stroke))
             .contentShape(RoundedRectangle(cornerRadius: Theme.Radius.control))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.plain).pointer()
         .accessibilityLabel("Structure of scene \(String(describing: look?.name ?? scene.title))")
         .accessibilityHint("Open the full-screen editor")
         .help(

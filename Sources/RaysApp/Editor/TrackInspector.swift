@@ -138,7 +138,7 @@ struct TrackInspector: View {
                     .foregroundStyle(selected ? Theme.text : Theme.secondary)
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.plain).pointer()
                 .accessibilityLabel(item.title)
                 .accessibilityValue(item.isModified(track) ? String(localized: "custom values") : "")
                 .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
@@ -230,7 +230,7 @@ private struct InspectorHeader: View {
                 .overlay(RoundedRectangle(cornerRadius: Theme.Radius.control).strokeBorder(Theme.stroke))
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.plain).pointer()
         .help(help)
         .accessibilityLabel(help)
     }
