@@ -176,14 +176,4 @@ final class EngineFrameTests: XCTestCase {
         XCTAssertTrue(invalid.isDemo)
         XCTAssertEqual(invalid.fixtures.map(\.id), ["preview-left", "preview-center", "preview-right"])
     }
-
-    func testItalianTableTranslatesTheDriverNeutralMessage() throws {
-        let url = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-            .appendingPathComponent("Localization/it.lproj/Localizable.strings")
-        let plist = try PropertyListSerialization.propertyList(from: Data(contentsOf: url), format: nil)
-        let table = try XCTUnwrap(plist as? [String: String])
-        XCTAssertNotNil(table["Output closed"])
-        XCTAssertNil(table["Art-Net socket closed"])
-    }
 }

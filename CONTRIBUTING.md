@@ -1,7 +1,7 @@
 # Contributing to RAYS
 
 Thanks for helping RAYS light up more stages. Contributions of every size are welcome:
-a fixture profile, a translation, a bug report, a scene idea.
+a fixture profile, a bug report, a scene idea.
 
 ## Ways to contribute
 
@@ -52,7 +52,8 @@ Foundation-only and fully covered by unit tests, and the app's stage preview wor
   `@unchecked Sendable` only for a class whose state is owned by one serial queue or guarded by
   a lock, and say which in its doc comment.
 - Follow the existing style (Swift API Design Guidelines, 4-space indent). Code identifiers
-  and comments in English. User-facing strings go through localization.
+  and comments in English. The app is English only: write user-facing strings as
+  `String(localized:)` or SwiftUI literals, like the ones around them.
 
 ## Pull requests
 

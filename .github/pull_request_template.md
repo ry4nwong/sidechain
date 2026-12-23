@@ -7,7 +7,7 @@
 - [ ] Fixture profile
 - [ ] Bug fix
 - [ ] Feature
-- [ ] Docs / translation
+- [ ] Docs
 
 ## How was it tested?
 
@@ -19,4 +19,4 @@
 
 - [ ] Saved scenes, patches and preferences from older versions still load
 - [ ] No fixture strobe/macro channel is enabled by default
-- [ ] User-facing strings are localizable
+- [ ] User-facing strings are in English

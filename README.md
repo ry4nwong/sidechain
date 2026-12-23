@@ -144,8 +144,7 @@ the reference). Open DMX cables (FTDI cables without a processor) work too, as a
 **Windows or Linux?** Not today. The engine modules are Foundation-only Swift, so a port is
 possible: open a Discussion if you want to work on it.
 
-**Which languages does the app speak?** English and Italian. RAYS follows the macOS language; you can pick another one in Setup › Advanced › Language.
-Adding a language takes one translation file: see [Localization/README.md](Localization/README.md).
+**Which languages does the app speak?** English only.
 
 ## Contributing
 

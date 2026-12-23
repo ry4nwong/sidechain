@@ -215,13 +215,4 @@ final class AutoScenesPreferencesTests: XCTestCase {
         XCTAssertEqual(AutoLevel(rawValue: 0), .quiet)
         XCTAssertEqual(AutoLevel(rawValue: 2), .loud)
     }
-
-    func testTheLevelNamesHaveAnItalianLine() throws {
-        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-        let data = try Data(contentsOf: root.appendingPathComponent("Localization/it.lproj/Localizable.strings"))
-        let table = try XCTUnwrap(try PropertyListSerialization.propertyList(from: data, format: nil) as? [String: String])
-        for level in AutoLevel.allCases {
-            XCTAssertFalse((table[level.label] ?? "").isEmpty, "no Italian line for \(level.label)")
-        }
-    }
 }

@@ -178,7 +178,7 @@ it (steps 7–8).
    group id, position and appearance. Choreographies checked on 1, 2, 4 and 5 groups with numeric tests (peaks, chase order by x,
    no strobe/program channel ever above 0).
 7. **Free-layout stage (UI).** Draggable groups and fixtures on the canvas, group editor (name, label
-   colour, shape, assign fixtures), scene targets picked on the canvas; localized strings in `it.lproj`.
+   colour, shape, assign fixtures), scene targets picked on the canvas.
    First user-visible change.
 8. **Per-group faders and direct commands (UI).** N faders generated from the groups, MIDI learn per
    group, selection on the canvas for colour, intensity, flash, solo and mute.

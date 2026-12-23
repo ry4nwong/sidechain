@@ -65,8 +65,7 @@ the requirement and the default would be used instead. `ArtNetController` implem
 - Blackout always wins: when output is disarmed the engine sends black frames and may close the
   driver right after. `close()` must not drop the last frame.
 - Never send anything before the engine calls `sendDMX`: opening a driver must not turn lights on.
-- User-facing strings use `String(localized:)`, with the Italian translation in
-  `Localization/it.lproj/Localizable.strings`.
+- User-facing strings use `String(localized:)`, in English.
 
 ## 4. Register it
 

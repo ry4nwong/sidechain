@@ -17,8 +17,6 @@ struct AdvancedSetup: View {
     var body: some View {
         let t = live.snapshot.tempo
         SetupSections {
-            LanguageSetup()
-            SectionRule()
             SetupSection {
                 SectionLabel("Ableton Link")
             } content: {

@@ -8,8 +8,8 @@ categories:
     labels: [enhancement]
   - title: 'Fixes'
     labels: [bug]
-  - title: 'Docs and translations'
-    labels: [documentation, translation]
+  - title: 'Docs'
+    labels: [documentation]
   - title: 'Under the hood'
     labels: [maintenance, dependencies]
     collapse-after: 3
@@ -22,8 +22,6 @@ version-resolver:
 autolabeler:
   - label: fixture
     files: ['Profiles/**']
-  - label: translation
-    files: ['Localization/**']
   - label: documentation
     files: ['docs/**', '*.md']
   - label: maintenance

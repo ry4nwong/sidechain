@@ -110,13 +110,13 @@ final class OutputDriverProtocolTests: XCTestCase {
         XCTAssertTrue(last.allSatisfy { $0 == 0 }, "disarm ends on black")
     }
 
-    /// The unverified manual target is named in the user's language, not hardcoded Italian.
+    /// The unverified manual target has a name of its own, in English.
     func testArtNetManualTargetNameIsLocalized() throws {
         let c = ArtNetController(transport: FakeTransport(), interfaces: { [Fixture.lan] })
         c.manualIP = IPv4Address(192, 168, 1, 99)
         let target = try XCTUnwrap(c.target(now: 0, patchUniverses: [try XCTUnwrap(PortAddress(0))]))
         XCTAssertEqual(target.name, String(localized: "Manual IP"))
-        XCTAssertEqual(target.name, "Manual IP", "English is the source language in tests")
+        XCTAssertEqual(target.name, "Manual IP")
         XCTAssertFalse(target.verified)
     }
 }

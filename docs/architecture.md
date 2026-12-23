@@ -110,7 +110,6 @@ tested without it: the HID reports (`StreamDeckMK2`), key edges, the layout the 
 
 Contributions welcome on any of these. Open an issue to coordinate before large work.
 
-- [ ] English UI and String Catalog localization (it, en, then community languages)
 - [x] `OutputDriver` protocol and registry (Art-Net)
 - [x] More drivers: Open DMX cable, driver choice in Setup
 - [x] `TempoSource` registry (internal clock, Ableton Link)

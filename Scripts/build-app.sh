@@ -45,13 +45,8 @@ cp "$BIN_DIR/LightSystem" "$APP/Contents/MacOS/LightSystem"
 # Community fixture profiles (Profiles/**/*.json, subfolders kept), loaded at startup next to the built-in ones.
 /usr/bin/rsync -a --include='*/' --include='*.json' --exclude='*' "$ROOT/Profiles/" "$APP/Contents/Resources/Profiles/"
 
-# Translations (English is the source language in code; see Localization/README.md).
-# Every folder there is a shipped language: it is listed in CFBundleLocalizations below and in Setup.
-LOCALIZATIONS=""
-for lproj in "$ROOT"/Localization/*.lproj; do
-  cp -R "$lproj" "$APP/Contents/Resources/"
-  LOCALIZATIONS+="<string>$(basename "$lproj" .lproj)</string>"
-done
+# RAYS is English only: the texts come from the code, and en.lproj marks the bundle as English.
+cp -R "$ROOT/Localization/en.lproj" "$APP/Contents/Resources/"
 
 cp "Vendor/link/LICENSE.md" "$APP/Contents/Resources/Licenses/AbletonLink-LICENSE.md"
 cp "Vendor/link/GNU-GPL-v2.0.md" "$APP/Contents/Resources/Licenses/GNU-GPL-v2.0.md"
@@ -82,7 +77,7 @@ cat > "$APP/Contents/Info.plist" <<EOF
 <plist version="1.0">
 <dict>
   <key>CFBundleDevelopmentRegion</key><string>en</string>
-  <key>CFBundleLocalizations</key><array>$LOCALIZATIONS</array>
+  <key>CFBundleLocalizations</key><array><string>en</string></array>
   <key>CFBundleDisplayName</key><string>$APP_NAME</string>
   <key>CFBundleName</key><string>$APP_NAME</string>
   <key>CFBundleExecutable</key><string>LightSystem</string>
