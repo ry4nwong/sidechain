@@ -1,6 +1,6 @@
 name: Release
 
-# Push a tag like v2.0.0 to publish a GitHub release with RAYS.app (Apple silicon).
+# Push a tag like v2.0.0 to publish a GitHub release with Sidechain.app (Apple silicon).
 # "Run workflow" on main builds the same zip as an artifact without publishing anything.
 on:
   push:
@@ -58,11 +58,11 @@ jobs:
           rm -f "$RUNNER_TEMP/cert.p12"
           identity="$(security find-identity -v -p codesigning "$keychain" | grep -o '"Developer ID Application: [^"]*"' | head -1 | tr -d '"')"
           if [ -z "$identity" ]; then echo "No Developer ID Application identity in the certificate." >&2; exit 1; fi
-          echo "RAYS_SIGN_IDENTITY=$identity" >> "$GITHUB_ENV"
+          echo "SIDECHAIN_SIGN_IDENTITY=$identity" >> "$GITHUB_ENV"
 
-      - name: Build RAYS.app
+      - name: Build Sidechain.app
         env:
-          RAYS_VERSION: ${{ steps.version.outputs.version }}
+          SIDECHAIN_VERSION: ${{ steps.version.outputs.version }}
         run: Scripts/build-app.sh
 
       - name: Notarize and staple
@@ -74,15 +74,15 @@ jobs:
         run: |
           key="$RUNNER_TEMP/AuthKey.p8"
           echo "$APPLE_API_KEY_P8" | base64 --decode > "$key"
-          ditto -c -k --sequesterRsrc --keepParent dist/RAYS.app "$RUNNER_TEMP/notarize.zip"
+          ditto -c -k --sequesterRsrc --keepParent dist/Sidechain.app "$RUNNER_TEMP/notarize.zip"
           xcrun notarytool submit "$RUNNER_TEMP/notarize.zip" \
             --key "$key" --key-id "$APPLE_API_KEY_ID" --issuer "$APPLE_API_ISSUER_ID" \
             --wait --timeout 30m --output-format json | tee "$RUNNER_TEMP/notary.json"
           rm -f "$key"
           status="$(plutil -extract status raw "$RUNNER_TEMP/notary.json" 2>/dev/null || python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["status"])' "$RUNNER_TEMP/notary.json")"
           if [ "$status" != "Accepted" ]; then echo "Notarization status: $status" >&2; exit 1; fi
-          xcrun stapler staple dist/RAYS.app
-          spctl --assess --type execute --verbose=2 dist/RAYS.app
+          xcrun stapler staple dist/Sidechain.app
+          spctl --assess --type execute --verbose=2 dist/Sidechain.app
 
       - name: Remove the signing keychain
         if: always() && env.SIGNING == 'true'
@@ -90,15 +90,15 @@ jobs:
 
       - name: Zip
         run: |
-          zip="dist/RAYS-${{ steps.version.outputs.version }}-macOS-arm64.zip"
-          ditto -c -k --sequesterRsrc --keepParent dist/RAYS.app "$zip"
+          zip="dist/Sidechain-${{ steps.version.outputs.version }}-macOS-arm64.zip"
+          ditto -c -k --sequesterRsrc --keepParent dist/Sidechain.app "$zip"
           shasum -a 256 "$zip" | tee "$zip.sha256"
           echo "ZIP=$zip" >> "$GITHUB_ENV"
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: RAYS-release
-          path: dist/RAYS-*.zip*
+          name: Sidechain-release
+          path: dist/Sidechain-*.zip*
 
       - name: Attest build provenance
         if: startsWith(github.ref, 'refs/tags/v')
@@ -117,7 +117,7 @@ jobs:
           cat > "$RUNNER_TEMP/notes.md" <<NOTES
           See [CHANGELOG.md](https://github.com/${GITHUB_REPOSITORY}/blob/${GITHUB_REF_NAME}/CHANGELOG.md) for what changed.
 
-          **Install:** unzip, move RAYS.app to Applications and open it.
+          **Install:** unzip, move Sidechain.app to Applications and open it.
           ${INSTALL_NOTE}
 
           Requires macOS 14+ on Apple silicon.
@@ -127,4 +127,4 @@ jobs:
           \`gh attestation verify $(basename "$ZIP") --repo ${GITHUB_REPOSITORY}\`
           NOTES
           gh release create "$GITHUB_REF_NAME" "$ZIP" "$ZIP.sha256" \
-            --title "RAYS ${{ steps.version.outputs.version }}" --notes-file "$RUNNER_TEMP/notes.md" --verify-tag
+            --title "Sidechain ${{ steps.version.outputs.version }}" --notes-file "$RUNNER_TEMP/notes.md" --verify-tag

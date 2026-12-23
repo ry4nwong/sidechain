@@ -5,7 +5,7 @@
   "mode": "7 CH",
   "isGeneric": true,
   "isVerified": false,
-  "notes": "Generico: dimmer, R, G, B, W, ambra; UV (7) tenuto a 0, RAYS non comanda UV. Copia e adatta questo file per la tua luce.",
+  "notes": "Generico: dimmer, R, G, B, W, ambra; UV (7) tenuto a 0, Sidechain non comanda UV. Copia e adatta questo file per la tua luce.",
   "channels": [
     {
       "kind": "dimmer",

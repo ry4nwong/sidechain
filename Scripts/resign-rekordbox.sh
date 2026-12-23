@@ -1,25 +1,25 @@
 #!/bin/bash
 # Usage: Scripts/resign-rekordbox.sh
 #
-# Re-signs rekordbox 7 on this Mac so that RAYS can read its memory (the "rekordbox" beat source).
+# Re-signs rekordbox 7 on this Mac so that Sidechain can read its memory (the "rekordbox" beat source).
 # It keeps the permissions rekordbox already has and Apple's hardened runtime, and adds one
 # permission: com.apple.security.get-task-allow ("a debugger may attach to this program").
 #
 # You run it yourself, once, with rekordbox closed, and again after a rekordbox update.
-# RAYS never runs it. It asks before it changes anything.
+# Sidechain never runs it. It asks before it changes anything.
 # What this changes about rekordbox, and the risks: docs/rekordbox.md.
 # Undo: run rekordbox's installer again.
 set -euo pipefail
 
 APP="/Applications/rekordbox 7/rekordbox.app"
-# The only rekordbox RAYS can read (Sources/RaysTempo/RekordboxTypes.swift).
+# The only rekordbox Sidechain can read (Sources/Tempo/RekordboxTypes.swift).
 SUPPORTED="7.2.18"
 PERMISSION="com.apple.security.get-task-allow"
 PLIST_BUDDY="/usr/libexec/PlistBuddy"
 
 usage() {
   echo "Usage: Scripts/resign-rekordbox.sh"
-  echo "Re-signs \"$APP\" so that RAYS can read it. Takes no arguments. See docs/rekordbox.md."
+  echo "Re-signs \"$APP\" so that Sidechain can read it. Takes no arguments. See docs/rekordbox.md."
 }
 
 # Asks a yes/no question; anything but "y" or "yes" (also no answer at all) is a no.
@@ -90,7 +90,7 @@ case "$VERSION" in
     echo "Found rekordbox $VERSION."
     ;;
   *)
-    echo "Warning: this is rekordbox ${VERSION:-of an unknown version}. RAYS reads only rekordbox $SUPPORTED,"
+    echo "Warning: this is rekordbox ${VERSION:-of an unknown version}. Sidechain reads only rekordbox $SUPPORTED,"
     echo "so re-signing this one will not make the rekordbox beat source work."
     if ! confirm "Re-sign it anyway?"; then
       echo "Nothing was changed."
@@ -170,5 +170,5 @@ fi
 
 echo "Done. rekordbox is re-signed:"
 echo "  $FLAGS"
-echo "Open rekordbox, then choose rekordbox as the beat source in RAYS (Setup > Controller)."
+echo "Open rekordbox, then choose rekordbox as the beat source in Sidechain (Setup > Controller)."
 echo "To undo this, run rekordbox's installer again."

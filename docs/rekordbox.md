@@ -1,6 +1,6 @@
 # The rekordbox beat source
 
-**rekordbox** is a beat source, next to Listen. While rekordbox runs on the same Mac, RAYS takes the
+**rekordbox** is a beat source, next to Listen. While rekordbox runs on the same Mac, Sidechain takes the
 tempo, the beat, beat 1 of the bar and the part of the track (Breakdown, Build or Drop) from rekordbox
 itself. It does not listen to the music.
 
@@ -13,7 +13,7 @@ re-sign rekordbox once. Re-signing changes your copy of rekordbox: read
 - [Set it up](#set-it-up)
 - [What re-signing changes](#what-re-signing-changes)
 - [Undo it](#undo-it)
-- [What RAYS reads](#what-rays-reads)
+- [What Sidechain reads](#what-sidechain-reads)
 - [How a bar gets its part](#how-a-bar-gets-its-part)
 - [Paused decks](#paused-decks)
 - [Light timing](#light-timing)
@@ -26,13 +26,13 @@ re-sign rekordbox once. Re-signing changes your copy of rekordbox: read
 - **Tempo and beat** of the deck that is master in rekordbox, pitch fader included.
 - **Beat 1 of the bar**, from rekordbox's beat grid. With Listen you press **R** on the "one"; here the
   "one" comes from the grid.
-- **The part of the track.** RAYS names every bar of the track Breakdown, Build or Drop from the bass
+- **The part of the track.** Sidechain names every bar of the track Breakdown, Build or Drop from the bass
   and the mids in it (see [How a bar gets its part](#how-a-bar-gets-its-part)). It knows this for the whole track
   ahead of time, so with **Auto** on the scene changes exactly on the bar.
 - **Energy boost** follows the part: nothing in a Breakdown, half the amount you set in a Build, all of
   it in a Drop.
 
-Setup shows what RAYS reads, so you can check it by ear: the track, the bar, the beat, the part and
+Setup shows what Sidechain reads, so you can check it by ear: the track, the bar, the beat, the part and
 what comes next, such as *bar 49, beat 1 · Drop · Breakdown in 16 bars*. The **Track** card at the
 top of the main window shows the same on the track's waveform: every bar in the colour of its part,
 a line where the deck is playing, and how many bars are left until the next part.
@@ -44,10 +44,10 @@ bar decides. Pressing a pad still turns Auto off and puts you in charge.
 ## What you need
 
 - **rekordbox 7.2.18.** No other version works. rekordbox keeps things at other places in its memory in
-  every version, and RAYS only knows where 7.2.18 keeps them.
+  every version, and Sidechain only knows where 7.2.18 keeps them.
 - **A Mac with Apple silicon or an Intel Mac,** on macOS 14 or later.
-- **rekordbox and RAYS on the same Mac.**
-- **RAYS built as an app** with `make build` (`Scripts/build-app.sh`), which makes `dist/RAYS.app`.
+- **rekordbox and Sidechain on the same Mac.**
+- **Sidechain built as an app** with `make build` (`Scripts/build-app.sh`), which makes `dist/Sidechain.app`.
   A copy started with `swift run` cannot read rekordbox: it lacks the permission the app is signed with.
 - **rekordbox re-signed once** with `Scripts/resign-rekordbox.sh` (below).
 - **Tracks analysed by rekordbox** (beat grid and waveform). rekordbox's phrase analysis is not needed
@@ -59,9 +59,9 @@ tried with an account outside that group.
 
 ## Set it up
 
-1. Build RAYS: `make build` (after `make bootstrap`, the first time).
+1. Build Sidechain: `make build` (after `make bootstrap`, the first time).
 2. Quit rekordbox.
-3. In Terminal, in the RAYS folder, run:
+3. In Terminal, in the Sidechain folder, run:
 
    ```sh
    Scripts/resign-rekordbox.sh
@@ -72,18 +72,18 @@ tried with an account outside that group.
    your Mac password. Signing takes about a minute, and the script checks the result.
 4. Open rekordbox. macOS may warn about it or ask again for permissions, and rekordbox may ask you to
    sign in again (see below).
-5. Open `dist/RAYS.app`. In **Setup → Controller** set the **Beat source** to **rekordbox**.
-6. Load a track on a deck and play it. The line under the choice says what RAYS follows.
+5. Open `dist/Sidechain.app`. In **Setup → Controller** set the **Beat source** to **rekordbox**.
+6. Load a track on a deck and play it. The line under the choice says what Sidechain follows.
 7. Turn on **AUTO** if the track should pick the scene.
 
-You run the script again after a rekordbox update or reinstall. RAYS never runs it for you.
+You run the script again after a rekordbox update or reinstall. Sidechain never runs it for you.
 
 ## What re-signing changes
 
 Some background. Every Mac app carries a signature: a seal from its maker that macOS checks, with a
 list of permissions (macOS calls them entitlements). macOS lets one program read the memory of another
 only when the program that is read carries the permission `get-task-allow` and the reader carries the
-debugger permission. RAYS's app is signed with the second one. rekordbox, as AlphaTheta ships it, does
+debugger permission. Sidechain's app is signed with the second one. rekordbox, as AlphaTheta ships it, does
 not carry the first.
 
 So the script signs rekordbox again. It reads the permissions rekordbox has, adds
@@ -103,22 +103,22 @@ What that means for your copy of rekordbox:
   account sign-in again.
 - **Other programs can read rekordbox too.** While rekordbox is re-signed, any program that carries the
   debugger permission, or that runs as root (with administrator rights), could read rekordbox's memory
-  while it runs. A program that can do that can also change what is there. RAYS only reads.
-- **A rekordbox update undoes it.** The update brings AlphaTheta's signature back, and RAYS says
-  *re-sign needed*. An update also brings another version, which RAYS cannot read anyway.
+  while it runs. A program that can do that can also change what is there. Sidechain only reads.
+- **A rekordbox update undoes it.** The update brings AlphaTheta's signature back, and Sidechain says
+  *re-sign needed*. An update also brings another version, which Sidechain cannot read anyway.
 - **rekordbox's licence terms may not allow it.** Re-signing changes the installed app, and the terms
-  you accepted may forbid modifying rekordbox. RAYS cannot judge that for you. Read the terms; the
+  you accepted may forbid modifying rekordbox. Sidechain cannot judge that for you. Read the terms; the
   decision is yours.
 
-RAYS's side of it: the app is signed with `com.apple.security.cs.debugger`
-(`Scripts/entitlements/rays.entitlements`). That permission is in every build of the app, whether you
-use this beat source or not. RAYS uses it for rekordbox only, and only while rekordbox is the chosen
+Sidechain's side of it: the app is signed with `com.apple.security.cs.debugger`
+(`Scripts/entitlements/sidechain.entitlements`). That permission is in every build of the app, whether you
+use this beat source or not. Sidechain uses it for rekordbox only, and only while rekordbox is the chosen
 beat source.
 
 ## Undo it
 
 Run rekordbox's installer again. It puts the app back as AlphaTheta signed it. Then choose another
-beat source in RAYS, such as Listen.
+beat source in Sidechain, such as Listen.
 
 To see which state rekordbox is in:
 
@@ -128,7 +128,7 @@ codesign -dv "/Applications/rekordbox 7/rekordbox.app"
 
 A re-signed rekordbox shows `Signature=adhoc`.
 
-## What RAYS reads
+## What Sidechain reads
 
 From rekordbox's memory, thirty times a second:
 
@@ -136,11 +136,11 @@ From rekordbox's memory, thirty times a second:
 - for decks 1 to 4: the tempo, the playback position, the track's title and artist, and where the
   track's analysis files are.
 
-Nothing else. RAYS never writes to rekordbox's memory and never pauses rekordbox. One reading took 12
+Nothing else. Sidechain never writes to rekordbox's memory and never pauses rekordbox. One reading took 12
 millionths of a second when it was measured.
 
 From the disk, in `~/Library/Pioneer/rekordbox/share/PIONEER/USBANLZ/`: the track's analysis files,
-for the beat grid and the stored waveform. RAYS only reads them.
+for the beat grid and the stored waveform. Sidechain only reads them.
 
 The tempo and the beat go where they go with every beat source: to the lights and to the Ableton Link
 session. The track's name and its waveform are shown in Setup and on the Track card. Nothing is sent
@@ -149,7 +149,7 @@ to the Internet.
 ## How a bar gets its part
 
 rekordbox stores a waveform of every analysed track in three bands. The Track card draws all three.
-To name the bars RAYS takes two of them, the low band (the bass) and the mid band (the body of the sound: leads, the growl of a bass line, most of a
+To name the bars Sidechain takes two of them, the low band (the bass) and the mid band (the body of the sound: leads, the growl of a bass line, most of a
 drum kit), and averages each over every bar of the beat grid. Then:
 
 1. The bars with the most bass in the track set the scale for the bass, and the bars with the most
@@ -175,17 +175,17 @@ drop times marked by ear on five tracks, it was within one bar on four and misse
 
 The two shares in step 1 (70 % of the bass, 50 % of the mids) can be changed. In **Setup › Controller**,
 under **Auto scenes**, the loaded track is drawn bar by bar: one row for the bass, one for the mids,
-each bar coloured by what RAYS will play for it, with a line across each row. Drag a line up and a bar
+each bar coloured by what Sidechain will play for it, with a line across each row. Drag a line up and a bar
 needs more of that band to count towards a Drop; the colours change at once, and so do the lights.
 
 - A track whose build is so busy that the laser comes on too early: raise the line the build reaches
   and the drop does not reach (often the bass line).
-- A drop that RAYS misses: lower a line.
+- A drop that Sidechain misses: lower a line.
 
 The lines are saved with your settings and apply to every track. **Reset lines** puts them back. A bar
 stops counting 5 % below each line.
 
-The other numbers are named constants in `Sources/RaysTempo/RekordboxSections.swift`. rekordbox's own phrase names (Intro, Up, Chorus…) are not used: they were wrong or of no use on
+The other numbers are named constants in `Sources/Tempo/RekordboxSections.swift`. rekordbox's own phrase names (Intro, Up, Chorus…) are not used: they were wrong or of no use on
 three of the five test tracks.
 
 ## Paused decks
@@ -208,29 +208,29 @@ At the top of the Live window:
 
 | Status | Meaning | What to do |
 |---|---|---|
-| **rekordbox · 145.0 BPM** | RAYS follows the master deck. | |
+| **rekordbox · 145.0 BPM** | Sidechain follows the master deck. | |
 | **rekordbox · paused** | The master deck stands still. The lights keep the last tempo. | |
 | **rekordbox · not running** | rekordbox is not open on this Mac. | Open rekordbox. |
-| **rekordbox · re-sign needed** | macOS does not let RAYS read rekordbox. | Run `Scripts/resign-rekordbox.sh`, and use the app from `dist/`, not `swift run`. |
+| **rekordbox · re-sign needed** | macOS does not let Sidechain read rekordbox. | Run `Scripts/resign-rekordbox.sh`, and use the app from `dist/`, not `swift run`. |
 | **rekordbox · 7.3.0 not supported** | This rekordbox is not 7.2.18. | Use rekordbox 7.2.18, or another beat source. |
 | **rekordbox · no track** | Nothing is loaded on the master deck. | Load a track. |
-| **rekordbox · no analysis** | RAYS did not find the track's analysis files. | Let rekordbox analyse the track, then load it again. |
+| **rekordbox · no analysis** | Sidechain did not find the track's analysis files. | Let rekordbox analyse the track, then load it again. |
 
-Whenever RAYS has nothing to follow, the lights run on at the last tempo and Auto leaves the scene as
-it is. RAYS does not switch to Listen by itself: choose Listen in Setup if you need it.
+Whenever Sidechain has nothing to follow, the lights run on at the last tempo and Auto leaves the scene as
+it is. Sidechain does not switch to Listen by itself: choose Listen in Setup if you need it.
 
 ## What it cannot do
 
-- **It hears nothing.** RAYS follows the track's file, not the sound. A fader pulled down, a bass cut on
+- **It hears nothing.** Sidechain follows the track's file, not the sound. A fader pulled down, a bass cut on
   the mixer, a filter or an effect is invisible to it: the lights play the Drop that is in the file.
   **Hold still when the music stops** belongs to Listen and does nothing here.
 - **It follows the master deck only**, whichever of the four decks that is. What the other decks play
   during a mix is not seen. Decks 3 and 4 are read at the places rekordbox keeps them next to decks 1
   and 2, and worked on a four-channel controller.
-- **A build as full as its drop reads as a Drop.** On one test track RAYS starts the Drop at 0:53
+- **A build as full as its drop reads as a Drop.** On one test track Sidechain starts the Drop at 0:53
   where the real one is at 1:19. There is no special rule for such tracks. A track with the same full
   sound from start to end reads as one long Drop.
-- **A track must be analysed.** If you load a track before rekordbox has finished analysing it, RAYS
+- **A track must be analysed.** If you load a track before rekordbox has finished analysing it, Sidechain
   looks for its files by the track's title. If the status still reads *no analysis*, load the track
   again.
 - **It trusts rekordbox's beat grid.** If the grid is off in rekordbox, the lights are off in the same
@@ -245,7 +245,7 @@ it is. RAYS does not switch to Listen by itself: choose Listen in Setup if you n
 
 Where rekordbox 7.2.18 keeps these values in memory comes from the
 [rkbx_link](https://github.com/grufkork/rkbx_link) project. The layout of the analysis files comes from
-Deep Symmetry's [DJ Link Ecosystem Analysis](https://djl-analysis.deepsymmetry.org/). RAYS includes no
+Deep Symmetry's [DJ Link Ecosystem Analysis](https://djl-analysis.deepsymmetry.org/). Sidechain includes no
 code from either: see [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md).
 
-RAYS is not affiliated with AlphaTheta. rekordbox is their trademark.
+Sidechain is not affiliated with AlphaTheta. rekordbox is their trademark.

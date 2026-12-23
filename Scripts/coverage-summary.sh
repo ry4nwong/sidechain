@@ -56,6 +56,6 @@ if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
         echo
         echo "$table"
         echo
-        echo "Sources only (Tests/, Vendor/ and .build/ excluded). The RaysApp executable is not linked into the test bundle, so it is not listed."
+        echo "Sources only (Tests/, Vendor/ and .build/ excluded). The SidechainApp executable is not linked into the test bundle, so it is not listed."
     } >> "$GITHUB_STEP_SUMMARY"
 fi

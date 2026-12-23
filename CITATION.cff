@@ -1,11 +1,14 @@
 cff-version: 1.2.0
-message: "If you use RAYS in a project, show or publication, please credit it as below."
-title: "RAYS: beat-synced DMX lighting for DJs"
+message: "If you use this software in a project, show or publication, please credit it as below."
+title: "Sidechain: beat-synced DMX lighting for DJs"
 type: software
 authors:
+  - family-names: Wong
+    given-names: Ryan
+    alias: ry4nwong
   - family-names: Gasparini
     given-names: Manuel
     alias: gasparoff
 license: MIT
-repository-code: "https://github.com/gasparoff/rays"
-keywords: [dmx, art-net, lighting, ableton-link, pro-dj-link, macos, swift]
+repository-code: "https://github.com/ry4nwong/sidechain"
+keywords: [dmx, lighting, laser, rekordbox, ableton-link, stream-deck, macos, swift]

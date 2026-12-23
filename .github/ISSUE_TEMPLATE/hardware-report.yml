@@ -1,10 +1,10 @@
 name: Hardware report
-description: Tell us RAYS works (or not) with your gear
+description: Tell us Sidechain works (or not) with your gear
 labels: [hardware-report]
 body:
   - type: textarea
     id: gear
-    attributes: { label: Gear, description: "DMX interface, fixtures + DMX modes" }
+    attributes: { label: Gear, description: "DMX cable, fixtures + DMX modes" }
     validations: { required: true }
   - type: dropdown
     id: result

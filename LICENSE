@@ -22,7 +22,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ---------------------------------------------------------------------------
-This license covers the RAYS source code in this repository. Third-party
+This license covers the Sidechain source code in this repository. Third-party
 components fetched at build time keep their own licenses; in particular the
-Ableton Link SDK is GPLv2+, so distributed RAYS.app binaries that include it
+Ableton Link SDK is GPLv2+, so distributed Sidechain.app binaries that include it
 are a combined work under GPLv2+. See THIRD_PARTY_NOTICES.md.

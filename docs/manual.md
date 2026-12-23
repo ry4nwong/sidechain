@@ -1,6 +1,6 @@
-# RAYS user guide
+# Sidechain user guide
 
-RAYS plays lighting choreographies on real DMX fixtures, in time with the music. It takes the tempo
+Sidechain plays lighting choreographies on real DMX fixtures, in time with the music. It takes the tempo
 and the downbeat from rekordbox, from the music the Mac plays or from Ableton Link, and sends DMX
 down a USB DMX cable. This guide takes you from a fresh install to a show.
 
@@ -20,7 +20,7 @@ down a USB DMX cable. This guide takes you from a fresh install to a show.
 ## Install
 
 This fork has no downloads: build the app from source, as [Build and run](../README.md#build-and-run)
-in the README says. RAYS needs macOS 14 or later, on Apple silicon or Intel.
+in the README says. Sidechain needs macOS 14 or later, on Apple silicon or Intel.
 
 The app is signed ad hoc, so macOS does not know its developer: the first time, open it with
 right-click › **Open** (or allow it once in System Settings → Privacy & Security).
@@ -30,18 +30,18 @@ share the tempo with other apps; the lights themselves are on a USB cable, not o
 
 ## First launch without lights
 
-RAYS opens on the **Live** window with the output off and the show stopped: the last scene is
+Sidechain opens on the **Live** window with the output off and the show stopped: the last scene is
 selected but nothing moves until you press **Play** in the top bar (or a scene pad). The same button then
 becomes **Pause**: it fades to dark and keeps the scene for the next Play. The stage preview draws your lights from the
-exact DMX values RAYS would send, so everything in this guide works without any hardware: you can
+exact DMX values Sidechain would send, so everything in this guide works without any hardware: you can
 learn the app and design scenes on a laptop.
 
 A fresh install of this fork starts with one light on the stage, the laser (Ehaho L2600, 34-channel
 mode, address 1), the **Open DMX cable** as the output and **Listen** as the beat source. Because of
-Listen, macOS asks at once for permission to capture audio; if you refuse, RAYS runs on its internal
+Listen, macOS asks at once for permission to capture audio; if you refuse, Sidechain runs on its internal
 tempo and the status reads **Listen · no signal**. The laser's patch is saved but not confirmed: nothing
 is sent to it until you tick **I've set the mode and address on each light to match this list** in
-*Setup › Lights* and turn the lights on. Everything can be changed in Setup, and RAYS keeps what you choose.
+*Setup › Lights* and turn the lights on. Everything can be changed in Setup, and Sidechain keeps what you choose.
 
 The status at the top tells you what the output is doing:
 
@@ -51,13 +51,13 @@ The status at the top tells you what the output is doing:
 | **Output on** | DMX is sent down the cable chosen in Setup. |
 | **BLACKOUT** | Every channel is at zero, whatever the scene. |
 
-**Lights on** (or Space) turns the output on; **Lights off** turns it off. RAYS remembers the choice for
+**Lights on** (or Space) turns the output on; **Lights off** turns it off. Sidechain remembers the choice for
 the next launch. Editing the patch or choosing another cable turns the output off, so a change
 in Setup never lights up a stage by surprise.
 
 ## Connect your DMX output
 
-RAYS sends DMX down one kind of interface: an **Open DMX cable**, a USB cable without its own
+Sidechain sends DMX down one kind of interface: an **Open DMX cable**, a USB cable without its own
 processor (FTDI based, such as the DSD TECH SH-RS09B). Plug it in and open **Setup → DMX output**:
 
 - **Device** is the cable. *Automatic* takes the first one found; pick one by name if several are
@@ -87,9 +87,9 @@ model and DMX mode), a DMX **Address** and a **Universe**.
 
 Your light is missing? A profile is one JSON file: see [Add a fixture](adding-a-fixture.md). You can
 also build one in the app with **Create profile**, choosing what each channel does. Fixtures' internal
-strobe, macro, program and sound-to-light channels are never driven by RAYS.
+strobe, macro, program and sound-to-light channels are never driven by Sidechain.
 
-RAYS lays the rig out on three positions today (left, center, right) and every scene is written for
+Sidechain lays the rig out on three positions today (left, center, right) and every scene is written for
 them. Support for any number of groups placed freely on the stage is being built
 ([ADR 0005](adr/0005-flexible-rig-model.md)).
 
@@ -97,10 +97,10 @@ them. Support for any number of groups placed freely on the stage is being built
 
 Open **Setup → Controller** and choose the **Beat source**:
 
-- **Link only**: RAYS joins the **Ableton Link** session (Traktor, rekordbox, djay,
+- **Link only**: Sidechain joins the **Ableton Link** session (Traktor, rekordbox, djay,
   Ableton Live, Serato and many more) and follows its tempo.
-- **Listen** (default): RAYS follows the music this Mac plays. See below.
-- **rekordbox** (experimental): while rekordbox 7.2.18 runs on the same Mac, RAYS takes
+- **Listen** (default): Sidechain follows the music this Mac plays. See below.
+- **rekordbox** (experimental): while rekordbox 7.2.18 runs on the same Mac, Sidechain takes
   the tempo, the beat and beat 1 of the bar from rekordbox's master deck, without listening. It also
   knows which bars of the track are Breakdown, Build and Drop, from the bass in each bar, so **Auto**
   changes scene exactly on the bar. rekordbox has to be re-signed once, which changes your copy of it:
@@ -113,17 +113,17 @@ Tempo shows at the top of the Live window, with four beat marks. If the lights h
 the bar, press **R** (or ↺) on the downbeat: the running scene restarts from its first beat. Ableton Link's
 tempo and phase are not changed.
 
-**Listen** is for DJ software that cannot send its tempo, such as rekordbox with a controller. RAYS hears
+**Listen** is for DJ software that cannot send its tempo, such as rekordbox with a controller. Sidechain hears
 what the Mac plays to one audio output (no microphone, no cable; macOS asks once for permission to
 capture audio), finds the tempo and the beats in the music, and keeps the lights and the laser looks on
 them, also while you move the tempo fader. To set it up:
 
 1. Choose **Listen** (a fresh install starts on it), then the audio output the music goes to. With a DJ
    controller, pick the controller and channels **1–2** (the master output; 3–4 is usually the headphone
-   cue). The meter moves when RAYS hears the music.
+   cue). The meter moves when Sidechain hears the music.
 2. Play a track. After a few seconds the status shows the tempo and **Locked**; at the top of the Live
    window it reads **Listen · 140.0 BPM**.
-3. RAYS hears the beats but not where a bar starts: press **R** on the "one".
+3. Sidechain hears the beats but not where a bar starts: press **R** on the "one".
 4. **Light timing** moves the lights against the beat, up to 150 ms each way. If they hit
    after the beat you hear, move it left; if they hit before it, move it right.
 5. **Energy boost** lets loud music push Energy up on top of your fader: nothing in a breakdown,
@@ -139,13 +139,13 @@ them, also while you move the tempo fader. To set it up:
 What to expect: in a breakdown without drums the lights keep running at the last tempo
 and lock again when the beat returns; the status reads **Listen · searching** while there is sound without
 a steady beat and **Listen · no signal** in silence. After a jump in tempo, such as a cut to a track at
-another speed, RAYS needs about 4–5 seconds. While you ride the tempo fader the lights trail the beat a
+another speed, Sidechain needs about 4–5 seconds. While you ride the tempo fader the lights trail the beat a
 little and settle a few seconds after you stop. The tempo is looked for between 100 and 190 BPM, so slower
 or faster music reads as a multiple (85 BPM as 170). Half-time dubstep at 140 reads as 140.
 
 **Auto** lets the music pick the scene as well. It needs Listen, or rekordbox, which finds the parts in
 its own way, without the meter and the thresholds described here: see
-[The rekordbox beat source](rekordbox.md). With Listen, RAYS reads three parts of a track from
+[The rekordbox beat source](rekordbox.md). With Listen, Sidechain reads three parts of a track from
 how loud the music really is: **Breakdown**, **Build** and **Drop**. Each one starts a pad of the bank
 selected in the Live window. In the EDM bank those are its three scenes of the same names; in the House
 bank they are Amber, Pulse and Drop. Choose other pads in *Setup › Controller*, below the Listen settings
@@ -254,7 +254,7 @@ Setup) and press Return.
 Under the tempo, the **scene miniature** shows the running scene's tracks and where the playhead is.
 Click it to open that scene in the editor.
 
-RAYS keeps the Mac awake while the output is on (the screen may still sleep) and reconnects to the same
+Sidechain keeps the Mac awake while the output is on (the screen may still sleep) and reconnects to the same
 cable by itself if it drops.
 
 ## Arrange the Live window
@@ -321,10 +321,10 @@ scenes and plugging in the Stream Deck never turn the output on.
 
 ### Elgato Stream Deck MK.2
 
-Plug the Stream Deck in and RAYS uses it by itself: there is nothing to install, and the keys start
+Plug the Stream Deck in and Sidechain uses it by itself: there is nothing to install, and the keys start
 with the layout below.
 **Quit the Elgato Stream Deck app first**: only one app can use the deck at a time. You can plug and
-unplug the deck while RAYS runs. The keys go blank when you quit RAYS.
+unplug the deck while Sidechain runs. The keys go blank when you quit Sidechain.
 
 | | 1 | 2 | 3 | 4 | 5 |
 |---|---|---|---|---|---|
@@ -342,7 +342,7 @@ unplug the deck while RAYS runs. The keys go blank when you quit RAYS.
   with nothing to follow: WAITING for music, or NO LISTEN when the beat source is neither *Listen* nor *rekordbox*. Grey and OFF otherwise. A pad or Build → Drop on the deck turns Auto off, as on screen.
 - **Flash** and **Build → Drop** act while you hold them. Releasing Build → Drop starts the Drop.
 - **First beat** shows the tempo and restarts the scene from its first beat, like the R key. With
-  *Listen* as the beat source, a green dot means the beat is locked and an amber ring means RAYS is
+  *Listen* as the beat source, a green dot means the beat is locked and an amber ring means Sidechain is
   still searching.
 - **Play / Pause** pauses the show and starts it again; Auto stays as it is. **Stop** fades to dark and
   turns Auto off. **Lights** (ON or OFF) and **Blackout** (red while on) do what the same buttons do
@@ -372,13 +372,13 @@ Blackout always work.
 
 ## Where your data lives
 
-Everything is plain JSON in `~/Library/Application Support/RAYS/` (older versions used
-`Light System/`; RAYS moves it on first launch): `patch.json`, `preferences.json`,
+Everything is plain JSON in `~/Library/Application Support/Sidechain/` (older versions used `RAYS/`,
+and `Light System/` before that; Sidechain moves it on first launch and leaves a link at the old name): `patch.json`, `preferences.json`,
 `custom-scenes.json`, and your own `Profiles/`. Files are written atomically. A file
 that can't be read is kept aside as `<name>.unreadable.json` and reported in Setup, never overwritten.
 Setup shows the exact folder (*Data saved in …*).
 
-RAYS has no account, no analytics and no update check. The only thing it does on your local network
+Sidechain has no account, no analytics and no update check. The only thing it does on your local network
 is Ableton Link, with the apps in the same Link session.
 
 ## Troubleshooting
@@ -397,5 +397,4 @@ then press **Refresh**; try another USB port or leave out the hub.
 **The lights are a beat late or early.** Press **R** on the downbeat. If they are consistently late,
 check the latency compensation of your DJ software's Link settings.
 
-Still stuck? Ask in [Discussions](https://github.com/gasparoff/rays/discussions) or open an
-[issue](https://github.com/gasparoff/rays/issues/new/choose).
+Still stuck? Open an [issue](https://github.com/ry4nwong/sidechain/issues/new/choose).

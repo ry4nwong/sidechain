@@ -1,13 +1,19 @@
 # Changelog
 
-All notable changes to RAYS are documented here.
+All notable changes to Sidechain are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the
 project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+The app is called **Sidechain** from here on. Until December 2026 it was called RAYS, the name of the
+project it began as a fork of; the entries below were written under that name and now say Sidechain.
+
+### Changed
+- **New name, icon and wordmark: Sidechain.** The app is `Sidechain.app` with the identifier `io.github.ry4nwong.sidechain`. At the first launch your saved files move from `~/Library/Application Support/RAYS` to `~/Library/Application Support/Sidechain` (a link is left at the old name, so an older build still finds them), and the window layout and the other small settings are copied from the old identifier. macOS asks again for the permissions it had given the old app: Bluetooth, listening to the Mac's audio, and the local network.
+
 ### Added
-- rekordbox beat source: the loaded track is drawn bar by bar in Setup › Controller, under Auto scenes: a row for the bass and a row for the mids, each bar coloured by what RAYS plays for it (Breakdown, Build, Drop), with the bar that plays marked. A line across each row says how much of that band a bar needs to count towards a Drop: drag it up when a busy build sets the laser off too early, down when a drop is missed. The lines apply to every track and are saved; **Reset lines** puts them back.
+- rekordbox beat source: the loaded track is drawn bar by bar in Setup › Controller, under Auto scenes: a row for the bass and a row for the mids, each bar coloured by what Sidechain plays for it (Breakdown, Build, Drop), with the bar that plays marked. A line across each row says how much of that band a bar needs to count towards a Drop: drag it up when a busy build sets the laser off too early, down when a drop is missed. The lines apply to every track and are saved; **Reset lines** puts them back.
 - rekordbox beat source: decks 3 and 4 are read as well, so the master deck is followed on a four-channel controller. They are read where rekordbox keeps them next to decks 1 and 2, and worked on a four-channel controller.
 - With rekordbox as the beat source, Setup › Controller shows Auto under it as well: the switch, the pad each part of a track plays (Breakdown, Build, Drop) and the Energy boost. Before, those could only be changed with Listen selected.
 - Performance faders follow the rig: one level fader per group of lights in the patch, named after the group, and Warm light only when a light has a white channel. The classic three-position rig keeps today's six faders.
@@ -21,7 +27,7 @@ project uses [Semantic Versioning](https://semver.org/).
 - A control of a laser look can **loop**: under **Animate**, **Loops on the beat** moves smoothly to the last stop and starts again at the first, instead of sliding back. On the L2600, whose angle values 0 to 127 are one full turn, that is a spin that keeps going one way. Steps, a slide and a loop keep their list when one is turned into another.
 - Five more laser looks for a drop, each with one kind of movement: **Dots sweep** (a row of dots sliding across and back, a crossing a beat), **Dots run** (the dots running one way, across in two beats and from the start again), **Shape spin** (once round every two beats), **Shape sweep** and **Shape pulse** (large on every beat, small in between). Saved looks from before get them once; delete the ones you do not want.
 - With a laser in the light list, a **Laser** list under each pad says which laser look the pad plays and lets you choose another, or **Default** to follow the default look. It plays at once if the pad is playing, and Auto uses it too.
-- **rekordbox** as a beat source (Setup › Controller, experimental): while rekordbox 7.2.18 runs on the same Mac (Apple silicon or Intel), RAYS takes the tempo, the beat and beat 1 of the bar from rekordbox's master deck and its beat grid, without listening. Every bar of a track is named Breakdown, Build or Drop from the bass in it, so Auto changes scene exactly on the bar; while a deck is paused the lights keep the last tempo, and a Drop steps down to Breakdown after a second. rekordbox has to be re-signed once with `Scripts/resign-rekordbox.sh`, which changes your copy of rekordbox, and the app is now signed with the debugger entitlement that reading needs: read [docs/rekordbox.md](docs/rekordbox.md) first. RAYS does not fall back to Listen by itself, and Intel Macs and other rekordbox versions are not supported yet.
+- **rekordbox** as a beat source (Setup › Controller, experimental): while rekordbox 7.2.18 runs on the same Mac (Apple silicon or Intel), Sidechain takes the tempo, the beat and beat 1 of the bar from rekordbox's master deck and its beat grid, without listening. Every bar of a track is named Breakdown, Build or Drop from the bass in it, so Auto changes scene exactly on the bar; while a deck is paused the lights keep the last tempo, and a Drop steps down to Breakdown after a second. rekordbox has to be re-signed once with `Scripts/resign-rekordbox.sh`, which changes your copy of rekordbox, and the app is now signed with the debugger entitlement that reading needs: read [docs/rekordbox.md](docs/rekordbox.md) first. Sidechain does not fall back to Listen by itself, and Intel Macs and other rekordbox versions are not supported yet.
 - Variants of the EDM pads to try: right-click **Breakdown**, **Build** or **Drop** in the EDM bank and choose one of five under **Variants**. Each uses many more colours than a palette of three and reads right on any beat: nothing in it counts from a bar, and a Drop variant starts at once instead of waiting for a downbeat. Choosing one saves it as the pad's scene, and it takes over at once if the pad is playing; **Restore original preset** brings the factory scene back.
 
 ### Changed
@@ -46,7 +52,7 @@ project uses [Semantic Versioning](https://semver.org/).
 - The **DMX USB Pro** output (ENTTEC DMX USB Pro and compatibles) is gone as well. Preferences that chose it now load with the Open DMX cable, which looks for the first cable it finds unless you had picked one for it.
 - The **Art-Net** output is gone too, and with it the node list, the manual IP address, the **Prepare light network** button that changed a network adapter with an administrator password, and the **ENTTEC** pill in the top bar. The one output is the **Open DMX cable**: Setup › DMX output shows its device and universe, with no protocol to choose. Preferences that chose Art-Net now load with the cable and with the lights switched off. The app no longer asks for an administrator password for anything. If an older build added the address 192.168.0.20 to an Ethernet adapter with that button, it is gone after the next restart; to take it away sooner, run `sudo ifconfig enN inet 192.168.0.20 -alias` with the adapter's name.
 - **MIDI controllers** are gone: the Xone:K2 and Akai APC40 mkII layouts, layouts in `Controllers/`, **Assign controls** and **Learn** in Setup › Controller, soft takeover and LED feedback. Setup › Controller keeps the Stream Deck, the beat source and Auto; the keyboard shortcuts and the Stream Deck work as before. A `midi.json` and a `Controllers/` folder left in Application Support are no longer read and are not touched. The Controller tab of Setup no longer has a dot: it only ever lit for a MIDI controller.
-- The **Italian translation** and the **Language** choice in Setup › Advanced are gone, along with the Restart now button and the Italian user guide: RAYS is English only. A language chosen earlier has no effect; the app opens in English.
+- The **Italian translation** and the **Language** choice in Setup › Advanced are gone, along with the Restart now button and the Italian user guide: Sidechain is English only. A language chosen earlier has no effect; the app opens in English.
 
 ## [0.2.0] - 2026-11-24
 
@@ -62,10 +68,10 @@ Signed and notarized app, composable Live window, user guide.
 - The stage preview draws every light as it looks, from its profile: PARs with their LED array, bars and pixel strips, LED panels, spots and moving heads on their yoke, blinder cells, besides the Varytec mirrors. Each zone and white emitter is coloured from the DMX values, in the order the profile declares.
 
 ### Changed
-- Play and Pause: RAYS opens with the show paused, the saved scene ready but nothing moving until you press Play (top bar or ⌘K) or a scene pad. Pause fades to dark in one beat and Play starts the same scene again on the beat. Blackout stays separate.
+- Play and Pause: Sidechain opens with the show paused, the saved scene ready but nothing moving until you press Play (top bar or ⌘K) or a scene pad. Pause fades to dark in one beat and Play starts the same scene again on the beat. Blackout stays separate.
 - Smaller, uniform corner radii across the app: one shared scale (10 points for panels, 6 for controls, 4 for chips) instead of values from 3 to 18 and pill shapes. Controls on the same row share one height: the top bar status boxes, Layout, Setup, search and Blackout are all 40 points high.
-- Saved files now live in `~/Library/Application Support/RAYS`. An existing `Light System` folder is moved there on first launch and a link is left at the old path, so nothing is lost and older builds still find it.
-- RAYS appears as "RAYS" on the Pro DJ Link network and in macOS MIDI, instead of the old project name.
+- Saved files now live in `~/Library/Application Support/RAYS` (the app's name at the time). An existing `Light System` folder is moved there on first launch and a link is left at the old path, so nothing is lost and older builds still find it.
+- The app appears under its own name on the Pro DJ Link network and in macOS MIDI, instead of the old project name.
 - The app is signed with a Developer ID and notarized by Apple: it opens with a double click, no more Open Anyway ([docs/releasing.md](docs/releasing.md)).
 
 ### Fixed
@@ -86,12 +92,12 @@ First public release.
 - Varytec Event Par, LED Pad 7 RGBWA / RGBWAUV profiles and generic RGBA/RGBWA/UV profiles.
 - English user interface, with Italian as the first translation (`Localization/`). Profile names and notes stay as published by the manufacturer.
 - Contributor docs, issue and PR templates, CI on macOS.
-- Release workflow: pushing a `v*` tag publishes `RAYS.app` (Apple silicon) on GitHub Releases; CI also builds the app for every change.
+- Release workflow: pushing a `v*` tag publishes `Sidechain.app` (Apple silicon) on GitHub Releases; CI also builds the app for every change.
 
 ### Changed
-- Core split into `RaysOutput`, `RaysTempo`, `RaysCore`, `RaysControl`, `RaysEngine` modules; the app lives in `Sources/RaysApp`.
+- Core split into `SidechainOutput`, `SidechainTempo`, `SidechainCore`, `SidechainControl`, `SidechainEngine` modules; the app lives in `Sources/App`.
 - `Scripts/build-app.sh` builds without the Beat Link helper (Pro DJ Link then unavailable) instead of failing; the bundled license notice now covers public distribution.
-- Bundle identifier is now `io.github.gasparoff.rays`. Saved patches and scenes are kept; the remembered scene bank and internal BPM reset once.
+- Bundle identifier is now `io.github.ry4nwong.sidechain`. Saved patches and scenes are kept; the remembered scene bank and internal BPM reset once.
 
 ### Fixed
 - A light test (Setup → Lights) no longer clears an active blackout or arms the output during blackout; the test buttons are disabled while blacked out.

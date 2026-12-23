@@ -1,4 +1,4 @@
-name-template: 'RAYS v$RESOLVED_VERSION'
+name-template: 'Sidechain v$RESOLVED_VERSION'
 tag-template: 'v$RESOLVED_VERSION'
 # Labels come from the autolabeler below (by changed paths) or are set by hand on the pull request.
 categories:

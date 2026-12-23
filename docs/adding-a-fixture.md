@@ -1,6 +1,6 @@
 # Add a fixture profile
 
-A fixture profile tells RAYS what each DMX channel of a light means. RAYS computes the
+A fixture profile tells Sidechain what each DMX channel of a light means. Sidechain computes the
 values; the profile only maps them. **No Swift required.**
 
 ## 1. Find the channel table
@@ -29,7 +29,7 @@ cp Profiles/community.generic.par-rgbw-6ch.json Profiles/acme.spot-rgb-7ch.json
 Rules:
 
 - The number of entries **must equal** the channel count of the mode.
-- Strobe, macro, program and sound-to-light channels are always `ignore`. RAYS never
+- Strobe, macro, program and sound-to-light channels are always `ignore`. Sidechain never
   triggers internal programs. The one exception in this fork is a laser, whose pattern, zoom,
   rotation and colour channels are `control` channels (3c).
 - Pixel fixtures: repeat `red/green/blue` per segment, in physical order. Use `"segment": n`
@@ -52,7 +52,7 @@ Set `"isVerified": true` **only** if you tested the profile on the physical ligh
 
 ## 3b. Optional: how the preview draws it
 
-The stage preview draws each light from its profile. By default RAYS infers the shape from
+The stage preview draws each light from its profile. By default Sidechain infers the shape from
 the channels: several repeated `red/green/blue` groups are a **bar** with its zones left to
 right in channel order, a single colour group is a **PAR**, white/blinder channels alone are a
 **blinder**. When that is not what your light looks like, add an optional `visual` key:
@@ -102,7 +102,7 @@ A laser look (`LaserLook`) sets each control channel to a fixed value, a list of
 the beat, a range that follows the Energy, or the colour nearest to the scene's. Control channels
 are never dimmed: only the gate follows the light level.
 
-Add an optional `laser` key so RAYS knows which channel is which. It is used to follow the scene's
+Add an optional `laser` key so Sidechain knows which channel is which. It is used to follow the scene's
 colour and to draw a stand-in on the stage; it never changes a DMX value by itself.
 
 ```json

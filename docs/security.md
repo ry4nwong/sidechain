@@ -1,12 +1,12 @@
 # Security model
 
-RAYS controls lights on a USB cable and a Bluetooth light. It does not talk to the Internet: no
-telemetry, no update checks, no accounts. This page lists what RAYS trusts, what it doesn't, and the code
+Sidechain controls lights on a USB cable and a Bluetooth light. It does not talk to the Internet: no
+telemetry, no update checks, no accounts. This page lists what Sidechain trusts, what it doesn't, and the code
 that enforces each boundary. To report a problem, see [SECURITY.md](../SECURITY.md).
 
 ## Network input
 
-The lights are not on the network: nothing RAYS itself writes listens for packets.
+The lights are not on the network: nothing Sidechain itself writes listens for packets.
 
 - **Open DMX** only sends. Its serial port ignores incoming data.
 - **Ableton Link** is the one part that uses the local network, to share a tempo with other Link
@@ -20,7 +20,7 @@ The lights are not on the network: nothing RAYS itself writes listens for packet
   universe; segments are clamped to 0–63. There is no channel kind for strobe, macro or program channels: profiles map them
   to `ignore`, which is always 0, and blackout zeroes every slot, constants included.
   `CommunityProfilesTests` validates every file in the repository on each pull request.
-- **Saved files** live in `~/Library/Application Support/RAYS/` and are written
+- **Saved files** live in `~/Library/Application Support/Sidechain/` and are written
   atomically. A damaged file is reported in the app and falls back to defaults; it never
   crashes the app.
 
@@ -34,16 +34,16 @@ Art-Net. An address it added is not permanent: it is gone after a restart, or at
 ## Reading rekordbox
 
 The rekordbox beat source reads another program's memory. macOS allows that only when both sides
-agree: the RAYS app is signed with `com.apple.security.cs.debugger`
-(`Scripts/entitlements/rays.entitlements`, in every build of the app), and the user has re-signed
-their rekordbox with `get-task-allow` using `Scripts/resign-rekordbox.sh`. RAYS never runs that
+agree: the Sidechain app is signed with `com.apple.security.cs.debugger`
+(`Scripts/entitlements/sidechain.entitlements`, in every build of the app), and the user has re-signed
+their rekordbox with `get-task-allow` using `Scripts/resign-rekordbox.sh`. Sidechain never runs that
 script, and it is the only part that needs administrator rights.
 
-RAYS only reads: it never writes to rekordbox's memory and never suspends it, and it opens
+Sidechain only reads: it never writes to rekordbox's memory and never suspends it, and it opens
 rekordbox only while rekordbox is the chosen beat source. It reads the master deck, and for each
 deck the tempo, the playback position, the track's title and artist and the path of its analysis
 files. The analysis files are parsed with a bounds check on every read
-(`RaysTempo/RekordboxAnalysis.swift`), so a damaged file gives no beat grid instead of a crash.
+(`Tempo/RekordboxAnalysis.swift`), so a damaged file gives no beat grid instead of a crash.
 
 A re-signed rekordbox can also be read by any other program that carries the debugger entitlement
 or runs as root. What re-signing changes, and how to undo it, is in [rekordbox](rekordbox.md).

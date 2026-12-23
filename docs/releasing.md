@@ -1,7 +1,7 @@
-# Releasing RAYS
+# Releasing Sidechain
 
 A release is a tag. Pushing `vX.Y.Z` runs [`release.yml`](../.github/workflows/release.yml): it tests,
-builds `RAYS.app`, signs it, notarizes it when the signing secrets exist,
+builds `Sidechain.app`, signs it, notarizes it when the signing secrets exist,
 attests the zip's provenance and publishes the GitHub release.
 
 ```sh
@@ -29,12 +29,12 @@ Repository secrets (Settings → Secrets and variables → Actions), set by the 
 | `APPLE_API_ISSUER_ID` | The Issuer ID shown above the keys list |
 
 The certificate is imported into a temporary keychain that is deleted at the end of the job; the API
-key file is deleted right after notarization. Locally, `RAYS_SIGN_IDENTITY="Developer ID Application: …"
+key file is deleted right after notarization. Locally, `SIDECHAIN_SIGN_IDENTITY="Developer ID Application: …"
 Scripts/build-app.sh` produces the same signed bundle from your own keychain.
 
-The RAYS executable is signed with one entitlement,
+The Sidechain executable is signed with one entitlement,
 `com.apple.security.cs.debugger`, in
-[`Scripts/entitlements/rays.entitlements`](../Scripts/entitlements/rays.entitlements): the
+[`Scripts/entitlements/sidechain.entitlements`](../Scripts/entitlements/sidechain.entitlements): the
 [rekordbox beat source](rekordbox.md) reads rekordbox's memory, and macOS allows that only with it.
 The build fails when the signed app lacks it. Notarization of an app with this entitlement has not
 been tried yet.

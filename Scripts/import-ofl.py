@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Convert Open Fixture Library fixtures into RAYS fixture profiles.
+"""Convert Open Fixture Library fixtures into Sidechain fixture profiles.
 
 Maintainer tool, never run by the app. Usage:
 
@@ -9,7 +9,7 @@ Maintainer tool, never run by the app. Usage:
 Open Fixture Library: MIT licence, (c) Florian & Felix Edelmann and contributors.
 Only channel maps are converted; no manual text or images are copied.
 
-A mode is imported only when RAYS can drive it safely:
+A mode is imported only when Sidechain can drive it safely:
   * it has red, green and blue channels (single-purpose ColorIntensity channels);
   * every other channel is either a plain Intensity channel (-> dimmer), a white/amber/warm/cold
     white intensity, a shutter channel with an "Open" range (-> constant inside that range), or a

@@ -1,22 +1,22 @@
 #!/bin/bash
-# Builds a release "RAYS.app" into dist/ with SwiftPM only, then signs it: ad hoc by default, or with a
-# Developer ID and the hardened runtime when RAYS_SIGN_IDENTITY is set (release workflow, ready to notarize).
+# Builds a release "Sidechain.app" into dist/ with SwiftPM only, then signs it: ad hoc by default, or with a
+# Developer ID and the hardened runtime when SIDECHAIN_SIGN_IDENTITY is set (release workflow, ready to notarize).
 # No network access, no system configuration changes, no external build tooling.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 
-APP_NAME="RAYS"
-BUNDLE_ID="io.github.gasparoff.rays"
-# Release builds pass RAYS_VERSION (e.g. from the git tag); local builds keep the last version.
-VERSION="${RAYS_VERSION:-1.5.5}"
-BUILD_NUMBER="${RAYS_BUILD_NUMBER:-$(date +%Y%m%d%H%M)}"
+APP_NAME="Sidechain"
+BUNDLE_ID="io.github.ry4nwong.sidechain"
+# Release builds pass SIDECHAIN_VERSION (e.g. from the git tag); local builds keep the last version.
+VERSION="${SIDECHAIN_VERSION:-1.5.5}"
+BUILD_NUMBER="${SIDECHAIN_BUILD_NUMBER:-$(date +%Y%m%d%H%M)}"
 # "Developer ID Application: Name (TEAMID)" from the keychain, or empty for an ad hoc signature.
-SIGN_IDENTITY="${RAYS_SIGN_IDENTITY:-}"
+SIGN_IDENTITY="${SIDECHAIN_SIGN_IDENTITY:-}"
 # The rekordbox beat source reads rekordbox's memory: the app is signed with this entitlement.
-APP_ENTITLEMENTS="$ROOT/Scripts/entitlements/rays.entitlements"
-DIST="${LIGHT_SYSTEM_DIST:-$ROOT/dist}"
+APP_ENTITLEMENTS="$ROOT/Scripts/entitlements/sidechain.entitlements"
+DIST="${SIDECHAIN_DIST:-$ROOT/dist}"
 APP="$DIST/$APP_NAME.app"
 
 if [ ! -f "Vendor/link/include/ableton/Link.hpp" ] || [ ! -f "Vendor/link/modules/asio-standalone/asio/include/asio.hpp" ]; then
@@ -25,27 +25,30 @@ if [ ! -f "Vendor/link/include/ableton/Link.hpp" ] || [ ! -f "Vendor/link/module
 fi
 
 # Never remove a bundle whose executable is in use.
-if /bin/ps -axo command= | /usr/bin/grep -Fqx "$APP/Contents/MacOS/LightSystem"; then
-  echo "Error: this app is running. Quit it, or set LIGHT_SYSTEM_DIST to build a separate copy." >&2
+if /bin/ps -axo command= | /usr/bin/grep -Fqx "$APP/Contents/MacOS/Sidechain"; then
+  echo "Error: this app is running. Quit it, or set SIDECHAIN_DIST to build a separate copy." >&2
   exit 1
 fi
 
-# RAYS_ARCH=x86_64 builds for Intel Macs (or arm64 for Apple silicon); empty means this Mac's own.
+# SIDECHAIN_ARCH=x86_64 builds for Intel Macs (or arm64 for Apple silicon); empty means this Mac's own.
 ARCH_FLAGS=()
-if [ -n "${RAYS_ARCH:-}" ]; then ARCH_FLAGS=(--arch "$RAYS_ARCH"); fi
+if [ -n "${SIDECHAIN_ARCH:-}" ]; then ARCH_FLAGS=(--arch "$SIDECHAIN_ARCH"); fi
 
 echo "==> swift build -c release ${ARCH_FLAGS[*]:-}"
-swift build -c release --product LightSystem ${ARCH_FLAGS[@]+"${ARCH_FLAGS[@]}"}
+swift build -c release --product Sidechain ${ARCH_FLAGS[@]+"${ARCH_FLAGS[@]}"}
 BIN_DIR="$(swift build -c release ${ARCH_FLAGS[@]+"${ARCH_FLAGS[@]}"} --show-bin-path)"
 
 echo "==> Assembling the bundle"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources/Licenses" "$APP/Contents/Resources/Profiles"
-cp "$BIN_DIR/LightSystem" "$APP/Contents/MacOS/LightSystem"
+cp "$BIN_DIR/Sidechain" "$APP/Contents/MacOS/Sidechain"
 # Community fixture profiles (Profiles/**/*.json, subfolders kept), loaded at startup next to the built-in ones.
 /usr/bin/rsync -a --include='*/' --include='*.json' --exclude='*' "$ROOT/Profiles/" "$APP/Contents/Resources/Profiles/"
 
-# RAYS is English only: the texts come from the code, and en.lproj marks the bundle as English.
+# The wordmark of the top bar (white artwork, for the dark window).
+cp "Assets/sidechain-wordmark-white.png" "$APP/Contents/Resources/Wordmark.png"
+
+# Sidechain is English only: the texts come from the code, and en.lproj marks the bundle as English.
 cp -R "$ROOT/Localization/en.lproj" "$APP/Contents/Resources/"
 
 cp "Vendor/link/LICENSE.md" "$APP/Contents/Resources/Licenses/AbletonLink-LICENSE.md"
@@ -53,8 +56,9 @@ cp "Vendor/link/GNU-GPL-v2.0.md" "$APP/Contents/Resources/Licenses/GNU-GPL-v2.0.
 cp "Vendor/link/modules/asio-standalone/asio/LICENSE_1_0.txt" "$APP/Contents/Resources/Licenses/ASIO-BSL-1.0.txt" 2>/dev/null \
   || cp "Vendor/link/modules/asio-standalone/LICENSE_1_0.txt" "$APP/Contents/Resources/Licenses/ASIO-BSL-1.0.txt" 2>/dev/null || true
 cat > "$APP/Contents/Resources/Licenses/NOTICE.txt" <<'EOF'
-RAYS source code is released under the MIT License:
-https://github.com/gasparoff/rays
+The source code of this app is released under the MIT License:
+https://github.com/ry4nwong/sidechain
+It is a fork of RAYS by Manuel Gasparini: https://github.com/gasparoff/rays
 
 This application includes Ableton Link (Copyright 2016, Ableton AG), licensed under the
 GNU General Public License v2 or later, and standalone ASIO (Boost Software License 1.0).
@@ -64,11 +68,11 @@ EOF
 
 # Original three-triangle icon, kept as-is (never regenerated over).
 ICON_KEY=""
-if [ -f "Assets/LightSystem.icns" ]; then
-  cp "Assets/LightSystem.icns" "$APP/Contents/Resources/AppIcon.icns"
+if [ -f "Assets/AppIcon.icns" ]; then
+  cp "Assets/AppIcon.icns" "$APP/Contents/Resources/AppIcon.icns"
   ICON_KEY="<key>CFBundleIconFile</key><string>AppIcon</string>"
 else
-  echo "Warning: Assets/LightSystem.icns is missing; the app has no icon." >&2
+  echo "Warning: Assets/AppIcon.icns is missing; the app has no icon." >&2
 fi
 
 cat > "$APP/Contents/Info.plist" <<EOF
@@ -80,7 +84,7 @@ cat > "$APP/Contents/Info.plist" <<EOF
   <key>CFBundleLocalizations</key><array><string>en</string></array>
   <key>CFBundleDisplayName</key><string>$APP_NAME</string>
   <key>CFBundleName</key><string>$APP_NAME</string>
-  <key>CFBundleExecutable</key><string>LightSystem</string>
+  <key>CFBundleExecutable</key><string>Sidechain</string>
   <key>CFBundleIdentifier</key><string>$BUNDLE_ID</string>
   <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
   <key>CFBundlePackageType</key><string>APPL</string>
@@ -93,11 +97,11 @@ cat > "$APP/Contents/Info.plist" <<EOF
   <key>NSSupportsAutomaticTermination</key><false/>
   <key>NSSupportsSuddenTermination</key><false/>
   <key>NSLocalNetworkUsageDescription</key>
-  <string>RAYS uses the local network to stay in time with other apps through Ableton Link.</string>
+  <string>Sidechain uses the local network to stay in time with other apps through Ableton Link.</string>
   <key>NSAudioCaptureUsageDescription</key>
-  <string>RAYS listens to the music this Mac is playing to keep the lights in time. Nothing is recorded or sent anywhere.</string>
+  <string>Sidechain listens to the music this Mac is playing to keep the lights in time. Nothing is recorded or sent anywhere.</string>
   <key>NSBluetoothAlwaysUsageDescription</key>
-  <string>RAYS uses Bluetooth to send colours to an LED strip controller you choose. It does not look for or talk to any other device.</string>
+  <string>Sidechain uses Bluetooth to send colours to an LED strip controller you choose. It does not look for or talk to any other device.</string>
   <key>NSHumanReadableCopyright</key><string>© Manuel Gasparini. MIT source; includes Ableton Link © Ableton AG (GPLv2+).</string>
 </dict>
 </plist>
@@ -125,7 +129,7 @@ SIGNED_ENTITLEMENTS="$(codesign -d --entitlements - --xml "$APP" 2>/dev/null || 
 case "$SIGNED_ENTITLEMENTS" in
   *com.apple.security.cs.debugger*) ;;
   *)
-    echo "Error: the signed app lacks com.apple.security.cs.debugger (Scripts/entitlements/rays.entitlements)." >&2
+    echo "Error: the signed app lacks com.apple.security.cs.debugger (Scripts/entitlements/sidechain.entitlements)." >&2
     exit 1
     ;;
 esac
