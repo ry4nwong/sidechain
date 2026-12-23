@@ -34,7 +34,8 @@ Sidechain opens on the **Live** window with the output off and the show stopped:
 selected but nothing moves until you press **Play** in the top bar (or a scene pad). The same button then
 becomes **Pause**: it fades to dark and keeps the scene for the next Play. The stage preview draws your lights from the
 exact DMX values Sidechain would send, so everything in this guide works without any hardware: you can
-learn the app and design scenes on a laptop.
+learn the app and design scenes on a laptop. It is a tidy stage, not your room: the lights stand in a
+row from left to right, a laser throws its beams straight up and a rope is a glowing line along the floor.
 
 A fresh install of this fork starts with one light on the stage, the laser (Ehaho L2600, 34-channel
 mode, address 1), the **Open DMX cable** as the output and **Listen** as the beat source. Because of
@@ -274,6 +275,22 @@ The **Track** panel at the top shows the track rekordbox plays (see
 The pencil on a scene (or **Edit scene…**) opens the full-window editor. Built-in scenes keep their
 originals: your changes are saved as an edited version (**EDITED**), and **Restore original preset…**
 brings the factory one back. **Make a personal copy…** turns a scene into one of your own.
+
+The editor opens on one screen, under a live preview:
+
+- **Colors:** the scene's three colors. The hits take them in turn.
+- **Rhythm:** six ready-made rhythms (Every beat, Half-time, Offbeats, Eighths, 3 + 3 + 2, Once a bar)
+  and one bar of sixteen steps. Click a step to cycle full hit → soft hit → off.
+- **Feel:** how each hit looks. **Punch** is a sharp hit that drops back fast, **Pulse** a softer one
+  with a longer tail, **Swell** rises into each hit and falls away, **Steady** stays on and changes
+  color on each hit. Punch and Pulse never go dark between two hits.
+- **Laser:** the laser look of the pad, for a pad on a rig with a laser. It is the same setting as in
+  the pad's pop-up and is saved at once.
+
+A scene with more than that (the built-in EDM scenes, a House scene) opens with its colors only:
+choosing a rhythm or a feel replaces its tracks, and ⌘Z brings them back.
+
+**Advanced** in the header opens the full editor, for a rig with several groups of lights:
 
 - The **rhythm grid** shows up to eight tracks on a shared time axis. Each track has its own step
   (1/4, 1/8, 1/16) and cycle; short cycles repeat. Click a cell to cycle strong → soft → off, drag to
