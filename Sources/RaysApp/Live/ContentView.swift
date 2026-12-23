@@ -45,6 +45,13 @@ struct ContentView: View {
     /// ends up under the window's lower edge (the laser at the bottom of a tall layout) is reached by
     /// scrolling, not by making the window taller. While everything fits, the panels are as tall as the
     /// room under the bar and the stage takes what is left.
+    /// The saved layout, without the Track panel while there is no track to draw: it shows what
+    /// rekordbox plays. In Layout mode it is there whatever the beat source, to be moved or hidden.
+    private var shownLayout: LiveLayout {
+        let layout = layoutStore.layout
+        return model.prefs.beatSource == .rekordbox || layoutStore.editing ? layout : layout.hiding([.track])
+    }
+
     private func dashboard(compact: Bool) -> some View {
         let gap: CGFloat = compact ? 10 : 14, edge: CGFloat = compact ? 14 : 18
         return VStack(spacing: 0) {
@@ -56,7 +63,7 @@ struct ContentView: View {
             GeometryReader { room in
                 ScrollView(.vertical) {
                     VStack(spacing: gap) {
-                        LiveGrid(layout: layoutStore.layout, spacing: gap) { panel in
+                        LiveGrid(layout: shownLayout, spacing: gap) { panel in
                             switch panel {
                             case .tempo: TempoPanel(compact: compact)
                             case .stage: StagePanel()
@@ -64,6 +71,7 @@ struct ContentView: View {
                             case .customScenes: CustomSceneBar(store: model.customScenes)
                             case .performance: ControlBar()
                             case .laser: LaserPanel()
+                            case .track: TrackPanel(listener: model.rekordbox)
                             }
                         }
                         if !layoutStore.layout.contains(.stage) { Spacer(minLength: 0) }

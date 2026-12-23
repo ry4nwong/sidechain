@@ -4,8 +4,9 @@ import XCTest
 final class LiveLayoutTests: XCTestCase {
     func testStandardLayoutMatchesTheFixedWindowOfEarlierVersions() {
         let layout = LiveLayout.standard
-        XCTAssertEqual(layout.visiblePanels, [.tempo, .stage, .scenes, .customScenes, .performance])
-        XCTAssertEqual(layout.rows.map { $0.map(\.panel) }, [[.tempo, .stage], [.scenes], [.customScenes], [.performance]])
+        XCTAssertEqual(layout.visiblePanels, [.track, .tempo, .stage, .scenes, .customScenes, .performance])
+        XCTAssertEqual(
+            layout.rows.map { $0.map(\.panel) }, [[.track], [.tempo, .stage], [.scenes], [.customScenes], [.performance]])
         XCTAssertEqual(layout.hiddenPanels, [.laser], "the Laser panel is added by hand in Layout mode")
     }
 
@@ -20,6 +21,7 @@ final class LiveLayoutTests: XCTestCase {
 
     func testMoveAndShiftReorderPanels() {
         var layout = LiveLayout.standard
+        layout.hide(.track)
         layout.move(.performance, to: .tempo)
         XCTAssertEqual(layout.visiblePanels, [.performance, .tempo, .stage, .scenes, .customScenes])
         layout.shift(.performance, by: 1)
@@ -49,6 +51,8 @@ final class LiveLayoutTests: XCTestCase {
         XCTAssertTrue(layout.contains(.performance))
         layout.hide(.tempo)
         XCTAssertEqual(layout.hiddenPanels, [.tempo, .laser])
+        XCTAssertFalse(layout.hiding([.performance, .stage]).contains(.stage))
+        XCTAssertTrue(layout.hiding([.performance, .stage]).contains(.performance), "not even for a moment")
         layout.show(.tempo)
         XCTAssertEqual(layout.visiblePanels.last, .tempo)
 
@@ -70,7 +74,8 @@ final class LiveLayoutTests: XCTestCase {
             + #"{"panel":"tempo"},{"span":3},7,{"panel":"performance","span":12}],"extra":true}"#
         let newer = Data(json.utf8)
         let decoded = LiveLayout.decodeSaved(newer)
-        XCTAssertEqual(decoded.slots, [.init(.stage, span: 12), .init(.tempo, span: 12), .init(.performance, span: 12)])
+        XCTAssertEqual(
+            decoded.slots, [.init(.track, span: 12), .init(.stage, span: 12), .init(.tempo, span: 12), .init(.performance, span: 12)])
 
         XCTAssertEqual(LiveLayout.decodeSaved(nil), .standard)
         XCTAssertEqual(LiveLayout.decodeSaved(Data("not json".utf8)), .standard)
@@ -78,7 +83,7 @@ final class LiveLayoutTests: XCTestCase {
 
     /// The raw values are written to the preferences: renaming a case would reset saved layouts.
     func testStoredPanelNamesAreStable() {
-        XCTAssertEqual(LivePanel.allCases.map(\.rawValue), ["tempo", "stage", "scenes", "customScenes", "performance", "laser"])
+        XCTAssertEqual(LivePanel.allCases.map(\.rawValue), ["tempo", "stage", "scenes", "customScenes", "performance", "laser", "track"])
     }
 
     /// The Laser panel is in no preset: it is shown from Layout mode, lands at the end at full width, can
@@ -106,7 +111,7 @@ final class LiveLayoutTests: XCTestCase {
             #"{"slots":[{"panel":"stage","span":9},{"panel":"tempo","span":3},{"panel":"scenes","span":12},"#
             + #"{"panel":"customScenes","span":12},{"panel":"performance","span":12}]}"#
         let decoded = LiveLayout.decodeSaved(Data(old.utf8))
-        XCTAssertEqual(decoded, LiveLayout.Preset.tempoRight.layout)
+        XCTAssertEqual(decoded, LiveLayout.Preset.tempoRight.layout, "with the Track panel put on top, see below")
         XCTAssertEqual(decoded.hiddenPanels, [.laser])
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]
@@ -114,8 +119,36 @@ final class LiveLayoutTests: XCTestCase {
         XCTAssertFalse(written.contains("laser"))
         XCTAssertEqual(try JSONDecoder().decode(LiveLayout.self, from: Data(written.utf8)), decoded)
 
-        // And one saved with the panel by this version.
+        // And one saved with the Laser panel, before the Track panel.
         let new = #"{"slots":[{"panel":"stage","span":12},{"panel":"laser","span":6},{"panel":"performance","span":6}]}"#
-        XCTAssertEqual(LiveLayout.decodeSaved(Data(new.utf8)).visiblePanels, [.stage, .laser, .performance])
+        XCTAssertEqual(LiveLayout.decodeSaved(Data(new.utf8)).visiblePanels, [.track, .stage, .laser, .performance])
+    }
+
+    /// The Track panel is first in every preset, at full width. A layout saved before it existed
+    /// (no version) gets it at the top once; from then on a layout without it is one whose user hid
+    /// it, and it stays hidden.
+    func testTheTrackPanelIsAddedOnceToALayoutSavedBeforeIt() throws {
+        for preset in LiveLayout.Preset.allCases {
+            XCTAssertEqual(preset.layout.slots.first, .init(.track, span: 12), "\(preset)")
+        }
+        XCTAssertTrue(LivePanel.track.canHide)
+        XCTAssertFalse(LivePanel.track.fillsHeight)
+
+        let old = #"{"slots":[{"panel":"stage","span":12},{"panel":"laser","span":12},{"panel":"performance","span":12}]}"#
+        let decoded = LiveLayout.decodeSaved(Data(old.utf8))
+        XCTAssertEqual(decoded.visiblePanels, [.track, .stage, .laser, .performance])
+        XCTAssertEqual(decoded.span(of: .track), 12)
+
+        var hidden = decoded
+        hidden.hide(.track)
+        let data = try JSONEncoder().encode(hidden)
+        let written = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        XCTAssertEqual(written["version"] as? Int, LiveLayout.currentVersion)
+        XCTAssertEqual(LiveLayout.decodeSaved(data).visiblePanels, [.stage, .laser, .performance], "hidden by the user: it stays hidden")
+        XCTAssertEqual(LiveLayout.decodeSaved(data), hidden)
+
+        // What the window shows without rekordbox: the saved layout is not changed by it.
+        XCTAssertEqual(decoded.hiding([.track]).visiblePanels, [.stage, .laser, .performance])
+        XCTAssertTrue(decoded.contains(.track))
     }
 }

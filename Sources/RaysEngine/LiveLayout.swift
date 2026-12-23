@@ -6,6 +6,9 @@ public enum LivePanel: String, Codable, CaseIterable, Identifiable, Sendable {
     /// The laser's look, its readout and the door to the laser bench. In no preset: it starts hidden and
     /// is added in Layout mode.
     case laser
+    /// The track the lights follow, as a waveform: full width at the top of every preset. The window
+    /// shows it only while rekordbox is the beat source (there is no track to draw otherwise).
+    case track
     public var id: String { rawValue }
 
     /// The performance panel holds the output switch, Build → Drop, Flash and Stop, so it can never be hidden.
@@ -37,6 +40,10 @@ public struct LiveLayout: Codable, Equatable, Sendable {
     public static let columns = 12
     /// Widths offered by the narrower / wider buttons, in columns.
     public static let spanSteps = [3, 4, 6, 8, 9, 12]
+    /// Written with a saved layout. A layout saved without one is version 1, from before the Track
+    /// panel existed: it gets that panel at the top, once. From version 2 on a layout without the
+    /// panel is one whose user hid it.
+    public static let currentVersion = 2
 
     public private(set) var slots: [LivePanelSlot]
 
@@ -54,26 +61,35 @@ public struct LiveLayout: Codable, Equatable, Sendable {
             switch self {
             case .classic:
                 return LiveLayout([
-                    .init(.tempo, span: 3), .init(.stage, span: 9), .init(.scenes, span: 12),
+                    .init(.track, span: 12), .init(.tempo, span: 3), .init(.stage, span: 9), .init(.scenes, span: 12),
                     .init(.customScenes, span: 12), .init(.performance, span: 12),
                 ])
             case .tempoRight:
                 return LiveLayout([
-                    .init(.stage, span: 9), .init(.tempo, span: 3), .init(.scenes, span: 12),
+                    .init(.track, span: 12), .init(.stage, span: 9), .init(.tempo, span: 3), .init(.scenes, span: 12),
                     .init(.customScenes, span: 12), .init(.performance, span: 12),
                 ])
             case .bigStage:
                 return LiveLayout([
-                    .init(.stage, span: 12), .init(.scenes, span: 12), .init(.customScenes, span: 12), .init(.performance, span: 12),
+                    .init(.track, span: 12), .init(.stage, span: 12), .init(.scenes, span: 12), .init(.customScenes, span: 12),
+                    .init(.performance, span: 12),
                 ])
             case .minimal:
-                return LiveLayout([.init(.stage, span: 12), .init(.scenes, span: 12), .init(.performance, span: 12)])
+                return LiveLayout([
+                    .init(.track, span: 12), .init(.stage, span: 12), .init(.scenes, span: 12), .init(.performance, span: 12),
+                ])
             }
         }
     }
 
-    /// The arrangement RAYS had before layouts were editable.
+    /// The arrangement RAYS had before layouts were editable, with the Track panel above it.
     public static let standard = Preset.classic.layout
+
+    /// This layout without `panels`, for a window that has nothing to show in them right now. The
+    /// saved layout keeps them.
+    public func hiding(_ panels: Set<LivePanel>) -> LiveLayout {
+        LiveLayout(slots.filter { !panels.contains($0.panel) || !$0.panel.canHide })
+    }
 
     // MARK: Queries
 
@@ -166,7 +182,7 @@ public struct LiveLayout: Codable, Equatable, Sendable {
 
     // MARK: Codable
 
-    private enum CodingKeys: String, CodingKey { case slots }
+    private enum CodingKeys: String, CodingKey { case slots, version }
     private enum SlotKeys: String, CodingKey { case panel, span }
 
     /// Unknown panels (from a newer RAYS) and malformed entries are skipped instead of failing.
@@ -183,12 +199,17 @@ public struct LiveLayout: Codable, Equatable, Sendable {
             let span = (try? entry.decode(Int.self, forKey: .span)) ?? Self.columns
             slots.append(LivePanelSlot(panel, span: span))
         }
+        let version = (try? container.decodeIfPresent(Int.self, forKey: .version)) ?? 1
+        if version < 2, !slots.contains(where: { $0.panel == .track }) {
+            slots.insert(LivePanelSlot(.track, span: Self.columns), at: 0)
+        }
         self.init(slots)
     }
 
     public func encode(to encoder: Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encode(slots, forKey: .slots)
+        try container.encode(Self.currentVersion, forKey: .version)
     }
 
     /// Reads a saved layout; anything unreadable falls back to `standard`.
