@@ -33,7 +33,9 @@ re-sign rekordbox once. Re-signing changes your copy of rekordbox: read
   it in a Drop.
 
 Setup shows what RAYS reads, so you can check it by ear: the track, the bar, the beat, the part and
-what comes next, such as *bar 49, beat 1 · Drop · Breakdown in 16 bars*.
+what comes next, such as *bar 49, beat 1 · Drop · Breakdown in 16 bars*. The **Track** card at the
+top of the main window shows the same on the track's waveform: every bar in the colour of its part,
+a line where the deck is playing, and how many bars are left until the next part.
 
 The part picks a scene only while **Auto** is on, as with Listen: Breakdown, Build and Drop each start
 the pad you chose for them in *Setup › Controller*. There are no thresholds here and no waiting: the
@@ -141,12 +143,13 @@ From the disk, in `~/Library/Pioneer/rekordbox/share/PIONEER/USBANLZ/`: the trac
 for the beat grid and the stored waveform. RAYS only reads them.
 
 The tempo and the beat go where they go with every beat source: to the lights and to the Ableton Link
-session. The track's name is shown in Setup. Nothing is sent to the Internet.
+session. The track's name and its waveform are shown in Setup and on the Track card. Nothing is sent
+to the Internet.
 
 ## How a bar gets its part
 
-rekordbox stores a waveform of every analysed track in three bands. RAYS takes two of them, the low
-band (the bass) and the mid band (the body of the sound: leads, the growl of a bass line, most of a
+rekordbox stores a waveform of every analysed track in three bands. The Track card draws all three.
+To name the bars RAYS takes two of them, the low band (the bass) and the mid band (the body of the sound: leads, the growl of a bass line, most of a
 drum kit), and averages each over every bar of the beat grid. Then:
 
 1. The bars with the most bass in the track set the scale for the bass, and the bars with the most
