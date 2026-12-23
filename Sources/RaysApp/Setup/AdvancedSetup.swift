@@ -78,7 +78,7 @@ struct AdvancedSetup: View {
                     Text(
                         String(
                             localized:
-                                "RAYS is open source under the MIT license: github.com/gasparoff/rays. The app includes the Ableton Link SDK (© Ableton AG, GNU GPL v2 or later) and standalone ASIO (Boost Software License 1.0), so the app as a whole is distributed under the GPL v2 or later, with its complete source at the address above. The license texts are in the app's Resources/Licenses folder."
+                                "This app is open source under the MIT license: github.com/ry4nwong/rays. It is a fork of RAYS by Manuel Gasparini (github.com/gasparoff/rays). The app includes the Ableton Link SDK (© Ableton AG, GNU GPL v2 or later) and standalone ASIO (Boost Software License 1.0), so the app as a whole is distributed under the GPL v2 or later, with its complete source at the address above. The license texts are in the app's Resources/Licenses folder."
                         )
                     )
                     .font(note).foregroundStyle(Theme.secondary).fixedSize(horizontal: false, vertical: true)

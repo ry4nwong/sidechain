@@ -397,5 +397,4 @@ then press **Refresh**; try another USB port or leave out the hub.
 **The lights are a beat late or early.** Press **R** on the downbeat. If they are consistently late,
 check the latency compensation of your DJ software's Link settings.
 
-Still stuck? Ask in [Discussions](https://github.com/gasparoff/rays/discussions) or open an
-[issue](https://github.com/gasparoff/rays/issues/new/choose).
+Still stuck? Open an [issue](https://github.com/ry4nwong/rays/issues/new/choose).

@@ -7,4 +7,4 @@ and focus on what is best for the community. Harassment of any kind is not toler
 
 Report unacceptable behavior privately to the maintainer through
 [GitHub's private reporting](../../security/advisories/new) or by direct message to
-@gasparoff. Reports are handled confidentially.
+@ry4nwong. Reports are handled confidentially.

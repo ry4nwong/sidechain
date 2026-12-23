@@ -53,8 +53,9 @@ cp "Vendor/link/GNU-GPL-v2.0.md" "$APP/Contents/Resources/Licenses/GNU-GPL-v2.0.
 cp "Vendor/link/modules/asio-standalone/asio/LICENSE_1_0.txt" "$APP/Contents/Resources/Licenses/ASIO-BSL-1.0.txt" 2>/dev/null \
   || cp "Vendor/link/modules/asio-standalone/LICENSE_1_0.txt" "$APP/Contents/Resources/Licenses/ASIO-BSL-1.0.txt" 2>/dev/null || true
 cat > "$APP/Contents/Resources/Licenses/NOTICE.txt" <<'EOF'
-RAYS source code is released under the MIT License:
-https://github.com/gasparoff/rays
+The source code of this app is released under the MIT License:
+https://github.com/ry4nwong/rays
+It is a fork of RAYS by Manuel Gasparini: https://github.com/gasparoff/rays
 
 This application includes Ableton Link (Copyright 2016, Ableton AG), licensed under the
 GNU General Public License v2 or later, and standalone ASIO (Boost Software License 1.0).

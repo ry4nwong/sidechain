@@ -11,8 +11,8 @@ body:
     attributes: { label: Steps to reproduce }
   - type: input
     id: version
-    attributes: { label: RAYS version, placeholder: "1.5.5" }
+    attributes: { label: Version or commit, placeholder: "the commit you built, e.g. 7f5b9f2" }
     validations: { required: true }
   - type: textarea
     id: setup
-    attributes: { label: Setup, description: "macOS version, Mac model, DMX interface, fixtures, Stream Deck" }
+    attributes: { label: Setup, description: "macOS version, Mac model, rekordbox version, DMX cable, fixtures, Stream Deck" }

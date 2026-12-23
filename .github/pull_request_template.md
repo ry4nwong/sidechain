@@ -12,7 +12,7 @@
 ## How was it tested?
 
 - [ ] `swift test` passes
-- [ ] Tested on hardware: <!-- node, fixtures, Stream Deck -->
+- [ ] Tested on hardware: <!-- DMX cable, fixtures, Stream Deck, rekordbox -->
 - [ ] Tested only in the stage preview
 
 ## Checklist
