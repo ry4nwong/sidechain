@@ -6,12 +6,12 @@ import RaysCore
 /// The 30 Hz lighting engine: tempo in, scenes and choreography, DMX out through an `OutputDriver`, snapshots to the UI.
 ///
 /// `@unchecked Sendable`: every mutable stored property is owned by the serial `queue`. Public
-/// methods only enqueue work on it (or `queue.sync` for shutdown and tests); the timer, the
-/// driver's receive callback and the driver itself run on it. The two callbacks below are the
-/// exception: they may be set from any thread and are guarded by `callbackLock`.
+/// methods only enqueue work on it (or `queue.sync` for shutdown and tests); the timer and the
+/// driver run on it. The snapshot callback below is the exception: it may be set from any thread
+/// and is guarded by `callbackLock`.
 public final class LightEngine: @unchecked Sendable {
     public static let frameRate = 30.0
-    /// Light is rendered this far ahead of the Link beat to cover Art-Net + fixture processing.
+    /// Light is rendered this far ahead of the Link beat to cover the DMX output + fixture processing.
     public static let outputLatency: TimeInterval = 0.040
     /// Energy changes are smoothed with this time constant (no jumps from a fader flick).
     public static let energySmoothing: TimeInterval = 0.4
@@ -38,21 +38,13 @@ public final class LightEngine: @unchecked Sendable {
         get { callbackLock.withLock { snapshotHandler } }
         set { callbackLock.withLock { snapshotHandler = newValue } }
     }
-    /// The driver auto-selected a node; called on `queue`. Safe to set from any thread.
-    public var onPreferredNodeChanged: ((String?) -> Void)? {
-        get { callbackLock.withLock { preferredNodeHandler } }
-        set { callbackLock.withLock { preferredNodeHandler = newValue } }
-    }
-    /// Guards only the two handlers above, which the app sets from the main thread. Held just to
-    /// copy a reference, never while a handler runs.
+    /// Guards only the handler above, which the app sets from the main thread. Held just to
+    /// copy a reference, never while the handler runs.
     private let callbackLock = NSLock()
     private var snapshotHandler: ((EngineSnapshot) -> Void)?
-    private var preferredNodeHandler: ((String?) -> Void)?
 
     private let tempo: TempoSource
     private var output: OutputDriver
-    private let transport: DatagramTransport
-    private let interfaces: () -> [NetworkInterface]
     private let clock: () -> TimeInterval
     private var baseLibrary: ProfileLibrary
     private var timer: DispatchSourceTimer?
@@ -90,7 +82,7 @@ public final class LightEngine: @unchecked Sendable {
     /// `levels.masters` and `overrides` by group position, rebuilt when either changes, so the frame
     /// reads arrays instead of looking group ids up.
     private var mix = GroupMix(ids: RigFrame.black.groups.map(\.id), masters: ShowSettings().masters)
-    private var lastSocketAttempt: TimeInterval = -.infinity
+    private var lastOpenAttempt: TimeInterval = -.infinity
     private var patch = Patch.empty
     private var patchIssues: [PatchIssue] = []
     private var patchConfirmed = false
@@ -101,12 +93,12 @@ public final class LightEngine: @unchecked Sendable {
     private let rigLock = NSLock()
     /// Copy of `cache.rig.spatial`, written on `queue` when the patch changes and read from any thread.
     private var lookRig = SpatialRig.classic
-    /// Network part of the snapshot, refreshed at a low rate or when something changed.
-    private var network = NetworkStatus()
-    private var networkRefreshedAt: TimeInterval = -.infinity
-    private var networkWasOpen = false
-    /// Set by user actions that change the network selection: refresh on the next snapshot.
-    private var networkDirty = true
+    /// Output part of the snapshot, refreshed at a low rate or when something changed.
+    private var outputStatus = OutputStatus()
+    private var outputRefreshedAt: TimeInterval = -.infinity
+    private var outputWasOpen = false
+    /// Set by actions that change the output or the patch: refresh on the next snapshot.
+    private var outputDirty = true
     private var framesSent: UInt64 = 0
     private var accentOn = false
     private var accentStart: TimeInterval = 0
@@ -147,8 +139,7 @@ public final class LightEngine: @unchecked Sendable {
 
     /// `runsTimer: false` lets tests drive frames manually with `stepForTesting()`.
     public init(
-        tempo: TempoSource, transport: DatagramTransport,
-        interfaces: @escaping () -> [NetworkInterface] = NetworkInterface.current,
+        tempo: TempoSource,
         library: ProfileLibrary = ProfileLibrary(),
         clock: @escaping () -> TimeInterval = { ProcessInfo.processInfo.systemUptime },
         runsTimer: Bool = true,
@@ -157,13 +148,10 @@ public final class LightEngine: @unchecked Sendable {
     ) {
         self.runsTimer = runsTimer
         self.tempo = tempo
-        self.transport = transport
-        self.interfaces = interfaces
-        self.output = outputDrivers.make(id: outputDriverID, transport: transport, interfaces: interfaces)
+        self.output = outputDrivers.make(id: outputDriverID)
         self.baseLibrary = library
         self.clock = clock
         rebuildPatchCacheLocked()
-        observeOutputDriver()
     }
 
     // MARK: Lifecycle
@@ -173,10 +161,10 @@ public final class LightEngine: @unchecked Sendable {
     private func startLocked() {
         guard gate.start() else { return }
         outputActivity.update(active: gate.wantsOutput)
-        lastSocketAttempt = clock()
-        output.open(queue: queue, now: clock)
+        lastOpenAttempt = clock()
+        output.open()
         output.forcePoll(now: clock())
-        networkDirty = true
+        outputDirty = true
         guard runsTimer else { return }
         let t = DispatchSource.makeTimerSource(flags: .strict, queue: queue)
         t.schedule(deadline: .now(), repeating: 1 / Self.frameRate, leeway: .milliseconds(2))
@@ -193,11 +181,11 @@ public final class LightEngine: @unchecked Sendable {
         timer?.cancel()
         timer = nil
         output.close()
-        networkDirty = true
+        outputDirty = true
         outputActivity.stop()
     }
 
-    /// System sleep: zero frames, stop timer and socket. Armed state is kept for wake.
+    /// System sleep: zero frames, stop the timer and close the output. Armed state is kept for wake.
     public func suspend() {
         queue.async {
             guard let effects = self.gate.suspend() else { return }
@@ -211,7 +199,7 @@ public final class LightEngine: @unchecked Sendable {
         }
     }
 
-    /// Wake: rebind socket (interfaces may have changed) and rediscover immediately.
+    /// Wake: open the output again.
     public func resume() {
         queue.async {
             guard self.gate.resume() else { return }
@@ -499,7 +487,7 @@ public final class LightEngine: @unchecked Sendable {
         queue.async { self.perform(self.gate.setBlackout(on)) }
     }
 
-    /// Brief static check using the same validated patch and socket as the show. If output was
+    /// Brief static check using the same validated patch and output as the show. If output was
     /// off it is armed for the test and black frames + disarm follow; if it was on, the show resumes.
     /// Ignored during blackout: blackout always wins, so a test never lights a blacked-out rig.
     public func runDiagnostic(_ color: LightColor, duration: TimeInterval = 5, target: DiagnosticTarget = .all) {
@@ -523,7 +511,7 @@ public final class LightEngine: @unchecked Sendable {
         }
     }
 
-    /// Restore a saved output request even before the node is discovered. Validation is
+    /// Restore a saved output request even before the cable is found. Validation is
     /// still checked on every frame. Explicit off cancels both active and pending output.
     public func setOutputRequested(_ on: Bool) {
         if !on { setArmed(false); return }
@@ -539,75 +527,35 @@ public final class LightEngine: @unchecked Sendable {
             self.patchIssues = newPatch.validate(library: self.baseLibrary)
             self.patchConfirmed = newPatch.isConfirmed(library: self.baseLibrary)
             self.rebuildPatchCacheLocked()
-            self.networkDirty = true
+            self.outputDirty = true
         }
     }
 
-    public func selectNode(_ identity: String?) {
-        queue.async {
-            self.perform(self.gate.destinationChanged())
-            self.output.select(identity: identity)
-            self.networkDirty = true
-        }
-    }
-
-    public func setManualIP(_ ip: IPv4Address?) {
-        queue.async {
-            self.perform(self.gate.destinationChanged())
-            self.output.manualIP = ip
-            if ip != nil { self.output.preferredIdentity = nil }
-            self.output.forcePoll(now: self.clock())
-            self.networkDirty = true
-        }
-    }
-
-    /// Switches the output driver. Output is disarmed first (black frames on the old driver),
-    /// so changing the driver never turns lights on.
+    /// Replaces the output driver (another device or universe was chosen). Output is disarmed
+    /// first (black frames on the old driver), so the change never turns lights on.
     public func useOutputDriver(_ id: String, registry: OutputDriverRegistry) {
         queue.async {
             self.perform(self.gate.destinationChanged())
             self.outputActivity.update(active: false)
             self.output.close()
-            self.output = registry.make(id: id, transport: self.transport, interfaces: self.interfaces)
-            self.observeOutputDriver()
-            self.lastSocketAttempt = -.infinity
+            self.output = registry.make(id: id)
+            self.lastOpenAttempt = -.infinity
             if self.gate.running, !self.gate.suspended {
-                self.lastSocketAttempt = self.clock()
-                self.output.open(queue: self.queue, now: self.clock)
+                self.lastOpenAttempt = self.clock()
+                self.output.open()
                 self.output.forcePoll(now: self.clock())
             }
-            self.networkDirty = true
+            self.outputDirty = true
         }
     }
 
     public var outputDriverID: String { sync { output.driverID } }
 
-    /// Forwards the driver's auto-selected node to `onPreferredNodeChanged` without retaining the engine.
-    private func observeOutputDriver() {
-        output.onPreferredIdentityChanged = { [weak self] id in self?.onPreferredNodeChanged?(id) }
-    }
-
-    public func setPreferredIdentity(_ identity: String?) {
-        queue.async {
-            self.output.preferredIdentity = identity
-            self.networkDirty = true
-        }
-    }
-
-    public func rediscover() {
-        queue.async {
-            self.reopenSocketIfNeeded(now: self.clock(), force: true)
-            self.output.forcePoll(now: self.clock())
-            self.networkDirty = true
-        }
-    }
-
-    private func reopenSocketIfNeeded(now: TimeInterval, force: Bool = false) {
-        guard gate.running, !gate.suspended, !output.isOpen,
-            force || now - lastSocketAttempt >= output.reopenInterval
+    private func reopenOutputIfNeeded(now: TimeInterval) {
+        guard gate.running, !gate.suspended, !output.isOpen, now - lastOpenAttempt >= output.reopenInterval
         else { return }
-        lastSocketAttempt = now
-        output.open(queue: queue, now: clock)
+        lastOpenAttempt = now
+        output.open()
         if output.isOpen { output.forcePoll(now: now) }
     }
 
@@ -623,9 +571,8 @@ public final class LightEngine: @unchecked Sendable {
         if patch.fixtures.isEmpty { return .noPatch }
         if let issue = patchIssues.first { return .invalidPatch(issue.message) }
         if !patchConfirmed { return .notConfirmed }
-        if !output.isOpen { return .socketUnavailable(output.socketError ?? String(localized: "Output closed")) }
+        if !output.isOpen { return .outputUnavailable(output.openError ?? String(localized: "Output closed")) }
         guard let target else { return .noDevice }
-        if target.verified && !target.fresh { return .noDevice }
         // Patch universes are unique: every one must be among the target's.
         if !cache.universes.allSatisfy({ target.universes.contains($0) }) { return .noMatchingUniverse }
         return .ready
@@ -633,15 +580,15 @@ public final class LightEngine: @unchecked Sendable {
 
     /// Readiness and target right now, for actions outside the frame.
     private func currentReadinessLocked() -> (OutputReadiness, OutputTarget?) {
-        let target = output.target(now: clock(), patchUniverses: cache.universes)
+        let target = output.target(patchUniverses: cache.universes)
         return (readinessLocked(target: target), target)
     }
 
-    /// Where black frames may go: a validated patch on an open output with a known (even stale) target.
+    /// Where black frames may go: a validated patch on an open output with a target.
     static func blackFrameTarget(_ readiness: OutputReadiness, _ target: OutputTarget?) -> OutputTarget? {
         switch readiness {
         case .ready, .noDevice, .noMatchingUniverse: return target
-        case .noPatch, .invalidPatch, .notConfirmed, .socketUnavailable: return nil
+        case .noPatch, .invalidPatch, .notConfirmed, .outputUnavailable: return nil
         }
     }
 
@@ -914,7 +861,7 @@ public final class LightEngine: @unchecked Sendable {
 
     private func tick() {
         let now = clock()
-        reopenSocketIfNeeded(now: now)
+        reopenOutputIfNeeded(now: now)
         perform(gate.expireDiagnostic(now: now))
         output.pollIfDue(now: now)
         // One tempo capture, one target and one readiness per frame: output, black frames and the
@@ -927,7 +874,7 @@ public final class LightEngine: @unchecked Sendable {
         if !diagnostic { mix.apply(to: &rig) }
 
         var sending = false
-        let target = output.target(now: now, patchUniverses: cache.universes)
+        let target = output.target(patchUniverses: cache.universes)
         let readiness = readinessLocked(target: target)
         if gate.frame(ready: readiness == .ready).contains(.sendBlack) {
             // Stop transmitting until validation passes again, but retain the user's request.
@@ -1150,37 +1097,30 @@ public final class LightEngine: @unchecked Sendable {
         s.readiness = readiness
         s.fixtures = visuals
         s.freeLayout = cache.freeLayout
-        s.network = networkLocked(now: now, target: target)
+        s.output = outputStatusLocked(now: now, target: target)
         return s
     }
 
-    /// Node lists and localized diagnosis are rebuilt every `networkRefreshInterval`, after user
-    /// actions that change the selection, and as soon as a cheap field (target, selection, errors) changes.
-    static let networkRefreshInterval: TimeInterval = 0.5
+    /// The localized diagnosis is rebuilt every `outputRefreshInterval`, after actions that change
+    /// the output, and as soon as a cheap field (target, errors) changes.
+    static let outputRefreshInterval: TimeInterval = 0.5
 
-    private func networkLocked(now: TimeInterval, target: OutputTarget?) -> NetworkStatus {
-        let elapsed = now - networkRefreshedAt
+    private func outputStatusLocked(now: TimeInterval, target: OutputTarget?) -> OutputStatus {
+        let elapsed = now - outputRefreshedAt
         let changed =
-            network.target != target || network.selectedID != output.preferredIdentity
-            || network.manualIP != output.manualIP || network.socketError != output.socketError
-            || network.pollError != output.pollError || network.sendError != output.sendError
-            || networkWasOpen != output.isOpen
-        guard networkDirty || changed || !(0..<Self.networkRefreshInterval).contains(elapsed) else { return network }
-        var net = NetworkStatus()
-        net.nodes = output.nodes(now: now)
-        net.selectedID = output.preferredIdentity
-        net.manualIP = output.manualIP
-        net.target = target
-        net.interfaces = output.interfaces
-        net.socketError = output.socketError
-        net.pollError = output.pollError
-        net.sendError = output.sendError
-        net.diagnosis = output.diagnosis(now: now)
-        network = net
-        networkRefreshedAt = now
-        networkWasOpen = output.isOpen
-        networkDirty = false
-        return net
+            outputStatus.target != target || outputStatus.openError != output.openError
+            || outputStatus.sendError != output.sendError || outputWasOpen != output.isOpen
+        guard outputDirty || changed || !(0..<Self.outputRefreshInterval).contains(elapsed) else { return outputStatus }
+        var status = OutputStatus()
+        status.target = target
+        status.openError = output.openError
+        status.sendError = output.sendError
+        status.diagnosis = output.diagnosis()
+        outputStatus = status
+        outputRefreshedAt = now
+        outputWasOpen = output.isOpen
+        outputDirty = false
+        return status
     }
 
     private func publish(_ s: EngineSnapshot) {

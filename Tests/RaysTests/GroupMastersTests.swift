@@ -229,23 +229,22 @@ final class GroupMastersTests: XCTestCase {
 
     // MARK: Engine
 
-    private func makeEngine() -> (LightEngine, FakeTransport, ManualClock) {
-        let transport = FakeTransport()
+    private func makeEngine() -> (LightEngine, FakeOutput, ManualClock) {
+        let output = FakeOutput()
         let clock = ManualClock()
         let engine = LightEngine(
-            tempo: LocalTempoClock(bpm: 120, now: { clock.now }), transport: transport, interfaces: { [Fixture.lan] },
+            tempo: LocalTempoClock(bpm: 120, now: { clock.now }), output: output,
             clock: { clock.now }, runsTimer: false)
         var patch = VarytecRig.referenceRig()
         patch.setConfirmed(true, library: ProfileLibrary())
         engine.start()
         engine.setPatch(patch)
         engine.setMaster(1)
-        engine.sync { transport.receive?(Fixture.pollReply(), .init(192, 168, 1, 50)) }
         let red = CustomScene(
             base: .pulse, colors: Array(repeating: SceneRGB(r: 1, g: 0, b: 0), count: 3),
             program: SceneProgram(tracks: [ProgramTrack(target: .all, floor: 1, peak: 1)]))
         engine.setScene(.pulse, look: red, immediate: true)
-        return (engine, transport, clock)
+        return (engine, output, clock)
     }
 
     private func fixtures(_ engine: LightEngine) -> [FixtureVisual] {
@@ -305,7 +304,7 @@ final class GroupMastersTests: XCTestCase {
     }
 
     func testBlackoutWinsOverFlashSoloAndColourAndReleasesTheFlash() {
-        let (engine, transport, _) = makeEngine()
+        let (engine, output, _) = makeEngine()
         engine.setArmed(true)
         let base = fixtures(engine)
         XCTAssertFalse(base.allSatisfy(\.isDark))
@@ -315,13 +314,13 @@ final class GroupMastersTests: XCTestCase {
         XCTAssertFalse(fixtures(engine)[1].isDark)
 
         engine.setBlackout(true)
-        let sentBefore = engine.sync { transport.dmxPackets.count }
+        let sentBefore = engine.sync { output.frames.count }
         engine.setGroupFlash(true, for: .left)
         engine.setGroupMute(false, for: .right)
         XCTAssertTrue(fixtures(engine).allSatisfy(\.isDark), "blackout wins over flash, solo and colour")
-        let packets = engine.sync { Array(transport.dmxPackets.dropFirst(sentBefore)) }
+        let packets = engine.sync { Array(output.frames.dropFirst(sentBefore)) }
         XCTAssertFalse(packets.isEmpty, "blackout keeps transmitting zeros")
-        XCTAssertTrue(packets.allSatisfy { $0.bytes.dropFirst((ArtNet.dmxPacketLength - ArtNet.dmxSlots)).allSatisfy { $0 == 0 } })
+        XCTAssertTrue(packets.allSatisfy { $0.bytes.allSatisfy { $0 == 0 } })
 
         // Leaving blackout never flashes: blackout released the flash, and a flash pressed during it was ignored.
         engine.setBlackout(false)
@@ -332,7 +331,7 @@ final class GroupMastersTests: XCTestCase {
     }
 
     func testDirectCommandsNeverTurnTheOutputOn() {
-        let (engine, transport, _) = makeEngine()
+        let (engine, output, _) = makeEngine()
         engine.setGroupFlash(true, for: .left)
         engine.setGroupSolo(true, for: .center)
         engine.setGroupMute(true, for: .right)
@@ -344,6 +343,6 @@ final class GroupMastersTests: XCTestCase {
         engine.stepForTesting()
         XCTAssertFalse(state.armed)
         XCTAssertFalse(state.outputRequested)
-        XCTAssertEqual(engine.sync { transport.dmxPackets.count }, 0)
+        XCTAssertEqual(engine.sync { output.frames.count }, 0)
     }
 }

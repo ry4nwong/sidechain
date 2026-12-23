@@ -11,15 +11,13 @@ public enum DefaultsKey {
     public static let internalBPM = "LightSystem.internalBPM"
     /// Scene bank shown on the scene grid.
     public static let sceneBank = "LightSystem.sceneBank"
-    /// Wired interface on which the app added the temporary light-network alias.
-    public static let directCableOwnedInterface = "LightSystem.directCableOwnedInterface"
     /// Arrangement of the Live window panels (`LiveLayout` as JSON).
     public static let liveLayout = "LightSystem.liveLayout"
     /// Order and hidden faders of the performance panel (`LiveFaderLayout` as JSON).
     public static let liveFaders = "LightSystem.liveFaders"
 
     public static let all = [
-        automaticSetup, customScene, internalBPM, sceneBank, directCableOwnedInterface, liveLayout, liveFaders,
+        automaticSetup, customScene, internalBPM, sceneBank, liveLayout, liveFaders,
     ]
 }
 

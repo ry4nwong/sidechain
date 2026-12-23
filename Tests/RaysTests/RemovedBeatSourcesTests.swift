@@ -41,9 +41,9 @@ final class RemovedBeatSourcesTests: XCTestCase {
         XCTAssertEqual(p.master, 0.6, source, file: file, line: line)
         XCTAssertEqual(p.energy, 0.7, source, file: file, line: line)
         XCTAssertTrue(p.startStopSync, source, file: file, line: line)
-        XCTAssertTrue(p.outputEnabled, source, file: file, line: line)
+        // The file sent Art-Net, which is gone as well: it loads as the cable, with the lights off.
+        XCTAssertFalse(p.outputEnabled, source, file: file, line: line)
         XCTAssertTrue(p.blackout, source, file: file, line: line)
-        XCTAssertEqual(p.preferredNodeIdentity, "00:50:c2:11:22:33", source, file: file, line: line)
         XCTAssertEqual(p.audioDeviceUID, "BuiltInSpeakerDevice", source, file: file, line: line)
         XCTAssertEqual(p.audioChannel, 1, source, file: file, line: line)
         XCTAssertEqual(p.audioOffsetMs, -35, source, file: file, line: line)
@@ -54,7 +54,7 @@ final class RemovedBeatSourcesTests: XCTestCase {
         XCTAssertFalse(p.stillInSilence, source, file: file, line: line)
         XCTAssertFalse(p.streamDeckEnabled, source, file: file, line: line)
         XCTAssertEqual(p.streamDeckBrightness, 40, source, file: file, line: line)
-        XCTAssertEqual(p.output.driverID, "artnet", source, file: file, line: line)
+        XCTAssertEqual(p.output.driverID, "opendmx", source, file: file, line: line)
     }
 
     func testTheBeatSourcesAreLinkListenAndRekordbox() {
@@ -96,7 +96,10 @@ final class RemovedBeatSourcesTests: XCTestCase {
             XCTAssertNil(written["xdjDeck"], removed)
             XCTAssertEqual(written["beatSource"] as? String, "audio", removed)
             let source = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(oldFile(beatSource: removed).utf8)) as? [String: Any])
-            XCTAssertEqual(Set(written.keys), Set(source.keys).subtracting(["xdjDeck"]), "every other key the file had, and no new one")
+            // `preferredNodeIdentity` was Art-Net's remembered node: left behind with it.
+            XCTAssertEqual(
+                Set(written.keys), Set(source.keys).subtracting(["xdjDeck", "preferredNodeIdentity"]),
+                "every other key the file had, and no new one")
             XCTAssertEqual(try JSONDecoder().decode(Preferences.self, from: data), p, removed)
         }
 

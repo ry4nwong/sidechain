@@ -23,9 +23,6 @@ public protocol ShowEngine: AnyObject {
     func setBlackout(_ on: Bool)
     func setOutputRequested(_ on: Bool)
     func setStartStopSync(_ on: Bool)
-    func selectNode(_ identity: String?)
-    func setManualIP(_ ip: IPv4Address?)
-    func setPreferredIdentity(_ identity: String?)
     func useOutputDriver(_ id: String, registry: OutputDriverRegistry)
     /// The look every patched laser renders from now on (nil: profile defaults). See `LightEngine.setLaserLook`.
     func setLaserLook(_ look: LaserLook?)

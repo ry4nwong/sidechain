@@ -48,9 +48,9 @@ final class DownbeatTests: XCTestCase {
         let clock = ManualClock()
         let source = LocalTempoClock(now: { clock.now })
         let lights = DownbeatTempoSource(source: source)
-        let transport = FakeTransport()
+        let output = FakeOutput()
         let engine = LightEngine(
-            tempo: lights, transport: transport,
+            tempo: lights, output: output,
             clock: { clock.now }, runsTimer: false)
         engine.setBlackout(true)
         engine.stop()
@@ -66,7 +66,7 @@ final class DownbeatTests: XCTestCase {
         XCTAssertTrue(snap.stopped)
         XCTAssertTrue(snap.blackout)
         XCTAssertFalse(snap.armed)
-        XCTAssertTrue(transport.dmxPackets.isEmpty)
+        XCTAssertTrue(output.frames.isEmpty)
     }
 }
 
@@ -76,5 +76,5 @@ private final class ExternalClock: TempoSource {
         kind: .link, linkEnabled: true, startStopSync: true, externalClock: true)
     func capture() -> TempoSnapshot { value }
     func setTempo(_ bpm: Double) { XCTFail("alignment must not set the source BPM") }
-    func setStartStopSync(_ enabled: Bool) { XCTFail("alignment must not change transport sync") }
+    func setStartStopSync(_ enabled: Bool) { XCTFail("alignment must not change output sync") }
 }

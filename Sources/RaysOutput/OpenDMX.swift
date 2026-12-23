@@ -1,15 +1,15 @@
 import Darwin
 import Foundation
 
-/// "Open DMX" USB cables (ENTTEC Open DMX USB, DSD TECH SH-RS09B and other FTDI FT232R cables
-/// wired straight to an RS-485 driver). They have no processor: the computer makes the DMX512
-/// signal itself, as plain serial at 250000 baud, 8 data bits, no parity, 2 stop bits. Every
+/// "Open DMX" USB cables (DSD TECH SH-RS09B and other FTDI FT232R cables wired straight to an
+/// RS-485 driver; the name comes from the first of the kind, the ENTTEC Open DMX USB). They have
+/// no processor: the computer makes the DMX512 signal itself, as plain serial at 250000 baud, 8 data bits, no parity, 2 stop bits. Every
 /// frame is a break (line held low), a mark-after-break (line high), the start code 0x00 and up
 /// to 512 slots. Fixtures expect the frame again and again: the engine sends one 30 times a
 /// second while output is on, and from then on the driver repeats the last one for as long as
 /// the port is open. Nothing leaves the cable before the engine's first frame.
 ///
-/// Experimental: written from the DMX512 standard (ANSI E1.11) and not yet tested on hardware.
+/// Written from the DMX512 standard (ANSI E1.11).
 public enum OpenDMX {
     public static let startCode: UInt8 = 0x00
     public static let slotCount = 512
@@ -96,6 +96,18 @@ public enum OpenDMX {
     }
 }
 
+/// A failed call on the cable's serial port with its errno, described for the user.
+public struct SerialPortError: Error, LocalizedError, Equatable {
+    public var operation: String
+    public var code: Int32
+
+    public var errorDescription: String? {
+        let reason = String(cString: strerror(code))
+        return String(
+            localized: "DMX cable error (\(String(describing: operation))): \(String(describing: reason)) (\(String(describing: code)))")
+    }
+}
+
 /// One Open DMX cable, abstracted so the driver can be tested without hardware.
 public protocol OpenDMXPort: AnyObject {
     var isOpen: Bool { get }
@@ -148,7 +160,7 @@ public final class POSIXOpenDMXPort: OpenDMXPort, @unchecked Sendable {
     public func open(path: String) throws {
         close()
         let f = Darwin.open(path, O_RDWR | O_NOCTTY | O_NONBLOCK)
-        guard f >= 0 else { throw SocketError(operation: "open \(path)", code: errno) }
+        guard f >= 0 else { throw SerialPortError(operation: "open \(path)", code: errno) }
         do {
             try Self.applyLineSettings(f)
             try Self.setBaudRate(f)
@@ -170,7 +182,7 @@ public final class POSIXOpenDMXPort: OpenDMXPort, @unchecked Sendable {
     /// Raw mode, 8 data bits, no parity, two stop bits, no flow control, modem lines ignored.
     static func applyLineSettings(_ descriptor: Int32) throws {
         var t = termios()
-        guard tcgetattr(descriptor, &t) == 0 else { throw SocketError(operation: "tcgetattr", code: errno) }
+        guard tcgetattr(descriptor, &t) == 0 else { throw SerialPortError(operation: "tcgetattr", code: errno) }
         cfmakeraw(&t)
         t.c_cflag &= ~tcflag_t(CSIZE | PARENB | CRTSCTS)
         t.c_cflag |= tcflag_t(CS8 | CSTOPB | CLOCAL | CREAD)
@@ -178,25 +190,25 @@ public final class POSIXOpenDMXPort: OpenDMXPort, @unchecked Sendable {
         // A standard rate for termios; `setBaudRate` replaces it with the real one afterwards
         // (tcsetattr would reset a rate set before it).
         cfsetspeed(&t, speed_t(B230400))
-        guard tcsetattr(descriptor, TCSANOW, &t) == 0 else { throw SocketError(operation: "tcsetattr", code: errno) }
+        guard tcsetattr(descriptor, TCSANOW, &t) == 0 else { throw SerialPortError(operation: "tcsetattr", code: errno) }
     }
 
     /// 250000 baud. A device that refuses is useless for DMX, so this is an error.
     static func setBaudRate(_ descriptor: Int32) throws {
         var speed = speed_t(OpenDMX.baudRate)
         guard ioctl(descriptor, OpenDMX.Ioctl.setSpeed, &speed) == 0 else {
-            throw SocketError(operation: "set \(OpenDMX.baudRate) baud", code: errno)
+            throw SerialPortError(operation: "set \(OpenDMX.baudRate) baud", code: errno)
         }
     }
 
     public func send(frame: [UInt8]) throws {
-        guard fd >= 0 else { throw SocketError(operation: "write", code: EBADF) }
+        guard fd >= 0 else { throw SerialPortError(operation: "write", code: EBADF) }
         let deadline = Self.uptime() + Self.nanoseconds(frameTimeout)
         do {
             try waitForIdleLine(until: deadline)
-            guard ioctl(fd, OpenDMX.Ioctl.setBreak) == 0 else { throw SocketError(operation: "break", code: errno) }
+            guard ioctl(fd, OpenDMX.Ioctl.setBreak) == 0 else { throw SerialPortError(operation: "break", code: errno) }
             Self.sleep(microseconds: OpenDMX.breakMicroseconds)
-            guard ioctl(fd, OpenDMX.Ioctl.clearBreak) == 0 else { throw SocketError(operation: "break", code: errno) }
+            guard ioctl(fd, OpenDMX.Ioctl.clearBreak) == 0 else { throw SerialPortError(operation: "break", code: errno) }
             Self.sleep(microseconds: OpenDMX.markAfterBreakMicroseconds)
             try write(frame, until: deadline)
         } catch {
@@ -227,7 +239,7 @@ public final class POSIXOpenDMXPort: OpenDMXPort, @unchecked Sendable {
             var queued: Int32 = 0
             guard ioctl(fd, OpenDMX.Ioctl.outputQueue, &queued) == 0, queued > 0 else { break }
             mostQueued = max(mostQueued, queued)
-            guard Self.uptime() < deadline else { throw SocketError(operation: "write", code: ETIMEDOUT) }
+            guard Self.uptime() < deadline else { throw SerialPortError(operation: "write", code: ETIMEDOUT) }
             Self.sleep(microseconds: OpenDMX.queuePollMicroseconds)
         }
         if mostQueued > 0 {
@@ -236,7 +248,7 @@ public final class POSIXOpenDMXPort: OpenDMXPort, @unchecked Sendable {
             lineBusyUntil = max(lineBusyUntil, emptied)
         }
         guard lineBusyUntil > Self.uptime() else { return }
-        guard lineBusyUntil <= deadline else { throw SocketError(operation: "write", code: ETIMEDOUT) }
+        guard lineBusyUntil <= deadline else { throw SerialPortError(operation: "write", code: ETIMEDOUT) }
         Self.sleep(until: lineBusyUntil)
     }
 
@@ -250,14 +262,14 @@ public final class POSIXOpenDMXPort: OpenDMXPort, @unchecked Sendable {
             }
             let e = errno
             if e == EINTR { continue }
-            guard e == EAGAIN || e == EWOULDBLOCK else { throw SocketError(operation: "write", code: e) }
+            guard e == EAGAIN || e == EWOULDBLOCK else { throw SerialPortError(operation: "write", code: e) }
             let now = Self.uptime()
-            guard now < deadline else { throw SocketError(operation: "write", code: ETIMEDOUT) }
+            guard now < deadline else { throw SerialPortError(operation: "write", code: ETIMEDOUT) }
             let milliseconds = Int32(min(1_000, (deadline - now + 999_999) / 1_000_000))
             var p = pollfd(fd: fd, events: Int16(POLLOUT), revents: 0)
             let ready = Darwin.poll(&p, 1, max(1, milliseconds))
-            if ready < 0, errno != EINTR { throw SocketError(operation: "write", code: errno) }
-            if ready == 0 { throw SocketError(operation: "write", code: ETIMEDOUT) }
+            if ready < 0, errno != EINTR { throw SerialPortError(operation: "write", code: errno) }
+            if ready == 0 { throw SerialPortError(operation: "write", code: ETIMEDOUT) }
         }
     }
 
@@ -436,14 +448,14 @@ final class OpenDMXFrameWriter: @unchecked Sendable {
 /// Opening sends nothing. From the first `sendDMX` on, the writer repeats the last frame (see
 /// `OpenDMX.repeatInterval`) until the driver is closed, so the black frame sent on disarm keeps
 /// reaching the fixtures while output is off. The line is silent before the first frame, after
-/// `close` (quit, sleep, another driver or device chosen) and after a reopen, until the engine
+/// `close` (quit, sleep, another device chosen) and after a reopen, until the engine
 /// sends again; each fixture then does what it is set to do without DMX.
 public final class OpenDMXDriver: OutputDriver {
     /// Device and universe for the Open DMX driver.
     public struct Configuration: Codable, Equatable, Sendable {
         /// nil = first /dev/cu.usbserial-* device found.
         public var devicePath: String?
-        /// Patch universe (Art-Net Port-Address) sent to the cable; nil = lowest in the patch.
+        /// Patch universe sent to the cable; nil = lowest in the patch.
         public var universe: Int?
         public init() {}
 
@@ -463,7 +475,7 @@ public final class OpenDMXDriver: OutputDriver {
     private let writer: OpenDMXFrameWriter
     private let devices: () -> [String]
     public private(set) var openPath: String?
-    public private(set) var socketError: String?
+    public private(set) var openError: String?
     public private(set) var sendError: String?
     public private(set) var availableDevices: [String] = []
     private var lastScan: TimeInterval = -.infinity
@@ -478,26 +490,21 @@ public final class OpenDMXDriver: OutputDriver {
         self.configuration = configuration
     }
 
-    public var preferredIdentity: String? {
-        get { configuration.devicePath }
-        set { configuration.devicePath = newValue }
-    }
-
     public var isOpen: Bool { openPath != nil }
 
-    public func open(queue: DispatchQueue, now: @escaping () -> TimeInterval) {
+    public func open() {
         availableDevices = devices()
         guard let path = configuration.devicePath ?? availableDevices.first else {
-            socketError = String(localized: "No USB DMX cable found (/dev/cu.usbserial-*). Connect it and try again.")
+            openError = String(localized: "No USB DMX cable found (/dev/cu.usbserial-*). Connect it and try again.")
             return
         }
         do {
             try writer.open(path: path)
             openPath = path
-            socketError = nil
+            openError = nil
         } catch {
             openPath = nil
-            socketError = error.localizedDescription
+            openError = error.localizedDescription
         }
     }
 
@@ -525,19 +532,11 @@ public final class OpenDMXDriver: OutputDriver {
         pollIfDue(now: now)
     }
 
-    public func select(identity: String?) {
-        guard identity != configuration.devicePath else { return }
-        configuration.devicePath = identity
-        close()
-    }
-
-    public func target(now: TimeInterval, patchUniverses: [PortAddress]) -> OutputTarget? {
+    public func target(patchUniverses: [PortAddress]) -> OutputTarget? {
         guard let path = openPath else { return nil }
         let chosen = configuration.universe.flatMap(PortAddress.init) ?? patchUniverses.min()
         guard let chosen else { return nil }
-        return OutputTarget(
-            ip: IPv4Address(0, 0, 0, 0), name: "Open DMX", universes: [chosen],
-            verified: false, fresh: false, endpoint: path)
+        return OutputTarget(name: "Open DMX", endpoint: path, universes: [chosen])
     }
 
     /// Queues the frame for the writer and returns at once. Returns false (and closes) when the
@@ -565,9 +564,9 @@ public final class OpenDMXDriver: OutputDriver {
     /// Makes the repeat come due now, behind the frame being sent (tests).
     func fireRepeatTimerForTesting() { writer.fireRepeatTimerForTesting() }
 
-    public func diagnosis(now: TimeInterval) -> [String] {
+    public func diagnosis() -> [String] {
         var out: [String] = []
-        if let socketError { out.append(socketError) }
+        if let openError { out.append(openError) }
         if let sendError {
             out.append(String(localized: "The cable didn't take the last frame: \(String(describing: sendError))"))
         }
@@ -575,7 +574,7 @@ public final class OpenDMXDriver: OutputDriver {
             out.append(
                 String(
                     localized:
-                        "No /dev/cu.usbserial-* device found. FTDI cables (ENTTEC Open DMX USB, DSD TECH SH-RS09B) use the macOS serial driver."
+                        "No /dev/cu.usbserial-* device found. FTDI cables (such as the DSD TECH SH-RS09B) use the macOS serial driver."
                 )
             )
         }

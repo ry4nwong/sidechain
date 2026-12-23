@@ -33,14 +33,14 @@ final class FakeOpenDMXPort: OpenDMXPort, @unchecked Sendable {
 
     func open(path: String) throws {
         try locked {
-            if refusesOpen { throw SocketError(operation: "open", code: ENOENT) }
+            if refusesOpen { throw SerialPortError(operation: "open", code: ENOENT) }
             paths.append(path); open = true
             condition.broadcast()
         }
     }
     func send(frame: [UInt8]) throws {
         try locked {
-            if refusesSend { throw SocketError(operation: "write", code: ENXIO) }
+            if refusesSend { throw SerialPortError(operation: "write", code: ENXIO) }
             sent.append(frame)
             condition.broadcast()
         }
@@ -161,15 +161,14 @@ final class OpenDMXTests: XCTestCase {
         let d = OpenDMXDriver(port: port, devices: { ["/dev/cu.usbserial-A", "/dev/cu.usbserial-B"] }, repeatInterval: nil)
         XCTAssertEqual(d.driverID, "opendmx")
         let u0 = try XCTUnwrap(PortAddress(0)), u3 = try XCTUnwrap(PortAddress(3))
-        XCTAssertNil(d.target(now: 0, patchUniverses: [u0]), "closed")
-        d.open(queue: queue, now: { 0 })
+        XCTAssertNil(d.target(patchUniverses: [u0]), "closed")
+        d.open()
         XCTAssertEqual(port.openedPaths, ["/dev/cu.usbserial-A"])
-        XCTAssertNil(d.socketError)
-        let target = try XCTUnwrap(d.target(now: 0, patchUniverses: [u3, u0]))
+        XCTAssertNil(d.openError)
+        let target = try XCTUnwrap(d.target(patchUniverses: [u3, u0]))
         XCTAssertEqual(target.universes, [u0])
         XCTAssertEqual(target.name, "Open DMX")
-        XCTAssertEqual(target.displayAddress, "/dev/cu.usbserial-A")
-        XCTAssertFalse(target.verified, "the cable can't confirm anything")
+        XCTAssertEqual(target.endpoint, "/dev/cu.usbserial-A")
         XCTAssertTrue(d.sendDMX([u0: [10, 20], u3: [99]], to: target))
         d.waitForPendingWrites()
         XCTAssertEqual(port.frames, [OpenDMX.frame([10, 20])])
@@ -181,12 +180,12 @@ final class OpenDMXTests: XCTestCase {
         XCTAssertFalse(d.sendDMX([u0: [2]], to: target), "the next frame reports the error")
         XCTAssertFalse(d.isOpen)
         XCTAssertNotNil(d.sendError)
-        XCTAssertNil(d.target(now: 0, patchUniverses: [u0]))
+        XCTAssertNil(d.target(patchUniverses: [u0]))
 
         port.failSend = false
-        d.open(queue: queue, now: { 0 })
+        d.open()
         XCTAssertTrue(d.isOpen, "replugged: the engine's next open works again")
-        XCTAssertTrue(d.sendDMX([u0: [3]], to: try XCTUnwrap(d.target(now: 0, patchUniverses: [u0]))))
+        XCTAssertTrue(d.sendDMX([u0: [3]], to: try XCTUnwrap(d.target(patchUniverses: [u0]))))
         d.waitForPendingWrites()
         XCTAssertEqual(port.frames.last, OpenDMX.frame([3]))
         XCTAssertNil(d.sendError)
@@ -196,12 +195,12 @@ final class OpenDMXTests: XCTestCase {
     func testOpeningSendsNothingUntilSendDMX() throws {
         let port = FakeOpenDMXPort()
         let d = OpenDMXDriver(port: port, devices: { ["/dev/cu.usbserial-A"] }, repeatInterval: nil)
-        d.open(queue: queue, now: { 0 })
+        d.open()
         let u0 = try XCTUnwrap(PortAddress(0)), u1 = try XCTUnwrap(PortAddress(1))
-        let target = try XCTUnwrap(d.target(now: 0, patchUniverses: [u0]))
+        let target = try XCTUnwrap(d.target(patchUniverses: [u0]))
         d.pollIfDue(now: 10)
         d.forcePoll(now: 20)
-        _ = d.diagnosis(now: 20)
+        _ = d.diagnosis()
         d.waitForPendingWrites()
         XCTAssertEqual(port.frames, [])
         XCTAssertTrue(d.sendDMX([u1: [5]], to: target), "no frame for this cable's universe: nothing to send")
@@ -217,9 +216,9 @@ final class OpenDMXTests: XCTestCase {
     func testSendNeverWaitsForTheCableAndKeepsOnlyTheNewestFrame() throws {
         let port = BlockingOpenDMXPort()
         let d = OpenDMXDriver(port: port, devices: { ["/dev/cu.usbserial-A"] }, repeatInterval: nil)
-        d.open(queue: queue, now: { 0 })
+        d.open()
         let u0 = try XCTUnwrap(PortAddress(0))
-        let target = try XCTUnwrap(d.target(now: 0, patchUniverses: [u0]))
+        let target = try XCTUnwrap(d.target(patchUniverses: [u0]))
         XCTAssertTrue(d.sendDMX([u0: [1]], to: target))
         XCTAssertEqual(port.entered.wait(timeout: .now() + 10), .success, "the writer is now stuck inside frame 1")
         // The port is still blocked: these calls can only return because they don't touch it.
@@ -236,9 +235,9 @@ final class OpenDMXTests: XCTestCase {
     func testCloseWritesTheLastQueuedBlackFrameBeforeClosingThePort() throws {
         let port = BlockingOpenDMXPort()
         let d = OpenDMXDriver(port: port, devices: { ["/dev/cu.usbserial-A"] }, repeatInterval: nil)
-        d.open(queue: queue, now: { 0 })
+        d.open()
         let u0 = try XCTUnwrap(PortAddress(0))
-        let target = try XCTUnwrap(d.target(now: 0, patchUniverses: [u0]))
+        let target = try XCTUnwrap(d.target(patchUniverses: [u0]))
         d.sendDMX([u0: [UInt8](repeating: 255, count: 512)], to: target)
         XCTAssertEqual(port.entered.wait(timeout: .now() + 10), .success)
         let black = [UInt8](repeating: 0, count: 512)
@@ -260,12 +259,12 @@ final class OpenDMXTests: XCTestCase {
         let port = FakeOpenDMXPort()
         var registry = OutputDriverRegistry()
         registry.register(
-            .init(id: OpenDMXDriver.driverID, name: "Open DMX") { _, _ in
+            .init(id: OpenDMXDriver.driverID, name: "Open DMX") {
                 OpenDMXDriver(port: port, devices: { ["/dev/cu.usbserial-T"] }, repeatInterval: nil)
             })
         let clock = ManualClock()
         let engine = LightEngine(
-            tempo: LocalTempoClock(bpm: 120, now: { clock.now }), transport: FakeTransport(), interfaces: { [] },
+            tempo: LocalTempoClock(bpm: 120, now: { clock.now }),
             clock: { clock.now }, runsTimer: false, outputDrivers: registry, outputDriverID: OpenDMXDriver.driverID)
         var patch = Patch(fixtures: [.init(label: "Test", profileID: "generic.rgb3", universe: 0, address: 1)])
         patch.setConfirmed(true, library: ProfileLibrary())
@@ -295,12 +294,12 @@ final class OpenDMXTests: XCTestCase {
         let port = FakeOpenDMXPort()
         var registry = OutputDriverRegistry()
         registry.register(
-            .init(id: OpenDMXDriver.driverID, name: "Open DMX") { _, _ in
+            .init(id: OpenDMXDriver.driverID, name: "Open DMX") {
                 OpenDMXDriver(port: port, devices: { ["/dev/cu.usbserial-T"] }, repeatInterval: nil)
             })
         let clock = ManualClock()
         let engine = LightEngine(
-            tempo: LocalTempoClock(bpm: 120, now: { clock.now }), transport: FakeTransport(), interfaces: { [] },
+            tempo: LocalTempoClock(bpm: 120, now: { clock.now }),
             clock: { clock.now }, runsTimer: false, outputDrivers: registry, outputDriverID: OpenDMXDriver.driverID)
         var patch = Patch(fixtures: [.init(label: "Test", profileID: "generic.rgb3", universe: 0, address: 1)])
         patch.setConfirmed(true, library: ProfileLibrary())
@@ -317,27 +316,27 @@ final class OpenDMXTests: XCTestCase {
         config.universe = 3
         let port = FakeOpenDMXPort()
         let d = OpenDMXDriver(port: port, devices: { [] }, configuration: config, repeatInterval: nil)
-        d.open(queue: queue, now: { 0 })
+        d.open()
         XCTAssertEqual(port.openedPaths, ["/dev/cu.usbserial-B"])
         let u0 = try XCTUnwrap(PortAddress(0)), u3 = try XCTUnwrap(PortAddress(3))
-        let target = try XCTUnwrap(d.target(now: 0, patchUniverses: [u0]))
+        let target = try XCTUnwrap(d.target(patchUniverses: [u0]))
         XCTAssertEqual(target.universes, [u3])
         XCTAssertTrue(d.sendDMX([u0: [1], u3: [42]], to: target))
         d.waitForPendingWrites()
         XCTAssertEqual(port.frames, [OpenDMX.frame([42])], "only the chosen universe goes to the cable")
 
         let empty = OpenDMXDriver(port: FakeOpenDMXPort(), devices: { [] }, repeatInterval: nil)
-        empty.open(queue: queue, now: { 0 })
+        empty.open()
         XCTAssertFalse(empty.isOpen)
-        XCTAssertNotNil(empty.socketError)
-        XCTAssertNil(empty.target(now: 0, patchUniverses: [u0]))
+        XCTAssertNotNil(empty.openError)
+        XCTAssertNil(empty.target(patchUniverses: [u0]))
 
         let broken = FakeOpenDMXPort()
         broken.failOpen = true
         let refused = OpenDMXDriver(port: broken, devices: { ["/dev/cu.usbserial-A"] }, repeatInterval: nil)
-        refused.open(queue: queue, now: { 0 })
+        refused.open()
         XCTAssertFalse(refused.isOpen)
-        XCTAssertNotNil(refused.socketError)
+        XCTAssertNotNil(refused.openError)
     }
 
     func testCandidateDevicesListsOnlyUSBSerialCallouts() throws {
@@ -350,22 +349,22 @@ final class OpenDMXTests: XCTestCase {
         XCTAssertEqual(OpenDMX.candidateDevices(in: dir.path), ["\(dir.path)/cu.usbserial-A1", "\(dir.path)/cu.usbserial-EN123"])
     }
 
-    func testDeviceSelectionThroughTheProtocolClosesSoTheEngineReopens() throws {
+    func testTheChosenDeviceIsOpenedAndWithoutOneTheFirstFound() throws {
+        let found = ["/dev/cu.usbserial-A", "/dev/cu.usbserial-B"]
+        var chosen = OpenDMXDriver.Configuration()
+        chosen.devicePath = "/dev/cu.usbserial-B"
         let port = FakeOpenDMXPort()
-        let driver = OpenDMXDriver(port: port, devices: { ["/dev/cu.usbserial-A", "/dev/cu.usbserial-B"] }, repeatInterval: nil)
-        let d: OutputDriver = driver
+        let d: OutputDriver = OpenDMXDriver(port: port, devices: { found }, configuration: chosen, repeatInterval: nil)
         XCTAssertEqual(d.reopenInterval, 2)
-        d.preferredIdentity = "/dev/cu.usbserial-B"
-        XCTAssertEqual(d.preferredIdentity, "/dev/cu.usbserial-B", "the driver's own member wins over the protocol default")
-        d.open(queue: queue, now: { 0 })
+        d.open()
         XCTAssertEqual(port.openedPaths, ["/dev/cu.usbserial-B"])
-        d.select(identity: "/dev/cu.usbserial-B")
-        XCTAssertTrue(d.isOpen, "same device: nothing to do")
-        d.select(identity: nil)
+        d.close()
         XCTAssertFalse(d.isOpen)
         XCTAssertFalse(port.isOpen)
-        d.open(queue: queue, now: { 0 })
-        XCTAssertEqual(port.openedPaths, ["/dev/cu.usbserial-B", "/dev/cu.usbserial-A"])
+
+        let first = FakeOpenDMXPort()
+        OpenDMXDriver(port: first, devices: { found }, repeatInterval: nil).open()
+        XCTAssertEqual(first.openedPaths, ["/dev/cu.usbserial-A"])
 
         var scans = 0
         let scanning = OpenDMXDriver(
@@ -387,23 +386,23 @@ final class OpenDMXTests: XCTestCase {
     /// (with an untested cable that reason is what the user needs to see).
     func testDiagnosisExplainsWhatIsWrong() throws {
         let none = OpenDMXDriver(port: FakeOpenDMXPort(), devices: { [] }, repeatInterval: nil)
-        none.open(queue: queue, now: { 0 })
-        let lines = none.diagnosis(now: 0)
-        XCTAssertEqual(lines.first, none.socketError, "why it could not open comes first")
+        none.open()
+        let lines = none.diagnosis()
+        XCTAssertEqual(lines.first, none.openError, "why it could not open comes first")
         XCTAssertTrue(lines.contains { $0.contains("/dev/cu.usbserial-*") })
 
         let port = FakeOpenDMXPort()
         let found = OpenDMXDriver(port: port, devices: { ["/dev/cu.usbserial-A"] }, repeatInterval: nil)
-        found.open(queue: queue, now: { 0 })
-        XCTAssertEqual(found.diagnosis(now: 0).count, 1, "only the standing note about the cable")
+        found.open()
+        XCTAssertEqual(found.diagnosis().count, 1, "only the standing note about the cable")
         let u0 = try XCTUnwrap(PortAddress(0))
-        let target = try XCTUnwrap(found.target(now: 0, patchUniverses: [u0]))
+        let target = try XCTUnwrap(found.target(patchUniverses: [u0]))
         port.failSend = true
         found.sendDMX([u0: [1]], to: target)
         found.waitForPendingWrites()
         XCTAssertFalse(found.sendDMX([u0: [2]], to: target))
         let reason = try XCTUnwrap(found.sendError)
-        XCTAssertTrue(found.diagnosis(now: 0).contains { $0.contains(reason) }, "the send error is shown in Setup")
+        XCTAssertTrue(found.diagnosis().contains { $0.contains(reason) }, "the send error is shown in Setup")
     }
 
     func testConfigurationDecodesTolerantly() throws {
@@ -431,9 +430,9 @@ final class OpenDMXTests: XCTestCase {
     func testLastFrameKeepsBeingRepeatedAndBlackStaysBlack() throws {
         let port = FakeOpenDMXPort()
         let d = OpenDMXDriver(port: port, devices: { ["/dev/cu.usbserial-A"] }, repeatInterval: fastRepeat)
-        d.open(queue: queue, now: { 0 })
+        d.open()
         let u0 = try XCTUnwrap(PortAddress(0))
-        let target = try XCTUnwrap(d.target(now: 0, patchUniverses: [u0]))
+        let target = try XCTUnwrap(d.target(patchUniverses: [u0]))
         let lit = OpenDMX.frame([1, 2, 3]), black = OpenDMX.frame([])
         XCTAssertTrue(d.sendDMX([u0: [1, 2, 3]], to: target))
         XCTAssertTrue(port.wait { frames, _ in frames.count >= 5 }, "frames keep arriving after the last sendDMX")
@@ -462,9 +461,9 @@ final class OpenDMXTests: XCTestCase {
     func testNothingIsRepeatedBeforeTheFirstSendDMX() throws {
         let port = FakeOpenDMXPort()
         let d = OpenDMXDriver(port: port, devices: { ["/dev/cu.usbserial-A"] }, repeatInterval: fastRepeat)
-        d.open(queue: queue, now: { 0 })
+        d.open()
         let u0 = try XCTUnwrap(PortAddress(0)), u1 = try XCTUnwrap(PortAddress(1))
-        let target = try XCTUnwrap(d.target(now: 0, patchUniverses: [u0]))
+        let target = try XCTUnwrap(d.target(patchUniverses: [u0]))
         XCTAssertTrue(d.sendDMX([u1: [5]], to: target), "a frame for another universe is not a frame for this cable")
         d.pollIfDue(now: 0)
         XCTAssertFalse(d.isRepeatingLastFrame)
@@ -480,9 +479,9 @@ final class OpenDMXTests: XCTestCase {
     func testNoRepeatsAreAddedWhileTheEngineKeepsSending() throws {
         let port = FakeOpenDMXPort()
         let d = OpenDMXDriver(port: port, devices: { ["/dev/cu.usbserial-A"] }, repeatInterval: 30)
-        d.open(queue: queue, now: { 0 })
+        d.open()
         let u0 = try XCTUnwrap(PortAddress(0))
-        let target = try XCTUnwrap(d.target(now: 0, patchUniverses: [u0]))
+        let target = try XCTUnwrap(d.target(patchUniverses: [u0]))
         for value in 1...5 {
             XCTAssertTrue(d.sendDMX([u0: [UInt8(value)]], to: target))
             d.waitForPendingWrites()
@@ -499,9 +498,9 @@ final class OpenDMXTests: XCTestCase {
     func testRepeatStopsAfterAnErrorAndReopeningStartsSilent() throws {
         let port = FakeOpenDMXPort()
         let d = OpenDMXDriver(port: port, devices: { ["/dev/cu.usbserial-A"] }, repeatInterval: fastRepeat)
-        d.open(queue: queue, now: { 0 })
+        d.open()
         let u0 = try XCTUnwrap(PortAddress(0))
-        let target = try XCTUnwrap(d.target(now: 0, patchUniverses: [u0]))
+        let target = try XCTUnwrap(d.target(patchUniverses: [u0]))
         XCTAssertTrue(d.sendDMX([u0: [7]], to: target))
         XCTAssertTrue(port.wait { frames, _ in frames.count >= 2 })
         port.failSend = true
@@ -515,15 +514,15 @@ final class OpenDMXTests: XCTestCase {
         d.pollIfDue(now: 0)  // the engine calls this every tick, output on or off
         XCTAssertFalse(d.isOpen, "so the engine reopens it on its retry interval")
         XCTAssertNotNil(d.sendError)
-        XCTAssertNil(d.target(now: 0, patchUniverses: [u0]))
+        XCTAssertNil(d.target(patchUniverses: [u0]))
 
         port.failSend = false
-        d.open(queue: queue, now: { 0 })
+        d.open()
         XCTAssertTrue(d.isOpen)
         XCTAssertFalse(d.isRepeatingLastFrame)
         pauseForStrayFrames()
         XCTAssertEqual(port.frames.count, sent, "reopening sends nothing")
-        XCTAssertTrue(d.sendDMX([u0: [9]], to: try XCTUnwrap(d.target(now: 0, patchUniverses: [u0]))))
+        XCTAssertTrue(d.sendDMX([u0: [9]], to: try XCTUnwrap(d.target(patchUniverses: [u0]))))
         XCTAssertTrue(port.wait { frames, _ in frames.count >= sent + 3 }, "the repeat starts again with the next frame")
         d.close()
         XCTAssertTrue(port.frames[sent...].allSatisfy { $0 == OpenDMX.frame([9]) })
@@ -534,9 +533,9 @@ final class OpenDMXTests: XCTestCase {
     func testRepeatNeverQueuesBehindASlowCableAndCloseStaysBounded() throws {
         let port = BlockingOpenDMXPort()
         let d = OpenDMXDriver(port: port, devices: { ["/dev/cu.usbserial-A"] }, repeatInterval: 0.001)
-        d.open(queue: queue, now: { 0 })
+        d.open()
         let u0 = try XCTUnwrap(PortAddress(0))
-        let target = try XCTUnwrap(d.target(now: 0, patchUniverses: [u0]))
+        let target = try XCTUnwrap(d.target(patchUniverses: [u0]))
         XCTAssertTrue(d.sendDMX([u0: [1]], to: target))
         XCTAssertEqual(port.entered.wait(timeout: .now() + 10), .success, "the writer is now stuck inside frame 1")
         for value in 2...50 {
@@ -570,9 +569,9 @@ final class OpenDMXTests: XCTestCase {
         let port = BlockingOpenDMXPort(holdingSend: 3)
         // No timer of its own: the test says exactly when the repeat comes due.
         let d = OpenDMXDriver(port: port, devices: { ["/dev/cu.usbserial-A"] }, repeatInterval: nil)
-        d.open(queue: queue, now: { 0 })
+        d.open()
         let u0 = try XCTUnwrap(PortAddress(0))
-        let target = try XCTUnwrap(d.target(now: 0, patchUniverses: [u0]))
+        let target = try XCTUnwrap(d.target(patchUniverses: [u0]))
         XCTAssertTrue(d.sendDMX([u0: [1]], to: target))
         d.fireRepeatTimerForTesting()
         d.waitForPendingWrites()
@@ -602,12 +601,12 @@ final class OpenDMXTests: XCTestCase {
         let interval = fastRepeat
         var registry = OutputDriverRegistry()
         registry.register(
-            .init(id: OpenDMXDriver.driverID, name: "Open DMX") { _, _ in
+            .init(id: OpenDMXDriver.driverID, name: "Open DMX") {
                 OpenDMXDriver(port: port, devices: { ["/dev/cu.usbserial-T"] }, repeatInterval: interval)
             })
         let clock = ManualClock()
         let engine = LightEngine(
-            tempo: LocalTempoClock(bpm: 120, now: { clock.now }), transport: FakeTransport(), interfaces: { [] },
+            tempo: LocalTempoClock(bpm: 120, now: { clock.now }),
             clock: { clock.now }, runsTimer: false, outputDrivers: registry, outputDriverID: OpenDMXDriver.driverID)
         var patch = Patch(fixtures: [.init(label: "Test", profileID: "generic.rgb3", universe: 0, address: 1)])
         patch.setConfirmed(true, library: ProfileLibrary())
@@ -707,7 +706,7 @@ final class OpenDMXTests: XCTestCase {
         try port.send(frame: OpenDMX.frame([1]))
         let started = Date()
         XCTAssertThrowsError(try port.send(frame: OpenDMX.frame([2]))) { error in
-            XCTAssertEqual((error as? SocketError)?.code, ETIMEDOUT)
+            XCTAssertEqual((error as? SerialPortError)?.code, ETIMEDOUT)
         }
         let waited = Date().timeIntervalSince(started)
         XCTAssertGreaterThanOrEqual(waited, 0.04, "it did wait for the first frame to leave")
@@ -782,7 +781,7 @@ final class OpenDMXTests: XCTestCase {
         let port = POSIXOpenDMXPort(adopting: fds[1])
         defer { port.close() }
         XCTAssertThrowsError(try port.send(frame: OpenDMX.frame([1]))) { error in
-            XCTAssertEqual((error as? SocketError)?.code, ENOTTY)
+            XCTAssertEqual((error as? SerialPortError)?.code, ENOTTY)
         }
         var buffer = [UInt8](repeating: 0, count: 16)
         _ = fcntl(fds[0], F_SETFL, fcntl(fds[0], F_GETFL) | O_NONBLOCK)
@@ -798,11 +797,11 @@ final class OpenDMXTests: XCTestCase {
         XCTAssertThrowsError(try port.open(path: pty.path))
         XCTAssertFalse(port.isOpen)
         XCTAssertThrowsError(try port.open(path: "/dev/cu.usbserial-does-not-exist")) { error in
-            XCTAssertEqual((error as? SocketError)?.code, ENOENT)
+            XCTAssertEqual((error as? SerialPortError)?.code, ENOENT)
         }
         XCTAssertFalse(port.isOpen)
         XCTAssertThrowsError(try port.send(frame: OpenDMX.frame([1]))) { error in
-            XCTAssertEqual((error as? SocketError)?.code, EBADF)
+            XCTAssertEqual((error as? SerialPortError)?.code, EBADF)
         }
     }
 }

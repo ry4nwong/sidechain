@@ -32,7 +32,7 @@ final class PatchTests: XCTestCase {
         XCTAssertFalse(p.validate(library: lib).isEmpty)
         p.fixtures[0].address = 1
         p.fixtures[0].universe = 2
-        XCTAssertFalse(p.validate(library: lib).isEmpty, "ODE MK3 has universes 0 and 1 only")
+        XCTAssertFalse(p.validate(library: lib).isEmpty, "the patch has universes 0 and 1 only")
     }
 
     func testUnknownProfileIsRejected() {
@@ -75,7 +75,7 @@ final class PatchTests: XCTestCase {
         XCTAssertEqual(try store.loadPatch(), p)
         var prefs = Preferences()
         prefs.scene = .sunset
-        prefs.manualIP = "192.168.0.10"
+        prefs.output.openDMX.devicePath = "/dev/cu.usbserial-A"
         try store.savePreferences(prefs)
         XCTAssertEqual(store.loadPreferences(), prefs)
         let json = try String(contentsOf: store.preferencesURL, encoding: .utf8)

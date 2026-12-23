@@ -79,8 +79,8 @@ final class SceneFirstBeatTests: XCTestCase {
             let clock = ManualClock()
             let source = LocalTempoClock(bpm: 120, now: { clock.now })
             let grid = DownbeatTempoSource(source: source)
-            let transport = FakeTransport()
-            let engine = LightEngine(tempo: grid, transport: transport, clock: { clock.now }, runsTimer: false)
+            let output = FakeOutput()
+            let engine = LightEngine(tempo: grid, output: output, clock: { clock.now }, runsTimer: false)
             engine.setScene(.ambra, look: ClubSceneBank.scene(for: .ambra), immediate: true)
             engine.setBlackout(true)
             var snap = EngineSnapshot()
@@ -100,14 +100,14 @@ final class SceneFirstBeatTests: XCTestCase {
             XCTAssertEqual(try XCTUnwrap(snap.patternBeat), 1 + lead, accuracy: 1e-9)
             XCTAssertTrue(snap.blackout)
             XCTAssertFalse(snap.armed)
-            XCTAssertTrue(transport.dmxPackets.isEmpty)
+            XCTAssertTrue(output.frames.isEmpty)
         }
     }
     func testLargeAlignmentKeepsNextSceneQueuedOnCorrectedGrid() throws {
         let clock = ManualClock()
         let source = LocalTempoClock(bpm: 120, now: { clock.now })
         let grid = DownbeatTempoSource(source: source)
-        let engine = LightEngine(tempo: grid, transport: FakeTransport(), clock: { clock.now }, runsTimer: false)
+        let engine = LightEngine(tempo: grid, output: FakeOutput(), clock: { clock.now }, runsTimer: false)
         engine.setScene(.ambra, look: ClubSceneBank.scene(for: .ambra), immediate: true)
         engine.setExternalBeatGrid(true)
         var snap = EngineSnapshot()

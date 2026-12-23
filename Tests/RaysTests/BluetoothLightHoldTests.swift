@@ -17,7 +17,7 @@ final class BluetoothLightHoldTests: XCTestCase {
 
     func testAPlayingShowWithLightsOnReachesTheLightWithoutAnyDMXInterface() {
         XCTAssertNil(BluetoothLightHold.reason(hasLight: true, snapshot: playing()))
-        for readiness in [OutputReadiness.ready, .noDevice, .noMatchingUniverse, .socketUnavailable("closed")] {
+        for readiness in [OutputReadiness.ready, .noDevice, .noMatchingUniverse, .outputUnavailable("closed")] {
             var s = playing()
             s.readiness = readiness
             XCTAssertNil(BluetoothLightHold.reason(hasLight: true, snapshot: s), "\(readiness)")

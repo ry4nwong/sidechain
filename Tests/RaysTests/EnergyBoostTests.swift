@@ -25,7 +25,7 @@ final class EnergyBoostTests: XCTestCase {
 
     private struct Rig {
         var engine: LightEngine
-        var transport: FakeTransport
+        var output: FakeOutput
         var clock: ManualClock
     }
 
@@ -37,10 +37,10 @@ final class EnergyBoostTests: XCTestCase {
     /// playing the Pulse scene, with the Energy fader at `energy` and already settled there.
     private func makeRig(energy: Double) -> Rig {
         let library = ProfileLibrary(extra: [Self.laser])
-        let transport = FakeTransport()
+        let output = FakeOutput()
         let clock = ManualClock()
         let engine = LightEngine(
-            tempo: StillTempo(), transport: transport, interfaces: { [Fixture.lan] }, library: library, clock: { clock.now },
+            tempo: StillTempo(), output: output, library: library, clock: { clock.now },
             runsTimer: false)
         engine.start()
         var patch = Patch(fixtures: [
@@ -50,42 +50,39 @@ final class EnergyBoostTests: XCTestCase {
         patch.setConfirmed(true, library: library)
         engine.setPatch(patch)
         engine.setMaster(1)
-        engine.sync { transport.receive?(Fixture.pollReply(), .init(192, 168, 1, 50)) }
         engine.setScene(.pulse, immediate: true)
         engine.setLaserLook(
             LaserLook(name: "Probe", gate: .always, controls: [Self.probeChannel: .energy(low: 0, high: UInt8(Self.probeTop))]))
         engine.setEnergy(energy)
         engine.setArmed(true)
-        let rig = Rig(engine: engine, transport: transport, clock: clock)
+        let rig = Rig(engine: engine, output: output, clock: clock)
         engine.stepForTesting()
         settle(rig)
         return rig
     }
 
-    /// Lets the smoothing finish (20 time constants); the node keeps answering polls.
+    /// Lets the smoothing finish (20 time constants).
     private func settle(_ rig: Rig) {
         for _ in 0..<8 {
             rig.clock.now += 1
-            rig.engine.sync { rig.transport.receive?(Fixture.pollReply(), .init(192, 168, 1, 50)) }
             rig.engine.stepForTesting()
         }
     }
 
     private func wait(_ rig: Rig, seconds: TimeInterval) {
         rig.clock.now += seconds
-        rig.engine.sync { rig.transport.receive?(Fixture.pollReply(), .init(192, 168, 1, 50)) }
     }
 
     /// Runs one frame and returns the 512 DMX slots it sent.
     private func universe(_ rig: Rig, file: StaticString = #filePath, line: UInt = #line) -> [UInt8] {
-        let before = rig.engine.sync { rig.transport.dmxPackets.count }
+        let before = rig.engine.sync { rig.output.frames.count }
         rig.engine.stepForTesting()
-        let packets = rig.engine.sync { Array(rig.transport.dmxPackets.dropFirst(before)) }
+        let packets = rig.engine.sync { Array(rig.output.frames.dropFirst(before)) }
         guard let packet = packets.last else {
             XCTFail("the frame sent no DMX", file: file, line: line)
             return []
         }
-        return Array(packet.bytes.suffix(ArtNet.dmxSlots))
+        return Array(packet.bytes.suffix(DMX.slots))
     }
 
     /// The Energy the engine rendered the frame with, read back from the laser's probe channel.
@@ -168,7 +165,7 @@ final class EnergyBoostTests: XCTestCase {
         let plain = makeRig(energy: 0.8)
         settle(plain)
         let a = universe(boosted), b = universe(plain)
-        XCTAssertEqual(a.count, ArtNet.dmxSlots)
+        XCTAssertEqual(a.count, DMX.slots)
         XCTAssertEqual(a, b)
         XCTAssertEqual(snapshot(boosted).energy, 0.3)
         XCTAssertEqual(snapshot(plain).energy, 0.8)

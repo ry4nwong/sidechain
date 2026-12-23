@@ -32,7 +32,6 @@ final class BeatSourceCompatibilityTests: XCTestCase {
         let p = try JSONDecoder().decode(Preferences.self, from: Data(old.utf8))
         XCTAssertEqual(p.beatSource, .audio, "the console source is gone: Listen")
         XCTAssertEqual(p.master, 0.4)
-        XCTAssertEqual(p.manualIP, "10.0.0.7")
         XCTAssertNil(p.audioDeviceUID)
         XCTAssertEqual(p.audioChannel, 0)
 
@@ -42,9 +41,9 @@ final class BeatSourceCompatibilityTests: XCTestCase {
         XCTAssertFalse(keys.contains("audioChannel"), "untouched preferences gain no new keys")
         let always: Set<String> = [
             "scene", "master", "energy", "subdivision", "startStopSync", "beatSource", "outputEnabled", "blackout",
-            "output", "manualIP",
+            "output",
         ]
-        XCTAssertEqual(keys, always, "the same keys as before Listen existed, without the console's `xdjDeck`")
+        XCTAssertEqual(keys, always, "the same keys as before Listen existed, without the console's `xdjDeck` and Art-Net's `manualIP`")
         XCTAssertEqual(try JSONDecoder().decode(Preferences.self, from: data), p)
     }
 

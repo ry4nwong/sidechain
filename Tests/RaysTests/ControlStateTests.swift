@@ -1,6 +1,7 @@
 import XCTest
 @testable import RaysCore
 @testable import RaysEngine
+@testable import RaysOutput
 
 final class ControlStateTests: XCTestCase {
     private func snapshot() -> EngineSnapshot {
@@ -49,7 +50,7 @@ final class ControlStateTests: XCTestCase {
             { $0.tempo.bpm = 138 }, { $0.tempo.peers = 1 }, { $0.scene = .respiro },
             { $0.sceneLook = ClubSceneBank.scene(for: .ambra) }, { $0.pendingScene = .chase },
             { $0.master = 0 }, { $0.stopped = true }, { $0.accentActive = true },
-            { $0.network.socketError = "offline" },
+            { $0.output.openError = "offline" },
         ]
         for change in changes {
             var next = first
@@ -65,9 +66,9 @@ final class ControlStateTests: XCTestCase {
             { $0.readiness = .ready },
             { $0.isTesting = true },
             { $0.blackout = true },
-            { $0.network.selectedID = "node" },
-            { $0.network.diagnosis = ["No ENTTEC"] },
-            { $0.network.sendError = "send failed" },
+            { $0.output.target = OutputTarget(name: "Open DMX", endpoint: "/dev/cu.usbserial-A", universes: []) },
+            { $0.output.diagnosis = ["No cable"] },
+            { $0.output.sendError = "send failed" },
             { $0.tempo.bpm = 128 },
         ]
         for change in changes {

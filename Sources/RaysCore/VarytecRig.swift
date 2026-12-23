@@ -41,7 +41,7 @@ public enum VarytecRig {
             visual: triangle),
     ]
 
-    /// Single TRI 180 bench test confirmed on the real light: 08CH, A008, Art-Net universe 1.
+    /// Single TRI 180 bench test confirmed on the real light: 08CH, A008, universe 1.
     /// Returned unconfirmed: the user still ticks the checkbox once.
     public static let tri180TestTitle = String(localized: "TRI180 test · 08CH · A008 · U1")
     public static let tri180TestInstruction = String(localized: "On the light: Mode → DMX, CH Mode → 08CH, Address → 008")

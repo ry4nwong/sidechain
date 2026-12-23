@@ -46,7 +46,6 @@ final class AppModel: ObservableObject {
     /// unconfirmed and unsaved, and Setup offers to save it.
     @Published private(set) var usingDefaultPatch = false
 
-    let cable = DirectCableNetwork()
     /// Elgato Stream Deck MK.2, driven directly (see `AppModel+StreamDeck.swift`).
     let streamDeck = StreamDeckService()
     /// The LED controller that mirrors one patched light over Bluetooth (see `AppModel+BluetoothLight.swift`).
@@ -71,7 +70,6 @@ final class AppModel: ObservableObject {
     private var started = false
     private var keyMonitor: Any?
     private var sleepObservers: [NSObjectProtocol] = []
-    private var cableTimer: Timer?
 
     init() {
         var errors: [String] = []
@@ -105,7 +103,7 @@ final class AppModel: ObservableObject {
         lightingTempo = DownbeatTempoSource(source: link)
         let store = self.store
         engine = LightEngine(
-            tempo: lightingTempo, transport: UDPSocket(), library: lib,
+            tempo: lightingTempo, library: lib,
             outputDrivers: p.output.registry, outputDriverID: p.output.driverID)
         var laserIssue: String?
         let laserSettings = store.loadLaserSettings(issue: &laserIssue)
@@ -122,9 +120,6 @@ final class AppModel: ObservableObject {
             snapshots.post(snap, on: .main) { newest in
                 MainActor.assumeIsolated { self?.receiveSnapshot(newest) }
             }
-        }
-        engine.onPreferredNodeChanged = { [weak self] id in
-            DispatchQueue.main.async { self?.rememberAutoSelectedNode(id) }
         }
         engine.setPatch(loadedPatch, library: lib)
         session.applyLaunchState()
@@ -218,18 +213,6 @@ final class AppModel: ObservableObject {
         applyBluetoothLight()
         if prefs.beatSource == .audio { startAudioTap() }
         if prefs.beatSource == .rekordbox { startRekordbox() }
-        // Cheap local check (getifaddrs); never changes settings by itself.
-        cableTimer = Timer.scheduledTimer(withTimeInterval: 4, repeats: true) { [weak self] _ in
-            MainActor.assumeIsolated {
-                guard let self, self.snapshot.network.target?.fresh != true, !self.cable.busy else { return }
-                self.cable.refresh()
-                Task {
-                    await self.cable.prepareAutomaticallyIfNeeded()
-                    if self.cable.decision == .ready { self.rediscover() }
-                }
-            }
-        }
-        cableTimer?.tolerance = 0.8
     }
 
     private func refreshPreviewVisibility() {
@@ -247,7 +230,6 @@ final class AppModel: ObservableObject {
         if session.isEditing { cancelSceneEditing(animated: false) }
         closeLaserBench()  // the bench bytes never outlive the app
         started = false
-        cableTimer?.invalidate()
         if let keyMonitor { NSEvent.removeMonitor(keyMonitor) }
         for observer in sleepObservers { NSWorkspace.shared.notificationCenter.removeObserver(observer) }
         for observer in visibilityObservers { NotificationCenter.default.removeObserver(observer) }
@@ -318,29 +300,8 @@ final class AppModel: ObservableObject {
 
     func setStartStopSync(_ on: Bool) { session.setStartStopSync(on) }
 
-    /// Changes the output driver or its settings. Output is switched off first.
+    /// Changes the cable's device or universe. Output is switched off first.
     func setOutput(_ settings: OutputSettings) { session.setOutput(settings) }
-
-    func selectNode(_ id: String?) { session.selectNode(id) }
-
-    /// Returns an error message for invalid input.
-    func useManualIP(_ text: String) -> String? { session.useManualIP(text) }
-
-    func clearManualIP() { session.clearManualIP() }
-
-    func rediscover() { engine.rediscover() }
-
-    /// User button only: adds the temporary 192.168.0.20 alias to the wired adapter, then searches again.
-    func prepareLightNetwork() {
-        Task {
-            await cable.prepare()
-            if cable.decision == .ready { rediscover() }
-        }
-    }
-
-    func removeLightNetworkAlias() {
-        Task { await cable.removeOwnedAlias() }
-    }
 
     // MARK: Beat source
 
@@ -474,10 +435,6 @@ final class AppModel: ObservableObject {
         engine.setEnergyBoost(boost)
     }
 
-    func openWebConfig(_ ip: IPv4Address) {
-        if let url = URL(string: "http://\(ip.description)/") { NSWorkspace.shared.open(url) }
-    }
-
     func savePatch(_ draft: Patch) throws {
         guard draft.validate(library: library).isEmpty else {
             throw NSError(
@@ -495,8 +452,6 @@ final class AppModel: ObservableObject {
         let setup = LiveFaderSetup(patch: patch, library: library)
         if setup != faderSetup { faderSetup = setup }
     }
-
-    private func rememberAutoSelectedNode(_ id: String?) { session.rememberAutoSelectedNode(id) }
 
     // MARK: Saved scenes and performance controls
 

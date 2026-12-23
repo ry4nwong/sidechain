@@ -34,9 +34,6 @@ final class RecordingShowEngine: ShowEngine {
     func setBlackout(_ on: Bool) { calls.append("blackout \(on)") }
     func setOutputRequested(_ on: Bool) { calls.append("output \(on)") }
     func setStartStopSync(_ on: Bool) { calls.append("startStopSync \(on)") }
-    func selectNode(_ identity: String?) { calls.append("selectNode \(identity ?? "none")") }
-    func setManualIP(_ ip: IPv4Address?) { calls.append("manualIP \(ip?.description ?? "none")") }
-    func setPreferredIdentity(_ identity: String?) { calls.append("preferred \(identity ?? "none")") }
     func useOutputDriver(_ id: String, registry: OutputDriverRegistry) { calls.append("driver \(id)") }
 
     /// Laser looks and bench bytes are recorded apart from `calls`: every pad start sets a look.
@@ -161,10 +158,9 @@ final class ShowSessionTests: XCTestCase {
         XCTAssertEqual(DefaultsKey.customScene, "LightSystem.customScene")
         XCTAssertEqual(DefaultsKey.internalBPM, "LightSystem.internalBPM")
         XCTAssertEqual(DefaultsKey.sceneBank, "LightSystem.sceneBank")
-        XCTAssertEqual(DefaultsKey.directCableOwnedInterface, "LightSystem.directCableOwnedInterface")
         XCTAssertEqual(DefaultsKey.liveLayout, "LightSystem.liveLayout")
         XCTAssertEqual(DefaultsKey.liveFaders, "LightSystem.liveFaders")
-        XCTAssertEqual(Set(DefaultsKey.all).count, 7)
+        XCTAssertEqual(Set(DefaultsKey.all).count, 6)
         XCTAssertEqual(AppNotificationName.sceneEditorCommitNumbers, "LightSystem.sceneEditor.commitNumbers")
     }
 
@@ -798,9 +794,6 @@ final class ShowSessionTests: XCTestCase {
         prefs.energy = 0.6
         prefs.subdivision = .two
         prefs.startStopSync = true
-        // Node selection is Art-Net's; fresh preferences start on the Open DMX cable (see the end).
-        prefs.output.driverID = ArtNetController.driverID
-        prefs.preferredNodeIdentity = "node-1"
         prefs.outputEnabled = true
         prefs.blackout = true
         let session = makeSession(prefs: prefs)
@@ -809,23 +802,14 @@ final class ShowSessionTests: XCTestCase {
             engine.calls,
             [
                 "scene chase immediate=true", "master 0.5", "energy 0.6", "subdivision two immediate=true", "startStopSync true",
-                "preferred node-1", "output true", "blackout true", "show",
+                "output true", "blackout true", "show",
             ])
 
         engine.calls = []
-        prefs.manualIP = "10.0.0.7"
         prefs.blackout = false
         makeSession(prefs: prefs).applyLaunchState()
-        XCTAssertTrue(engine.calls.contains("manualIP 10.0.0.7"))
-        XCTAssertFalse(engine.calls.contains("preferred node-1"), "a manual IP replaces the remembered node")
         XCTAssertFalse(engine.calls.contains { $0.hasPrefix("blackout") })
-
-        // The starting driver, the Open DMX cable, has no node: neither is sent to the engine.
-        engine.calls = []
-        prefs.output.driverID = Preferences().output.driverID
-        XCTAssertEqual(prefs.output.driverID, OpenDMXDriver.driverID)
-        makeSession(prefs: prefs).applyLaunchState()
-        XCTAssertFalse(engine.calls.contains { $0.hasPrefix("manualIP") || $0.hasPrefix("preferred") })
+        XCTAssertFalse(engine.calls.contains { $0.hasPrefix("driver") }, "the engine was built with the saved cable: nothing to switch")
         XCTAssertTrue(engine.calls.contains("output true"), "the saved output choice is still restored")
     }
 
@@ -835,7 +819,6 @@ final class ShowSessionTests: XCTestCase {
         session.applyLaunchState()
         XCTAssertTrue(engine.calls.contains("output false"))
         XCTAssertFalse(engine.calls.contains("output true"))
-        XCTAssertFalse(engine.calls.contains { $0.hasPrefix("manualIP") || $0.hasPrefix("preferred") })
         XCTAssertFalse(engine.calls.contains { $0.hasPrefix("blackout") })
         XCTAssertEqual(session.prefs.beatSource, .audio)
     }
@@ -905,50 +888,23 @@ final class ShowSessionTests: XCTestCase {
         XCTAssertEqual(engine.calls.first, "scene chase look=none immediate=false")
     }
 
-    // MARK: Output target
+    // MARK: Output
 
-    func testManualIPIsValidatedAndSwitchesOutputOff() {
+    func testChangingTheCableSwitchesOutputOff() {
         var prefs = Preferences()
         prefs.outputEnabled = true
-        prefs.preferredNodeIdentity = "node-1"
         let session = makeSession(prefs: prefs)
-        for bad in ["nonsense", "0.0.0.0", "127.0.0.1", "192.168.1.255"] {
-            XCTAssertNotNil(session.useManualIP(bad), bad)
-        }
-        XCTAssertTrue(session.prefs.outputEnabled)
-        XCTAssertNil(session.useManualIP("192.168.0.20"))
-        XCTAssertEqual(session.prefs.manualIP, "192.168.0.20")
-        XCTAssertNil(session.prefs.preferredNodeIdentity)
-        XCTAssertFalse(session.prefs.outputEnabled)
-        session.clearManualIP()
-        XCTAssertNil(session.prefs.manualIP)
-        XCTAssertEqual(engine.calls, ["manualIP 192.168.0.20", "manualIP none"])
-    }
-
-    func testNodeAndDriverChangesSwitchOutputOff() {
-        var prefs = Preferences()
-        prefs.output.driverID = ArtNetController.driverID
-        prefs.outputEnabled = true
-        prefs.manualIP = "10.0.0.7"
-        let session = makeSession(prefs: prefs)
-        session.selectNode("node-2")
-        XCTAssertFalse(session.prefs.outputEnabled)
-        XCTAssertNil(session.prefs.manualIP)
-        XCTAssertEqual(session.prefs.preferredNodeIdentity, "node-2")
-        XCTAssertEqual(engine.calls, ["manualIP none", "selectNode node-2"])
-
-        engine.calls = []
         session.setOutput(session.prefs.output)
         XCTAssertTrue(engine.calls.isEmpty, "unchanged settings do nothing")
-        var cable = session.prefs.output
-        cable.driverID = OpenDMXDriver.driverID
-        session.setOutput(cable)
-        XCTAssertEqual(session.prefs.output.driverID, OpenDMXDriver.driverID)
-        XCTAssertEqual(session.prefs.output, cable, "the settings are kept as they were handed in")
-        XCTAssertEqual(engine.calls, ["driver \(OpenDMXDriver.driverID)"], "node selection belongs to Art-Net only")
+        XCTAssertTrue(session.prefs.outputEnabled)
 
-        session.rememberAutoSelectedNode("node-3")
-        XCTAssertEqual(session.prefs.preferredNodeIdentity, "node-3")
+        var cable = session.prefs.output
+        cable.openDMX.devicePath = "/dev/cu.usbserial-B"
+        session.setOutput(cable)
+        XCTAssertEqual(session.prefs.output, cable, "the settings are kept as they were handed in")
+        XCTAssertFalse(session.prefs.outputEnabled, "another device: the lights are off until turned on again")
+        XCTAssertEqual(engine.calls, ["driver \(OpenDMXDriver.driverID)"], "the engine rebuilds the driver for the new device")
+
         session.patchDidChange()
         XCTAssertEqual(store.preferences.last?.outputEnabled, false)
     }

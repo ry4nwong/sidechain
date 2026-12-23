@@ -29,7 +29,7 @@ final class MirrorEngineTests: XCTestCase {
 
     private struct Rig {
         var engine: LightEngine
-        var transport: FakeTransport
+        var output: FakeOutput
         var clock: ManualClock
         var recorder: Recorder
     }
@@ -57,26 +57,26 @@ final class MirrorEngineTests: XCTestCase {
     }
 
     /// A started engine at master 1 playing steady red, with the rope mirrored into a recorder.
-    /// No Art-Net node answers unless `node`; lights are asked for unless `requested` is false.
-    private func makeRig(patch: Patch? = nil, requested: Bool = true, node: Bool = false, mirror: Bool = true) -> Rig {
-        let transport = FakeTransport()
+    /// No DMX cable is plugged in unless `cable`; lights are asked for unless `requested` is false.
+    private func makeRig(patch: Patch? = nil, requested: Bool = true, cable: Bool = false, mirror: Bool = true) -> Rig {
+        let output = FakeOutput()
+        if !cable { output.refusal = "No cable" }
         let clock = ManualClock()
         let recorder = Recorder()
         let engine = LightEngine(
-            tempo: ManualTempo(), transport: transport, interfaces: { [Fixture.lan] }, library: library, clock: { clock.now },
+            tempo: ManualTempo(), output: output, library: library, clock: { clock.now },
             runsTimer: false)
         engine.start()
         engine.setPatch(patch ?? ropePatch())
         engine.setMaster(1)
         engine.setScene(.pulse, look: steady(red), immediate: true)
-        if node {
-            engine.sync { transport.receive?(Fixture.pollReply(), .init(192, 168, 1, 50)) }
+        if cable {
             engine.setArmed(true)
         } else if requested {
             engine.setOutputRequested(true)
         }
         if mirror { engine.setMirror(fixture: ropeID) { recorder.record($0) } }
-        return Rig(engine: engine, transport: transport, clock: clock, recorder: recorder)
+        return Rig(engine: engine, output: output, clock: clock, recorder: recorder)
     }
 
     /// Runs one frame and returns what the sink got from it.
@@ -95,16 +95,16 @@ final class MirrorEngineTests: XCTestCase {
         return state
     }
 
-    /// Runs one frame and returns the three bytes at `address` from the Art-Net packet it sent.
+    /// Runs one frame and returns the three bytes at `address` from the universe it sent.
     private func wire(_ rig: Rig, address: Int = RopeRig.address, file: StaticString = #filePath, line: UInt = #line) -> RGB8? {
-        let before = rig.engine.sync { rig.transport.dmxPackets.count }
+        let before = rig.engine.sync { rig.output.frames.count }
         rig.engine.stepForTesting()
-        let packets = rig.engine.sync { Array(rig.transport.dmxPackets.dropFirst(before)) }
+        let packets = rig.engine.sync { Array(rig.output.frames.dropFirst(before)) }
         guard let packet = packets.last else {
             XCTFail("the frame sent no DMX", file: file, line: line)
             return nil
         }
-        let universe = Array(packet.bytes.suffix(ArtNet.dmxSlots))
+        let universe = Array(packet.bytes.suffix(DMX.slots))
         return RGB8(r: universe[address - 1], g: universe[address], b: universe[address + 1])
     }
 
@@ -116,9 +116,9 @@ final class MirrorEngineTests: XCTestCase {
         XCTAssertEqual(step(rig), fullRed)
         let state = snapshot(rig)
         XCTAssertTrue(state.outputRequested)
-        XCTAssertFalse(state.armed, "no node was ever seen: nothing is armed")
+        XCTAssertFalse(state.armed, "no cable was ever plugged in: nothing is armed")
         XCTAssertFalse(state.sending)
-        XCTAssertTrue(rig.engine.sync { rig.transport.dmxPackets.isEmpty }, "and no DMX left the Mac")
+        XCTAssertTrue(rig.engine.sync { rig.output.frames.isEmpty }, "and no DMX left the Mac")
     }
 
     func testWithoutLightsOnTheMirrorIsBlack() {
@@ -302,7 +302,7 @@ final class MirrorEngineTests: XCTestCase {
     // MARK: The wire
 
     func testTheMirrorIsTheColourComposedForDMX() {
-        let rig = makeRig(node: true)
+        let rig = makeRig(cable: true)
         XCTAssertEqual(wire(rig), fullRed)
         XCTAssertEqual(rig.recorder.last, fullRed)
         XCTAssertTrue(snapshot(rig).sending)

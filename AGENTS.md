@@ -24,7 +24,7 @@ Ableton Link app is open on the Mac: rerun the suite with it closed before calli
 | `Sources/RaysOutput`, `Sources/RaysTempo` | Foundation only. No imports of other RAYS modules. |
 | `Sources/RaysCore` | Foundation + RaysOutput. Pure, deterministic, fully unit-tested. |
 | `Sources/RaysControl`, `Sources/RaysEngine` | No SwiftUI/AppKit. |
-| `Sources/RaysApp` | The only place for SwiftUI, AppKit, Core Audio, CoreBluetooth, Network UI and the Mach calls that read rekordbox. No test target: put logic in a library module and test it there. |
+| `Sources/RaysApp` | The only place for SwiftUI, AppKit, Core Audio, CoreBluetooth and the Mach calls that read rekordbox. No test target: put logic in a library module and test it there. |
 | `Profiles/*.json` | Data only. Validated by `CommunityProfilesTests`. |
 | `Vendor/link` | Ableton Link submodule. Never edit. |
 | `docs/plans/` | Working notes. Untracked: never commit anything in it. |

@@ -35,12 +35,10 @@ struct ContentView: View {
             SetupView(initialDraft: model.patch)
                 .interactiveDismissDisabled()
                 .environmentObject(model)
-                // Setup reads only status (network, readiness, tests): the change-only snapshot keeps
+                // Setup reads only status (output, readiness, tests): the change-only snapshot keeps
                 // its forms from re-rendering 30 times a second.
                 .environmentObject(model.controls)
-                .environmentObject(model.cable)
         }
-        .environmentObject(model.cable)
     }
 
     /// The top bar stays where it is; the panels under it scroll when they do not fit, so a panel that
@@ -98,7 +96,6 @@ struct TopBar: View {
     @EnvironmentObject private var layout: LiveLayoutStore
     @EnvironmentObject private var palette: CommandPaletteState
     @EnvironmentObject private var live: LiveState
-    @EnvironmentObject private var cable: DirectCableNetwork
 
     var body: some View {
         let s = live.snapshot
@@ -106,20 +103,6 @@ struct TopBar: View {
             RaysWordmark()
                 .frame(width: 190, height: 24)
             Spacer()
-            if needsCablePreparation(s) {
-                Button {
-                    model.prepareLightNetwork()
-                } label: {
-                    Label(
-                        cable.busy ? String(localized: "Preparing…") : String(localized: "Prepare light network"),
-                        systemImage: "cable.connector")
-                }
-                .buttonStyle(BarButtonStyle(tint: Theme.amber, prominent: true))
-                .disabled(cable.busy)
-                .help(cable.status)
-            }
-            StatusPill(title: "ENTTEC", value: enttecText(s), color: enttecColor(s))
-                .help(s.network.target.map { "\($0.name) · \($0.displayAddress)" } ?? cable.status)
             if model.prefs.beatSource == .audio {
                 ListenTempoPill(tap: model.audioTap)
             } else if model.prefs.beatSource == .rekordbox {
@@ -172,33 +155,10 @@ struct TopBar: View {
         }
     }
 
-    private func needsCablePreparation(_ s: EngineSnapshot) -> Bool {
-        guard s.network.target?.fresh != true else { return false }
-        if case .addAlias = cable.decision { return true }
-        return false
-    }
-
-    private func enttecText(_ s: EngineSnapshot) -> String {
-        if s.suspended { return String(localized: "Paused") }
-        if s.network.socketError != nil { return String(localized: "Network error") }
-        guard let t = s.network.target else {
-            let count = s.network.nodes.filter(\.isEnttec).count
-            return count > 1 ? String(localized: "\(String(describing: count)) found · choose") : String(localized: "Searching…")
-        }
-        if !t.verified { return String(localized: "Not verified") }
-        return t.fresh ? String(localized: "Connected") : String(localized: "Not responding")
-    }
-
     private func tempoColor(_ t: TempoSnapshot) -> Color {
         if model.prefs.beatSource == .audio { return TempoWording.listenColor(locked: model.audioTap.locked) }
         if model.prefs.beatSource == .rekordbox { return TempoWording.rekordboxColor(model.rekordbox.status) }
         return t.peers > 0 ? Theme.good : Theme.lavender
-    }
-
-    private func enttecColor(_ s: EngineSnapshot) -> Color {
-        if s.network.socketError != nil { return Theme.bad }
-        guard let t = s.network.target else { return Theme.idle }
-        return t.verified && t.fresh ? Theme.good : Theme.warn
     }
 
     private func dmxText(_ s: EngineSnapshot) -> String {

@@ -48,7 +48,7 @@ final class EnglishOnlyTests: XCTestCase {
     func testThePermissionTextsAreWrittenInEnglish() throws {
         let script = try text("Scripts/build-app.sh")
         let texts = [
-            "NSLocalNetworkUsageDescription": "RAYS uses the local network to find your DMX interface",
+            "NSLocalNetworkUsageDescription": "RAYS uses the local network to stay in time with other apps through Ableton Link.",
             "NSAudioCaptureUsageDescription": "RAYS listens to the music this Mac is playing",
             "NSBluetoothAlwaysUsageDescription": "RAYS uses Bluetooth to send colours to an LED strip controller",
         ]
@@ -71,16 +71,6 @@ final class EnglishOnlyTests: XCTestCase {
 
     func testTheInternalClockHasAnEnglishName() {
         XCTAssertEqual(TempoSourceRegistry.builtIn.descriptor(id: TempoSourceRegistry.internalClockID)?.name, "Internal clock")
-    }
-
-    /// The hint Setup › DMX output gives for a direct cable to the Art-Net node.
-    func testTheDirectCableHintIsInEnglish() {
-        let linkLocal = NetworkInterface(
-            name: "en7", address: IPv4Address(169, 254, 10, 2), netmask: IPv4Address(255, 255, 0, 0),
-            broadcast: IPv4Address(169, 254, 255, 255))
-        let hints = NetworkDiagnosis.messages(interfaces: [linkLocal], nodes: [], manualIP: nil, socketError: nil, pollCount: 3)
-        XCTAssertTrue(hints.contains { $0.hasPrefix("A port of the Mac has a self-assigned address 169.254.x.x") })
-        XCTAssertTrue(hints.contains { $0.contains("192.168.0.10/24") && $0.contains("same router with DHCP") })
     }
 
     func testThePresetsStartFromTracksWithEnglishNames() {

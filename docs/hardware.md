@@ -5,17 +5,15 @@ public specification or the manufacturer's manual, covered by unit tests, but no
 the device. Reports are very welcome: open a
 [hardware report](../../../issues/new?template=hardware-report.yml).
 
-## DMX outputs
+## DMX output
 
-Choose the output in Setup → Rete → **Uscita DMX**. Art-Net is the default.
+There is one output, the Open DMX cable. Its device and universe are in Setup → **DMX output**.
 
 | Output | Devices | Status | Notes |
 |---|---|---|---|
-| Art-Net 4 (ArtPoll discovery, unicast ArtDmx) | ENTTEC ODE MK3 | ✅ Verified | Reference setup |
-| Art-Net 4 | Other Art-Net nodes | 🟡 Unverified | Should work; ENTTEC nodes are auto-selected |
-| Open DMX (FTDI cable without a processor) | ENTTEC Open DMX USB, DSD TECH SH-RS09B and other FT232R + RS-485 cables | 🧪 Experimental in this fork, unverified | Appears as `/dev/cu.usbserial-*` with macOS's built-in FTDI driver. One universe. See below |
+| Open DMX (FTDI cable without a processor) | DSD TECH SH-RS09B; other FT232R + RS-485 cables, such as the ENTTEC Open DMX USB, should behave the same | Works with the laser on this setup | Appears as `/dev/cu.usbserial-*` with macOS's built-in FTDI driver. One universe. See below |
 
-**Open DMX cables (experimental in this fork).** An Open DMX cable has no microcontroller: the
+**Open DMX cables.** An Open DMX cable has no microcontroller: the
 computer generates the DMX signal itself (250 kbaud, 8N2, a break of at least 88 µs and a
 mark-after-break before every frame, refreshed continuously). RAYS does this through macOS's
 built-in FTDI serial driver: the baud rate is set with `IOSSIOSPEED`, the break with
@@ -25,7 +23,7 @@ frame (30 a second; a full frame takes 22.6 ms on the wire, so about 38 a second
 What is and isn't known:
 
 - The driver is written from the DMX512 standard and covered by unit tests with a fake port and
-  pseudo-terminals. **It has not been tested with a cable or a fixture.**
+  pseudo-terminals. It drives the Ehaho laser on this setup; other fixtures are untried.
 - The break and the mark-after-break are never shorter than 176 µs and 12 µs. How much longer
   they are depends on user-space scheduling and on the USB round trip to the cable (about a
   millisecond each); the FTDI latency timer can only be tuned through FTDI's proprietary D2XX
@@ -39,8 +37,6 @@ What is and isn't known:
   programme. Check that setting, above all on lasers.
 - If a frame can't be sent within 100 ms the port is closed and reopened two seconds later; the
   reason is shown under the device picker in Setup.
-
-For a live show an interface with its own processor (an Art-Net node) remains the safer choice.
 
 ## Fixtures
 

@@ -75,7 +75,6 @@ source, rekordbox must be re-signed once with `Scripts/resign-rekordbox.sh`
 | Type | Supported | Status |
 |---|---|---|
 | DMX output | Open DMX USB cables (FTDI cables without a processor) | works with the laser on this setup |
-| DMX output | Art-Net nodes | from the original project, not used here |
 | Laser | Ehaho L2600, 34-channel mode | patterns and static angle, position and size checked on the unit |
 | Lights | Generic RGB / RGBW profiles, an RGB rope, and about 320 modes from the [Open Fixture Library](https://open-fixture-library.org) | from manuals, mostly untried here |
 | Bluetooth | ELK-BLEDOM boxes (one colour at a time) | works with the rope |
@@ -91,7 +90,7 @@ Details and what is not supported: [docs/hardware.md](docs/hardware.md).
 ```
  rekordbox ─┐                                                   ┌─► Stage preview
  Listen ────┼─► Tempo ─► Scene sequencer ─► DMX composer ───────┤
- Link ──────┘   (one     (choreographies)   (patch + profiles)  ├─► Open DMX / Art-Net ─► lights
+ Link ──────┘   (one     (choreographies)   (patch + profiles)  ├─► Open DMX cable ─► lights
                 timeline)                                       └─► Bluetooth light
  Stream Deck, keyboard, Auto ──┘
 ```
@@ -102,7 +101,7 @@ app target is unit-tested without hardware.
 
 | Module | What lives there |
 |---|---|
-| `Sources/RaysOutput` | Open DMX and Art-Net drivers, the Bluetooth light's protocol, the `OutputDriver` protocol. |
+| `Sources/RaysOutput` | The Open DMX cable's driver, the Bluetooth light's protocol, the `OutputDriver` protocol. |
 | `Sources/RaysTempo` | The timeline's types, tap tempo, Listen's beat and loudness analysis, and rekordbox: its analysis files, the rule that names the bars, and the follower. |
 | `Sources/RaysCore` | Fixtures, patch, profiles, scenes, the EDM bank and its looks, laser looks, sequencer, DMX composer, stage geometry. |
 | `Sources/RaysControl` | The Stream Deck: its reports, the key layout and what each key shows. |
@@ -115,9 +114,11 @@ More in [docs/architecture.md](docs/architecture.md) and the [design decisions](
 ## Removed from the original
 
 Taken out because this setup does not use them: Pro DJ Link (CDJ/XDJ) support and its Java helper,
-the MIDI Clock beat source, the sACN and ENTTEC DMX USB Pro outputs, MIDI controllers (Akai APC40,
-Xone:K2, Learn), and the Italian translation with its language switch. Settings files saved before
-the removal still load: a removed beat source loads as Listen, a removed output as Open DMX.
+the MIDI Clock beat source, the Art-Net, sACN and ENTTEC DMX USB Pro outputs (with Art-Net went the
+network setup screens and the helper that changed a network adapter with an administrator
+password), MIDI controllers (Akai APC40, Xone:K2, Learn), and the Italian translation with its
+language switch. Settings files saved before the removal still load: a removed beat source loads as
+Listen, a removed output as the Open DMX cable with the lights switched off.
 
 ## Known limits
 

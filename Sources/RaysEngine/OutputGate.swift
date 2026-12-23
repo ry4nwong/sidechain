@@ -7,7 +7,7 @@ import RaysCore
 /// Invariants (covered by `OutputGateTests`):
 /// - Blackout always wins: it ends a running diagnostic, and no diagnostic starts during it.
 /// - Output is armed only by an explicit request or a diagnostic while the output is ready. Patch,
-///   node or driver changes, lost readiness and the end of a diagnostic never arm it.
+///   output changes, lost readiness and the end of a diagnostic never arm it.
 /// - A diagnostic returns the output to the armed state it found.
 /// - `.sendBlack` is only returned by a transition that disarms an armed output.
 struct OutputGate: Equatable, Sendable {
@@ -107,7 +107,7 @@ struct OutputGate: Equatable, Sendable {
         return effects
     }
 
-    /// Restores a saved output request before the device is discovered. Frames arm it once ready.
+    /// Restores a saved output request before the cable is found. Frames arm it once ready.
     mutating func restoreRequest() { requested = true }
 
     /// Blackout always wins: switching it on ends a diagnostic and kills the accent.
@@ -150,7 +150,7 @@ struct OutputGate: Equatable, Sendable {
         return effects
     }
 
-    /// The node, manual IP or driver changed: disarm and drop the request.
+    /// The output device or its settings changed: disarm and drop the request.
     mutating func destinationChanged() -> Effects {
         requested = false
         guard armed else { return [] }

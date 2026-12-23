@@ -17,12 +17,12 @@ struct PatchEditor: View {
 
     var body: some View {
         let snapshot = live.snapshot
-        let universes = snapshot.network.target?.universes.map { Int($0.rawValue) } ?? []
+        let universes = snapshot.output.target?.universes.map { Int($0.rawValue) } ?? []
         PatchPanel(
             draft: $draft,
             baseLibrary: model.library,
             startingRig: model.usingDefaultPatch,
-            // Universe the ENTTEC in use actually outputs (both ODE ports are on 1 here).
+            // The universe the cable sends.
             nodeUniverse: universes.first ?? 1,
             nodeUniverses: Set(universes),
             canTest: snapshot.readiness == .ready && !snapshot.blackout,
@@ -337,7 +337,10 @@ struct UniversePicker: View {
     var body: some View {
         Dropdown(
             options: [0, 1], selection: $selection,
-            label: { u in String(localized: "Art-Net universe \(String(describing: u))") + (nodeUniverses.contains(u) ? " · ENTTEC" : "") },
+            label: { u in
+                let name = String(localized: "Universe \(String(describing: u))")
+                return nodeUniverses.contains(u) ? name + String(localized: " · on the cable") : name
+            },
             title: String(localized: "Universe"))
     }
 }

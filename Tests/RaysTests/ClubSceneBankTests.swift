@@ -503,7 +503,7 @@ final class ClubSceneBankTests: XCTestCase {
                     let clock = ManualClock()
                     clock.now = 0
                     let engine = LightEngine(
-                        tempo: LocalTempoClock(bpm: 140, now: { clock.now }), transport: FakeTransport(),
+                        tempo: LocalTempoClock(bpm: 140, now: { clock.now }), output: FakeOutput(),
                         library: Self.library, clock: { clock.now }, runsTimer: false)
                     var patch = RopeRig.ropeOnlyPatch()
                     patch.setConfirmed(true, library: Self.library)
@@ -767,7 +767,7 @@ final class ClubSceneBankTests: XCTestCase {
                     let clock = ManualClock()
                     clock.now = 0
                     let engine = LightEngine(
-                        tempo: LocalTempoClock(bpm: bpm, now: { clock.now }), transport: FakeTransport(),
+                        tempo: LocalTempoClock(bpm: bpm, now: { clock.now }), output: FakeOutput(),
                         library: Self.library, clock: { clock.now }, runsTimer: false)
                     var patch = rope ? RopeRig.ropeOnlyPatch() : VarytecRig.referenceRig()
                     patch.setConfirmed(true, library: Self.library)

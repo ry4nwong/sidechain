@@ -40,10 +40,10 @@ final class RopeRigTests: XCTestCase {
 
     /// One frame of the engine with `patch` loaded, as the stage receives it.
     private func snapshot(of patch: Patch) -> EngineSnapshot {
-        let transport = FakeTransport()
+        let output = FakeOutput()
         let clock = ManualClock()
         let engine = LightEngine(
-            tempo: LocalTempoClock(bpm: 120, now: { clock.now }), transport: transport, interfaces: { [Fixture.lan] },
+            tempo: LocalTempoClock(bpm: 120, now: { clock.now }), output: output,
             library: library, clock: { clock.now }, runsTimer: false)
         engine.start()
         engine.setPatch(patch)
