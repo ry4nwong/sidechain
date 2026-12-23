@@ -167,13 +167,16 @@ extension FixtureProfile {
     /// them. The fingerprint hashes a profile's text too, so it goes on hashing those words: a rig
     /// confirmed then is still confirmed now that the profiles say "Generic".
     ///
-    /// The same goes for the app's name: a few profiles name the app in their notes, and were
-    /// published while it was called RAYS. Their notes are hashed with that name.
+    /// The same goes for the app's name: three shipped profiles name the app in their notes, and
+    /// were published while it was called RAYS (`notesFirstPublishedAsRAYS`). Their notes are hashed
+    /// with that name. Any other profile's notes are hashed as they are: an edit un-confirms.
     var fingerprinted: FixtureProfile {
         var p = self
         p.visual = nil
         p.laser = nil
-        p.notes = p.notes.replacingOccurrences(of: "Sidechain", with: "RAYS")
+        if Self.notesFirstPublishedAsRAYS.contains(p.id) {
+            p.notes = p.notes.replacingOccurrences(of: "Sidechain", with: "RAYS")
+        }
         if p.manufacturer == "Generic", let first = Self.firstPublishedText[p.id] {
             p.manufacturer = "Generico"
             if let name = first.name { p.name = name }
@@ -181,6 +184,11 @@ extension FixtureProfile {
         }
         return p
     }
+
+    /// The shipped profiles whose notes named the app while it was called RAYS.
+    private static let notesFirstPublishedAsRAYS: Set<String> = [
+        "community.generic.par-drgbwauv-7ch", "varytec.pad7-rgbwa-5ch", "varytec.pad7-rgbwauv-6ch",
+    ]
 
     /// The shipped generic profiles, by id, with the name and mode the built-in four were first
     /// published with. Only `fingerprinted` reads it; none of it is shown.

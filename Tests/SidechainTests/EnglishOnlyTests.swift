@@ -155,6 +155,17 @@ final class EnglishOnlyTests: XCTestCase {
             let patch = Patch(fixtures: [PatchedFixture(id: id, label: "Light", profileID: profile, universe: 0, address: 1)])
             XCTAssertEqual(patch.fingerprint(library: library), fingerprint, profile)
         }
+
+        // Only those three. A profile of the user's own whose notes change by that one word is an
+        // edited profile like any other: the rig has to be confirmed again.
+        func fingerprint(notes: String) -> String {
+            let own = FixtureProfile(
+                id: "user.own-par", name: "Own par", manufacturer: "Own", mode: "3 CH", notes: notes,
+                channels: [ChannelDefinition(.red), ChannelDefinition(.green), ChannelDefinition(.blue)])
+            let patch = Patch(fixtures: [PatchedFixture(id: id, label: "Light", profileID: own.id, universe: 0, address: 1)])
+            return patch.fingerprint(library: ProfileLibrary(extra: [own]))
+        }
+        XCTAssertNotEqual(fingerprint(notes: "RAYS keeps UV at 0."), fingerprint(notes: "Sidechain keeps UV at 0."))
     }
 
     func testARigConfirmedWithTheItalianNamesStaysConfirmed() throws {
