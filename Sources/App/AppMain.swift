@@ -1,4 +1,5 @@
 import AppKit
+import SidechainEngine
 import SwiftUI
 
 @main
@@ -40,10 +41,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         // Copies in Applications and dist share one running instance. The earlier launch wins,
-        // including a simultaneous launch, so the two copies cannot compete for the DMX cable.
+        // including a simultaneous launch, so the two copies cannot compete for the DMX cable. A
+        // copy from before the rename, with the app's earlier identifier, counts as well: it reads
+        // the same saved files and would open the same cable.
         let current = NSRunningApplication.current
         let date = current.launchDate ?? .distantFuture
-        let existing = NSRunningApplication.runningApplications(withBundleIdentifier: "io.github.ry4nwong.sidechain")
+        let existing = EarlierDefaults.everyDomain.flatMap { NSRunningApplication.runningApplications(withBundleIdentifier: $0) }
             .filter { app in
                 guard !app.isTerminated, app.processIdentifier != current.processIdentifier else { return false }
                 let otherDate = app.launchDate ?? .distantPast

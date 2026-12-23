@@ -29,8 +29,13 @@ public enum DefaultsKey {
 /// with the app's name, so at the first launch under the new one the values saved under the earlier
 /// identifier are copied over, once. The earlier values are left where they are.
 public enum EarlierDefaults {
+    /// The app's bundle identifier (`BUNDLE_ID` in `Scripts/build-app.sh`; a test keeps the two equal).
+    public static let currentDomain = "io.github.ry4nwong.sidechain"
     /// The app's bundle identifiers before this one, the latest first.
     public static let domains = ["io.github.gasparoff.rays"]
+    /// Every identifier a running copy of the app may have: this build's, and a build from before
+    /// the rename that is still open. Two copies must never drive the same DMX cable.
+    public static let everyDomain = [currentDomain] + domains
 
     /// Copies the app's keys from the first earlier domain that has any of them, unless that was
     /// done before. Returns the keys copied.
