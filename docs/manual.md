@@ -1,8 +1,8 @@
 # RAYS user guide
 
 RAYS plays lighting choreographies on real DMX fixtures, in time with the music. It takes the tempo
-and the downbeat from Ableton Link, and sends DMX over Art-Net,
-sACN or a USB DMX interface. This guide takes you from a fresh install to a show.
+and the downbeat from Ableton Link, and sends DMX over Art-Net
+or a USB DMX interface. This guide takes you from a fresh install to a show.
 
 - [Install](#install)
 - [First launch without lights](#first-launch-without-lights)
@@ -30,7 +30,7 @@ macOS says it can't check the app: open System Settings → Privacy & Security o
 described in [SECURITY.md](../SECURITY.md).
 
 The first time RAYS looks for lights, macOS asks for permission to use the **local network**.
-Allow it: Art-Net, sACN and Ableton Link all need it.
+Allow it: Art-Net and Ableton Link both need it.
 
 To build from source instead, see the [Quick start](../README.md#quick-start).
 
@@ -68,8 +68,6 @@ Open **Setup → Network** and pick a **Protocol**:
 - **Art-Net** for an ENTTEC ODE MK3 or any Art-Net node. RAYS discovers nodes on the network
   and lists them under *ENTTEC nodes found*; choose yours with **Use this one**, or **Use manual IP** if
   discovery is blocked. **Web page** opens the node's own configuration page.
-- **sACN (E1.31)** for receivers that speak it, in **Multicast** or **Unicast**. Choose how Art-Net
-  universe numbers map to sACN (Art-Net 0 → sACN 1, or the same number).
 - **DMX USB Pro** for ENTTEC DMX USB Pro and compatible widgets (DMXking ultraDMX Pro/Micro).
 - **Open DMX cable** (default) for FTDI cables without a processor (ENTTEC Open DMX USB, DSD TECH
   SH-RS09B).

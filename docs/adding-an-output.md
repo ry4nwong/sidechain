@@ -1,7 +1,7 @@
 # Add an output driver
 
 An output driver turns the engine's DMX frames into something on the wire: UDP packets
-(Art-Net, sACN), bytes on a serial port (DMX USB Pro) or anything else. Drivers live in
+(Art-Net), bytes on a serial port (DMX USB Pro, Open DMX) or anything else. Drivers live in
 `Sources/RaysOutput`, which may only import Foundation.
 
 Open an issue first so we can agree on the protocol and how it will be tested without hardware.
@@ -12,7 +12,7 @@ A driver is a class conforming to `OutputDriver`. Only these members have no def
 
 | Member | What it does |
 |---|---|
-| `driverID` | Stable id, persisted in the preferences (`"artnet"`, `"sacn"`, `"dmxusbpro"`, `"opendmx"`) |
+| `driverID` | Stable id, persisted in the preferences (`"artnet"`, `"dmxusbpro"`, `"opendmx"`) |
 | `isOpen`, `open(queue:now:)`, `close()` | Acquire and release the socket or device. `open` sets `socketError` when it fails |
 | `target(now:patchUniverses:)` | Where frames go now and which universes it accepts; nil keeps output off |
 | `sendDMX(_:to:)` | One frame per patch universe. Return false when a frame could not be sent |
@@ -55,7 +55,7 @@ inert defaults: nothing to discover, nothing to select, settable members ignore 
 your own version of any of them and the engine uses it. A settable one needs a public getter
 and setter (`public var preferredIdentity: String?`): with `private(set)` it would not satisfy
 the requirement and the default would be used instead. `ArtNetController` implements them all;
-`SACNDriver` and `DMXUSBProDriver` implement only the ones they need.
+`DMXUSBProDriver` and `OpenDMXDriver` implement only the ones they need.
 
 ## 3. Rules for the engine path
 
@@ -84,6 +84,6 @@ let engine = LightEngine(tempo: tempo, transport: transport, outputDrivers: regi
 
 Tests run without hardware. Abstract the device the way `DatagramTransport` (`FakeTransport`) and
 `SerialPort` (`FakeSerialPort`) do, and cover framing, `target`, error reporting and reopen. See
-`SACNTests`, `DMXUSBProTests` and `OutputDriverProtocolTests`, which also runs a core-only driver
+`DMXUSBProTests`, `OpenDMXTests` and `OutputDriverProtocolTests`, which also runs a core-only driver
 through `LightEngine` end to end. If your driver adds a `Codable` settings type, add a
 compatibility test that decodes an old or partial JSON sample.

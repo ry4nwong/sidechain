@@ -1015,12 +1015,12 @@ final class ShowSessionTests: XCTestCase {
         engine.calls = []
         session.setOutput(session.prefs.output)
         XCTAssertTrue(engine.calls.isEmpty, "unchanged settings do nothing")
-        var sacn = session.prefs.output
-        sacn.driverID = SACNDriver.driverID
-        session.setOutput(sacn)
-        XCTAssertEqual(session.prefs.output.driverID, SACNDriver.driverID)
-        XCTAssertNotNil(session.prefs.output.sacn.cid, "sACN gets a stable source id")
-        XCTAssertEqual(engine.calls, ["driver \(SACNDriver.driverID)"], "node selection belongs to Art-Net only")
+        var cable = session.prefs.output
+        cable.driverID = OpenDMXDriver.driverID
+        session.setOutput(cable)
+        XCTAssertEqual(session.prefs.output.driverID, OpenDMXDriver.driverID)
+        XCTAssertEqual(session.prefs.output, cable, "the settings are kept as they were handed in")
+        XCTAssertEqual(engine.calls, ["driver \(OpenDMXDriver.driverID)"], "node selection belongs to Art-Net only")
 
         session.rememberAutoSelectedNode("node-3")
         XCTAssertEqual(session.prefs.preferredNodeIdentity, "node-3")

@@ -29,7 +29,7 @@ final class SetupLayoutTests: XCTestCase {
         network.target = target(verified: false, fresh: false)
         XCTAssertTrue(
             SetupProgress(network: network, lightsReady: true, controllerConnected: false).outputReady,
-            "manual IP, sACN and USB targets have no discovery to verify them")
+            "manual IP and USB targets have no discovery to verify them")
         network.socketError = "closed"
         XCTAssertFalse(SetupProgress(network: network, lightsReady: true, controllerConnected: false).outputReady)
     }

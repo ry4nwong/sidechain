@@ -35,7 +35,7 @@ RaysApp  ◄── LinkBridge       SwiftUI app, executable "LightSystem"
 
 | Target | Depends on | Responsibility |
 |---|---|---|
-| `RaysOutput` | Foundation | Art-Net packets, `ArtNetController`, sACN, DMX USB Pro + serial port, `NodeRegistry`, UDP transport, direct-cable policy, `OutputActivity`, `LatestMailbox`, `OutputDriver` + registry |
+| `RaysOutput` | Foundation | Art-Net packets, `ArtNetController`, DMX USB Pro + serial port, Open DMX, `NodeRegistry`, UDP transport, direct-cable policy, `OutputActivity`, `LatestMailbox`, `OutputDriver` + registry |
 | `RaysTempo` | Foundation | `TempoSource`, `TempoSnapshot`, internal clock, downbeat alignment, tap tempo, `TempoSourceRegistry` |
 | `RaysCore` | RaysOutput | Fixtures, patch, profiles, Varytec rig, scenes, choreography, scene programs and editing, custom scenes, sequencer, DMX composer, stage geometry |
 | `RaysControl` | RaysCore | MIDI decoder, `ControlAction`, `MIDIRouter` (Learn, soft takeover, relative encoders), `XoneK2`, LED feedback, `ControllerProfile` |
@@ -66,8 +66,7 @@ protocol extension, so a driver without discovery leaves them out and one with d
 gets its own versions called through the protocol. [Adding an output](adding-an-output.md)
 walks through a new driver.
 
-Drivers: `ArtNetController` (default, ArtPoll discovery), `SACNDriver` (E1.31 multicast or
-unicast, no discovery), `DMXUSBProDriver` (ENTTEC DMX USB Pro protocol over a POSIX serial
+Drivers: `ArtNetController` (default, ArtPoll discovery), `DMXUSBProDriver` (ENTTEC DMX USB Pro protocol over a POSIX serial
 port) and `OpenDMXDriver` (FTDI cables without a processor: RAYS makes the DMX512 frame itself,
 break included; experimental). `LightEngine(…, outputDrivers:, outputDriverID:)` builds its driver from a registry;
 unknown ids fall back to Art-Net. `useOutputDriver(_:registry:)` swaps it at runtime after
@@ -121,8 +120,8 @@ Contributions welcome on any of these. Open an issue to coordinate before large 
 - [x] `ControllerProfile` JSON format and loader, Xone:K2 layouts as data
 - [x] Route non-K2 controllers from their `ControllerProfile` (MIDI ports, LED feedback, on-screen guide)
 - [x] `OutputDriver` protocol and registry (Art-Net)
-- [x] More drivers: sACN (E1.31), ENTTEC DMX USB Pro, driver choice in Setup
-- [ ] sACN universe discovery and synchronization; DMX USB Pro Mk2 second universe
+- [x] More drivers: ENTTEC DMX USB Pro, Open DMX cable, driver choice in Setup
+- [ ] DMX USB Pro Mk2 second universe
 - [x] `TempoSource` registry (internal clock, Ableton Link)
 - [ ] Audio onset as fallback
 - [ ] Scene sharing: export/import a `.rays-scene` file, community scene gallery

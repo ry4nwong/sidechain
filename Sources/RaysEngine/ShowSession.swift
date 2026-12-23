@@ -644,12 +644,10 @@ public final class ShowSession {
 
     /// Changes the output driver or its settings. Output is switched off first.
     public func setOutput(_ settings: OutputSettings) {
-        var s = settings
-        if s.driverID == SACNDriver.driverID, s.sacn.cid == nil { s.sacn.cid = UUID() }
-        guard s != prefs.output else { return }
-        prefs.output = s
+        guard settings != prefs.output else { return }
+        prefs.output = settings
         prefs.outputEnabled = false
-        engine.useOutputDriver(s.driverID, registry: s.registry)
+        engine.useOutputDriver(settings.driverID, registry: settings.registry)
         applyArtNetSelection(prefs)
         scheduleSave()
     }

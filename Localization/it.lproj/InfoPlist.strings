@@ -1,3 +1,3 @@
-"NSLocalNetworkUsageDescription" = "RAYS usa la rete locale per trovare l'interfaccia DMX e inviarle i dati delle luci (Art-Net o sACN) e per restare a tempo con altre app tramite Ableton Link.";
+"NSLocalNetworkUsageDescription" = "RAYS usa la rete locale per trovare l'interfaccia DMX e inviarle i dati delle luci (Art-Net) e per restare a tempo con altre app tramite Ableton Link.";
 "NSAudioCaptureUsageDescription" = "RAYS ascolta la musica riprodotta da questo Mac per tenere le luci a tempo. Niente viene registrato o inviato altrove.";
 "NSBluetoothAlwaysUsageDescription" = "RAYS usa il Bluetooth per inviare i colori a un controller di strisce LED scelto da te. Non cerca altri dispositivi e non comunica con nessun altro.";

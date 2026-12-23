@@ -34,7 +34,7 @@ See [docs/security.md](docs/security.md) for the threat model and the protection
 
 ## What is not a vulnerability
 
-Art-Net, sACN and Ableton Link have no authentication by design: anyone on the
+Art-Net and Ableton Link have no authentication by design: anyone on the
 same network can send DMX to your lights or change the Link tempo. That is how every lighting
 console works. Run the show on a network you control (a dedicated switch or the direct cable)
 rather than on public Wi-Fi.

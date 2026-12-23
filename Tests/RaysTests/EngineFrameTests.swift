@@ -112,10 +112,13 @@ final class EngineFrameTests: XCTestCase {
     func testNetworkStatusFollowsDriverChangeAndSocketErrors() {
         let (engine, transport, clock) = makeEngine(patch: onePatch())
         XCTAssertEqual(state(engine).network.nodes.count, 1)
-        engine.useOutputDriver("sacn", registry: OutputSettings().registry)
-        let sacn = state(engine)
-        XCTAssertEqual(engine.outputDriverID, "sacn")
-        XCTAssertEqual(sacn.network.nodes, [], "the new driver's status is shown at once")
+        // A driver without discovery, so the test opens no serial device of this Mac.
+        var registry = OutputSettings().registry
+        registry.register(.init(id: CoreOnlyDriver.id, name: "Core only") { _, _ in CoreOnlyDriver() })
+        engine.useOutputDriver(CoreOnlyDriver.id, registry: registry)
+        let other = state(engine)
+        XCTAssertEqual(engine.outputDriverID, CoreOnlyDriver.id)
+        XCTAssertEqual(other.network.nodes, [], "the new driver's status is shown at once")
 
         engine.useOutputDriver("artnet", registry: OutputSettings().registry)
         engine.shutdown()

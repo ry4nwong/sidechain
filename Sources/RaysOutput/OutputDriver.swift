@@ -1,6 +1,6 @@
 import Foundation
 
-/// A DMX output protocol: Art-Net, sACN and DMX USB Pro today, others can be added as new drivers.
+/// A DMX output protocol: Art-Net, DMX USB Pro and Open DMX today, others can be added as new drivers.
 ///
 /// The engine calls every member from its single serial queue, so drivers do not need to be
 /// thread-safe towards the engine; work a driver moves off that queue (a serial writer, a
@@ -89,10 +89,11 @@ extension OutputDriver {
 /// queue, so factories must be `@Sendable` (capture settings by value, not mutable state).
 public struct OutputDriverRegistry: Sendable {
     /// Builds a driver for the engine's transport and interface list.
-    public typealias Factory = @Sendable (
-        _ transport: DatagramTransport,
-        _ interfaces: @escaping () -> [NetworkInterface]
-    ) -> OutputDriver
+    public typealias Factory =
+        @Sendable (
+            _ transport: DatagramTransport,
+            _ interfaces: @escaping () -> [NetworkInterface]
+        ) -> OutputDriver
 
     /// A driver the registry can build.
     public struct Descriptor: Sendable {

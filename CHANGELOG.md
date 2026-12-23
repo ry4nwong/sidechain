@@ -42,6 +42,7 @@ project uses [Semantic Versioning](https://semver.org/).
 ### Removed
 - Pro DJ Link / CDJ support and its bundled Beat Link helper are gone: the **Automatic** and **Console** beat sources, the deck choice and the Java helper that the build used to bundle. A saved "Automatic" or "Console" source now loads as **Listen**; the rest of the preferences is kept.
 - The **MIDI Clock** beat source is gone. A saved "MIDI Clock" source now loads as **Listen**. MIDI controllers are not affected. The beat sources are now **Link only**, **Listen** and **rekordbox**.
+- The **sACN (E1.31)** output is gone from Setup › DMX output. Preferences that chose it now load with the **Open DMX cable**, the output of a fresh install; its saved settings are ignored and the rest of the file is kept.
 
 ### Fixed
 - Restart now (language setting) reopens RAYS reliably: the new copy waits for the old one to quit instead of handing control back to it.

@@ -111,8 +111,6 @@
 "also by clicking the lights in the preview" = "anche cliccando le luci nell’anteprima";
 "Alternate" = "Alterna";
 "Amber" = "Ambra";
-"Art-Net 0 → sACN 1 (common convention)" = "Art-Net 0 → sACN 1 (convenzione comune)";
-"Art-Net 1 → sACN 1 (same number)" = "Art-Net 1 → sACN 1 (stesso numero)";
 "Art-Net packet too short (%@ bytes)" = "Pacchetto Art-Net troppo corto (%@ byte)";
 "Art-Net to an ENTTEC ODE MK3 or other Art-Net nodes, with automatic discovery." = "Art-Net verso ENTTEC ODE MK3 o altri nodi Art-Net, con scoperta automatica.";
 "Art-Net universe %@" = "Universo Art-Net %@";
@@ -401,7 +399,6 @@
 "New scene" = "Nuova scena";
 "Next bars" = "Battute successive";
 "No /dev/cu.usbserial-* device found. FTDI interfaces (ENTTEC DMX USB Pro, DMXking ultraDMX) use the macOS serial driver." = "Nessun dispositivo /dev/cu.usbserial-* trovato. Le interfacce FTDI (ENTTEC DMX USB Pro, DMXking ultraDMX) usano il driver seriale di macOS.";
-"No active IPv4 network found." = "Nessuna rete IPv4 attiva trovata.";
 "No active IPv4 network found. Connect the Mac and the Art-Net node to the same router or switch." = "Nessuna rete IPv4 attiva trovata. Collega Mac e ODE MK3 allo stesso router/switch.";
 "No changes" = "Nessuna modifica";
 "No controller layouts loaded." = "Nessun layout controller caricato.";
@@ -427,7 +424,6 @@
 "not responding" = "non risponde";
 "Not saved" = "Non salvato";
 "Not verified" = "Non verificato";
-"Numbering" = "Numerazione";
 "off" = "spento";
 "Off" = "Spento";
 "Off: RAYS listens only to the controllers described in Controllers/. On: every other MIDI input too, so you can assign functions with “Learn”." = "Spento: RAYS ascolta solo i controller descritti in Controllers/. Acceso: anche ogni altro ingresso MIDI, per assegnargli funzioni con «Impara».";
@@ -476,7 +472,6 @@
 "Preview of the %@ lights, drawn as the real fixtures with their colours" = "Anteprima delle %@ luci, disegnate come le fixture reali con i loro colori";
 "Preview only" = "Solo anteprima";
 "Previous bars" = "Battute precedenti";
-"Priority %@" = "Priorità %@";
 "Profile" = "Profilo";
 "Profile name" = "Nome profilo";
 "Profile “%@” exceeds 512 channels." = "Il profilo «%@» supera 512 canali.";
@@ -493,7 +488,6 @@
 "RAYS — sending light data and reconnecting automatically" = "RAYS — invio luci e riconnessione automatica";
 "Ready" = "Pronto";
 "Ready · off" = "Pronte · spente";
-"Receiver IP" = "IP del ricevitore";
 "Reconnecting…" = "Riconnessione…";
 "Red" = "Rosso";
 "Redo (⇧⌘Z)" = "Ripeti (⇧⌘Z)";
@@ -532,9 +526,6 @@
 "Rise (Build style)" = "Salita (stile Build)";
 "Rise in beats" = "Salita in battiti";
 "Rotates the steps by one %@ within the cycle. For finer shifts use Timing." = "Ruota i passi di un %@ sul ciclo. Per spostamenti più fini usa Tempo.";
-"sACN has no device discovery: RAYS can't verify that a receiver is listening." = "sACN non ha una scoperta dei dispositivi: RAYS non può verificare che un ricevitore stia ascoltando.";
-"sACN unicast: set the receiver's IP address." = "sACN unicast: imposta l'indirizzo IP del ricevitore.";
-"sACN universe %@ is outside 1…63999" = "Universo sACN %@ fuori da 1…63999";
 "Same colors on the lights" = "Stessi colori sulle luci";
 "Same layout as on screen: I–L = ¼× · ½× · 1× · 2×. N restarts from the first beat of the whole scene; O cancels only the queued launch. Learned controls take priority." = "Stessa disposizione sullo schermo: I–L = ¼× · ½× · 1× · 2×. N riparte dal primo beat dell’intera scena; O annulla solo il lancio in coda. I controlli appresi restano prioritari.";
 "Save" = "Salva";
@@ -575,7 +566,6 @@
 "Soft" = "Morbido";
 "Solid red" = "Rosso fisso";
 "Source" = "Sorgente";
-"Source name “%@”. Multicast goes out on the Mac's default network interface. sACN has no discovery: RAYS can't tell whether a receiver is listening. Experimental, not yet tested on hardware." = "Nome sorgente «%@». Il multicast va sull'interfaccia di rete predefinita del Mac. sACN non ha scoperta: RAYS non può sapere se un ricevitore ascolta. Sperimentale, non ancora provato su hardware.";
 "Space" = "Spazio";
 "Space bar" = "Barra spaziatrice";
 "Speed %@" = "Velocità %@";
@@ -818,8 +808,6 @@
 "Automatic (%@)" = "Automatico (%@)";
 "Test" = "Prova";
 "2 seconds each" = "2 secondi ciascuno";
-"sACN (E1.31) to receivers on the network." = "sACN (E1.31) verso i ricevitori sulla rete.";
-"Sent as" = "Invio";
 "Experimental: not yet tested on hardware." = "Sperimentale: non ancora provato su hardware.";
 "For an ENTTEC DMX USB Pro or a compatible interface: one universe." = "Per una ENTTEC DMX USB Pro o un'interfaccia compatibile: un universo.";
 "For a USB to DMX cable without its own processor, such as the DSD TECH SH-RS09B or the ENTTEC Open DMX USB." = "Per un cavo da USB a DMX senza processore proprio, come il DSD TECH SH-RS09B o l'ENTTEC Open DMX USB.";

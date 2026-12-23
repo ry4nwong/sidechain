@@ -13,7 +13,6 @@ Choose the output in Setup → Rete → **Uscita DMX**. Art-Net is the default.
 |---|---|---|---|
 | Art-Net 4 (ArtPoll discovery, unicast ArtDmx) | ENTTEC ODE MK3 | ✅ Verified | Reference setup |
 | Art-Net 4 | Other Art-Net nodes | 🟡 Unverified | Should work; ENTTEC nodes are auto-selected |
-| sACN / ANSI E1.31 | Any E1.31 receiver | 🟡 Unverified | Multicast 239.255.x.y or unicast; priority 0–200; source name "RAYS"; Art-Net 0 → sACN 1 by default (switchable to Art-Net 1 → sACN 1). No universe discovery or synchronization packets |
 | ENTTEC DMX USB Pro protocol (label 6) | ENTTEC DMX USB Pro, DMXking ultraDMX Pro / Micro and other compatible widgets | 🟡 Unverified | Appears as `/dev/cu.usbserial-*` with macOS's built-in FTDI driver. One universe |
 | Open DMX (FTDI cable without a processor) | ENTTEC Open DMX USB, DSD TECH SH-RS09B and other FT232R + RS-485 cables | 🧪 Experimental in this fork, unverified | Appears as `/dev/cu.usbserial-*`, like a DMX USB Pro: choose the type in Setup. One universe. See below |
 
@@ -44,7 +43,7 @@ What is and isn't known:
 - If a frame can't be sent within 100 ms the port is closed and reopened two seconds later; the
   reason is shown under the device picker in Setup.
 
-For a live show an interface with its own processor (DMX USB Pro protocol, Art-Net, sACN) remains
+For a live show an interface with its own processor (DMX USB Pro protocol, Art-Net) remains
 the safer choice.
 
 ## Fixtures

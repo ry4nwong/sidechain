@@ -58,14 +58,12 @@ final class OutputDriverProtocolTests: XCTestCase {
         XCTAssertEqual(usb.preferredIdentity, "/dev/cu.usbserial-X")
         XCTAssertEqual(usb.reopenInterval, 2)
 
-        let sacn: OutputDriver = SACNDriver(transport: FakeTransport(), interfaces: { [Fixture.lan] })
-        XCTAssertEqual(sacn.reopenInterval, 3)
-        sacn.forcePoll(now: 0)
-        XCTAssertEqual(sacn.interfaces, [Fixture.lan])
-        sacn.manualIP = IPv4Address(10, 0, 0, 9)
-        XCTAssertEqual(sacn.manualIP, IPv4Address(10, 0, 0, 9))
-
-        let artnet: OutputDriver = ArtNetController(transport: FakeTransport(), interfaces: { [] })
+        let artnet: OutputDriver = ArtNetController(transport: FakeTransport(), interfaces: { [Fixture.lan] })
+        XCTAssertEqual(artnet.reopenInterval, ArtNetController.pollInterval)
+        artnet.forcePoll(now: 0)
+        XCTAssertEqual(artnet.interfaces, [Fixture.lan])
+        artnet.manualIP = IPv4Address(10, 0, 0, 9)
+        XCTAssertEqual(artnet.manualIP, IPv4Address(10, 0, 0, 9))
         artnet.onPreferredIdentityChanged = { _ in }
         XCTAssertNotNil(artnet.onPreferredIdentityChanged)
         artnet.preferredIdentity = "node"

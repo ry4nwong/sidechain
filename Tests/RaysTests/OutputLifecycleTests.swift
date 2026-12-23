@@ -277,11 +277,7 @@ final class OutputSettingsTests: XCTestCase {
         XCTAssertEqual(Preferences(), Preferences(), "defaults must stay comparable (no random CID)")
 
         var s = OutputSettings()
-        s.driverID = "sacn"
-        s.sacn.mode = .unicast
-        s.sacn.unicastIP = IPv4Address(10, 0, 0, 9)
-        s.sacn.priority = 150
-        s.sacn.cid = UUID()
+        s.driverID = "dmxusbpro"
         s.dmxUSBPro.devicePath = "/dev/cu.usbserial-X"
         var p = Preferences(); p.output = s
         XCTAssertEqual(try JSONDecoder().decode(Preferences.self, from: JSONEncoder().encode(p)).output, s)
@@ -289,15 +285,12 @@ final class OutputSettingsTests: XCTestCase {
         let partial = #"{"output":{"driverID":"dmxusbpro","sacn":{"priority":250,"universeOffset":7}}}"#
         let q = try JSONDecoder().decode(Preferences.self, from: Data(partial.utf8))
         XCTAssertEqual(q.output.driverID, "dmxusbpro")
-        XCTAssertEqual(q.output.sacn.priority, 200)
-        XCTAssertEqual(q.output.sacn.universeOffset, 1)
         XCTAssertNil(q.output.dmxUSBPro.devicePath)
     }
 
     func testRegistryFromSettingsBuildsEveryDriverAndUnknownFallsBackToArtNet() {
         let r = OutputSettings().registry
-        XCTAssertEqual(Set(r.descriptors.map(\.id)), ["artnet", "sacn", "dmxusbpro", "opendmx"])
-        XCTAssertTrue(r.make(id: "sacn", transport: FakeTransport(), interfaces: { [] }) is SACNDriver)
+        XCTAssertEqual(Set(r.descriptors.map(\.id)), ["artnet", "dmxusbpro", "opendmx"])
         XCTAssertTrue(r.make(id: "dmxusbpro", transport: FakeTransport(), interfaces: { [] }) is DMXUSBProDriver)
         XCTAssertTrue(r.make(id: "opendmx", transport: FakeTransport(), interfaces: { [] }) is OpenDMXDriver)
         XCTAssertEqual(r.descriptor(id: "opendmx")?.name, "Open DMX cable (FTDI)")
@@ -305,22 +298,20 @@ final class OutputSettingsTests: XCTestCase {
     }
 
     /// Preferences written before the Open DMX driver existed decode as before, and saving them
-    /// again adds no key: an older build reads the same file.
+    /// again adds no key.
     func testPreferencesFromBeforeOpenDMXDecodeAndReencodeUnchanged() throws {
         let old =
             #"{"output":{"driverID":"dmxusbpro","sacn":{"mode":"unicast","priority":120},"dmxUSBPro":{"devicePath":"/dev/cu.usbserial-X","universe":1}}}"#
         let prefs = try JSONDecoder().decode(Preferences.self, from: Data(old.utf8))
         XCTAssertEqual(prefs.output.driverID, "dmxusbpro")
-        XCTAssertEqual(prefs.output.sacn.mode, .unicast)
-        XCTAssertEqual(prefs.output.sacn.priority, 120)
         XCTAssertEqual(prefs.output.dmxUSBPro.devicePath, "/dev/cu.usbserial-X")
         XCTAssertEqual(prefs.output.dmxUSBPro.universe, 1)
         XCTAssertEqual(prefs.output.openDMX, OpenDMXDriver.Configuration(), "no key: the cable settings are the defaults")
 
         let saved = try JSONSerialization.jsonObject(with: JSONEncoder().encode(prefs.output)) as? [String: Any]
-        XCTAssertEqual(Set(try XCTUnwrap(saved).keys), ["driverID", "sacn", "dmxUSBPro"], "untouched settings gain no key")
+        XCTAssertEqual(Set(try XCTUnwrap(saved).keys), ["driverID", "dmxUSBPro"], "untouched settings gain no key")
         let fresh = try JSONSerialization.jsonObject(with: JSONEncoder().encode(OutputSettings())) as? [String: Any]
-        XCTAssertEqual(Set(try XCTUnwrap(fresh).keys), ["driverID", "sacn", "dmxUSBPro"])
+        XCTAssertEqual(Set(try XCTUnwrap(fresh).keys), ["driverID", "dmxUSBPro"])
         XCTAssertEqual(try JSONDecoder().decode(OutputSettings.self, from: JSONEncoder().encode(prefs.output)), prefs.output)
     }
 
@@ -368,9 +359,14 @@ final class OutputSettingsTests: XCTestCase {
             clock: { clock.now }, runsTimer: false)
         engine.start()
         XCTAssertEqual(engine.outputDriverID, "artnet")
-        engine.useOutputDriver("sacn", registry: OutputSettings().registry)
-        XCTAssertEqual(engine.outputDriverID, "sacn")
-        XCTAssertTrue(t.isOpen, "the new driver is opened while the engine runs")
+        // A driver of the test's own, so nothing here opens a serial device of this Mac.
+        let other = CoreOnlyDriver()
+        var registry = OutputSettings().registry
+        registry.register(.init(id: CoreOnlyDriver.id, name: "Core only") { _, _ in other })
+        engine.useOutputDriver(CoreOnlyDriver.id, registry: registry)
+        XCTAssertEqual(engine.outputDriverID, CoreOnlyDriver.id)
+        XCTAssertTrue(engine.sync { other.isOpen }, "the new driver is opened while the engine runs")
+        XCTAssertFalse(t.isOpen, "and the old one is closed")
         engine.useOutputDriver("artnet", registry: OutputSettings().registry)
         XCTAssertEqual(engine.outputDriverID, "artnet")
         engine.stop()

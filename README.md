@@ -41,7 +41,7 @@
 </p>
 
 RAYS turns a Mac into a lighting console that **follows the music by itself**. Plug in an
-Art-Net node, sACN receiver or USB DMX interface, start your set, and the lights move with the
+Art-Net node or USB DMX interface, start your set, and the lights move with the
 tempo and phase of your DJ software. No lighting desk, no timeline to program, no
 subscription.
 
@@ -93,7 +93,6 @@ open dist/RAYS.app
 |---|---|---|
 | Art-Net nodes | ENTTEC ODE MK3 | ✅ tested on hardware |
 | Art-Net nodes | Any Art-Net 4 node | 🟡 should work, [report it](../../issues/new?template=hardware-report.yml) |
-| sACN (E1.31) | Any E1.31 receiver, multicast or unicast | 🟡 implemented from the spec |
 | USB DMX | ENTTEC DMX USB Pro and compatibles (DMXking ultraDMX Pro/Micro) | 🟡 implemented from the protocol |
 | Fixtures | Varytec Retro Blinder TRI 180 / TRI 380 | ✅ verified profiles |
 | Fixtures | Generic RGB, RGBW, Dimmer+RGB, Dimmer+RGBW | ✅ built in |
@@ -116,7 +115,7 @@ Every new profile is a welcome first PR.
 ```
                                                                 ┌─► Stage preview
  Ableton Link ──► Tempo ─► Scene sequencer ─► DMX composer ─────┤
-                          (choreographies)    (patch+profiles)  └─► Art-Net / sACN / USB DMX ─► lights
+                          (choreographies)    (patch+profiles)  └─► Art-Net / USB DMX ─► lights
  MIDI controllers ─► Router ─┘
 ```
 
@@ -125,7 +124,7 @@ target is Foundation-only and fully unit-tested without hardware.
 
 | Module | What lives there |
 |---|---|
-| `Sources/RaysOutput` | Art-Net, sACN and DMX USB Pro drivers, node discovery, the `OutputDriver` protocol. |
+| `Sources/RaysOutput` | Art-Net, DMX USB Pro and Open DMX drivers, node discovery, the `OutputDriver` protocol. |
 | `Sources/RaysTempo` | Tempo snapshots, internal clock, tap tempo, the `TempoSource` registry. |
 | `Sources/RaysCore` | Fixtures, patch, profiles, scenes, choreography, sequencer, DMX composer, stage geometry. |
 | `Sources/RaysControl` | MIDI decoding, controller layouts, the router (Learn, soft takeover). |
@@ -141,7 +140,7 @@ More in [docs/architecture.md](docs/architecture.md) and the [design decisions](
 Live and many more). Without one, use the internal clock and Tap.
 
 **Which DMX interface should I buy?** Any Art-Net node is the most tested path (ENTTEC ODE MK3 is
-the reference). sACN receivers and ENTTEC DMX USB Pro compatibles are supported too.
+the reference). ENTTEC DMX USB Pro compatibles are supported too.
 ENTTEC Open DMX USB is not, [and here is why](docs/hardware.md#dmx-outputs).
 
 **Windows or Linux?** Not today. The engine modules are Foundation-only Swift, so a port is

@@ -10,12 +10,16 @@ import RaysControl
 /// driver they name, Art-Net included: the id is always written. Preferences without a driver id
 /// (no `output` key, written before drivers could be chosen) get the starting driver as well.
 /// `OutputDriverRegistry.defaultDriverID` is something else: the driver built for an id nobody knows.
+///
+/// Files saved by older builds may name the sACN driver, which no longer exists (`removedDriverIDs`):
+/// it loads as the starting driver. Its settings (the `sacn` key) are ignored and not written back.
 public struct OutputSettings: Codable, Equatable, Sendable {
     /// The driver of a fresh install: the USB-to-DMX cable (FTDI) this fork is used with.
     public static let startingDriverID = OpenDMXDriver.driverID
+    /// Drivers older builds offered: a saved choice of one of them becomes the starting driver.
+    public static let removedDriverIDs: Set<String> = ["sacn"]
 
     public var driverID = OutputSettings.startingDriverID
-    public var sacn = SACNDriver.Configuration()
     public var dmxUSBPro = DMXUSBProDriver.Configuration()
     /// Open DMX cable (FTDI). Only written to the file once it differs from the defaults, so
     /// settings that never used the cable keep the keys they had.
@@ -23,13 +27,13 @@ public struct OutputSettings: Codable, Equatable, Sendable {
 
     public init() {}
 
-    enum CodingKeys: String, CodingKey { case driverID, sacn, dmxUSBPro, openDMX }
+    enum CodingKeys: String, CodingKey { case driverID, dmxUSBPro, openDMX }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         let d = OutputSettings()
-        driverID = (try? c.decodeIfPresent(String.self, forKey: .driverID)) ?? d.driverID
-        sacn = (try? c.decodeIfPresent(SACNDriver.Configuration.self, forKey: .sacn)) ?? d.sacn
+        let saved = (try? c.decodeIfPresent(String.self, forKey: .driverID)) ?? d.driverID
+        driverID = Self.removedDriverIDs.contains(saved) ? d.driverID : saved
         dmxUSBPro = (try? c.decodeIfPresent(DMXUSBProDriver.Configuration.self, forKey: .dmxUSBPro)) ?? d.dmxUSBPro
         openDMX = (try? c.decodeIfPresent(OpenDMXDriver.Configuration.self, forKey: .openDMX)) ?? d.openDMX
     }
@@ -37,7 +41,6 @@ public struct OutputSettings: Codable, Equatable, Sendable {
     public func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: CodingKeys.self)
         try c.encode(driverID, forKey: .driverID)
-        try c.encode(sacn, forKey: .sacn)
         try c.encode(dmxUSBPro, forKey: .dmxUSBPro)
         if openDMX != OpenDMXDriver.Configuration() { try c.encode(openDMX, forKey: .openDMX) }
     }
@@ -45,8 +48,7 @@ public struct OutputSettings: Codable, Equatable, Sendable {
     /// Registry with every driver the app offers, configured from these settings.
     public var registry: OutputDriverRegistry {
         var r = OutputDriverRegistry.builtIn
-        let sacn = self.sacn, usb = self.dmxUSBPro, cable = self.openDMX
-        r.register(.init(id: SACNDriver.driverID, name: "sACN (E1.31)") { SACNDriver(transport: $0, interfaces: $1, configuration: sacn) })
+        let usb = self.dmxUSBPro, cable = self.openDMX
         r.register(.init(id: DMXUSBProDriver.driverID, name: "ENTTEC DMX USB Pro") { _, _ in DMXUSBProDriver(configuration: usb) })
         r.register(.init(id: OpenDMXDriver.driverID, name: "Open DMX cable (FTDI)") { _, _ in OpenDMXDriver(configuration: cable) })
         return r
