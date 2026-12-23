@@ -32,7 +32,7 @@ described in [SECURITY.md](../SECURITY.md).
 The first time RAYS looks for lights, macOS asks for permission to use the **local network**.
 Allow it: Art-Net and Ableton Link both need it.
 
-To build from source instead, see the [Quick start](../README.md#quick-start).
+To build the app from source, see [Build and run](../README.md#build-and-run).
 
 ## First launch without lights
 

@@ -5,172 +5,137 @@
   </picture>
 </p>
 
-<h3 align="center">Your lights, locked to the DJ's beat.</h3>
+<h3 align="center">Lights that follow the DJ's beat, on a Mac.</h3>
 
-<p align="center">
-  Free, open-source DMX lighting for DJs on macOS.<br>
-  It follows Ableton Link and plays choreographies on real fixtures, on the downbeat.
-</p>
+This is a personal fork of [RAYS](https://github.com/gasparoff/rays) by Manuel Gasparini, trimmed and
+extended for one setup: a DJ playing bass music from rekordbox on a laptop, with a small laser and an
+LED rope. It is not kept in step with the original project.
 
-<p align="center">
-  <a href="https://github.com/gasparoff/rays/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/gasparoff/rays/actions/workflows/ci.yml/badge.svg"></a>
-  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-blue.svg"></a>
-  <img alt="macOS 14+" src="https://img.shields.io/badge/macOS-14%2B-black">
-  <img alt="Swift 6" src="https://img.shields.io/badge/Swift-6-orange">
-  <a href="CONTRIBUTING.md"><img alt="PRs welcome" src="https://img.shields.io/badge/PRs-welcome-brightgreen"></a>
-</p>
+## The setup it is built for
 
-<p align="center">
-  <a href="../../releases/latest"><b>Download</b></a> ·
-  <a href="#quick-start">Quick start</a> ·
-  <a href="#supported-hardware">Hardware</a> ·
-  <a href="docs/manual.md">User guide</a> ·
-  <a href="#faq">FAQ</a> ·
-  <a href="docs/architecture.md">Architecture</a> ·
-  <a href="CONTRIBUTING.md">Contribute</a>
-</p>
+| Part | What |
+|---|---|
+| DJ software | rekordbox 7.2.18 on the same Mac, with a Pioneer DDJ-FLX6 |
+| Mac | Apple silicon or Intel, macOS 14 or later |
+| Laser | Ehaho L2600, 34-channel mode, DMX address 1 |
+| DMX cable | An Open DMX USB cable (DSD TECH SH-RS09B) |
+| LED rope | A 24 V RGB rope on an ELK-BLEDOM Bluetooth box, or the same rope on a DMX decoder at address 35 |
+| Controller | Elgato Stream Deck MK.2 (optional) |
 
-<p align="center">
-  <img src="docs/images/hero.gif" alt="RAYS opens paused; Play starts the show and the stage preview follows the beat as scenes change" width="800">
-  <br><sub>No lights connected: the stage preview shows exactly the DMX that RAYS sends.</sub>
-</p>
+## What it does
 
-<p align="center">
-  <img src="docs/images/real-rig.gif" alt="Three LED triangle fixtures on a table changing colour on the beat, driven by RAYS during a test session" width="480">
-  <br><sub>And on a real rig: RAYS driving LED fixtures during a test session.</sub>
-</p>
+- **Follows rekordbox exactly.** With **rekordbox** as the beat source, RAYS reads which track is on
+  the master deck, its tempo and where the playhead is, and takes the beat grid from rekordbox's
+  analysis files. Tempo, beat and beat 1 of the bar are rekordbox's own: nothing is listened to or
+  guessed. All four decks are read (3 and 4 are not yet checked on a real setup). Setup and
+  limits: [docs/rekordbox.md](docs/rekordbox.md).
+- **Knows the drop before it plays.** From the bass and the mids of every bar of the track, RAYS
+  names each bar Breakdown, Build or Drop. With **Auto** on, the scene changes exactly on the bar.
+  A fakeout that keeps a low rumble before the drop stays Build. The two lines that decide what
+  counts as a drop can be dragged on a bar-by-bar picture of the loaded track.
+- **Listens when rekordbox is not the source.** **Listen** hears whatever the Mac plays (Spotify,
+  YouTube), finds the tempo and reads Breakdown, Build and Drop from the loudness and the bass.
+- **An EDM bank** of four pads (Breakdown, Build, Drop, Drop 2), each with looks to choose from
+  under the pad.
+- **The laser is for drops.** Each pad has a laser look. The looks draw from the unit's Shapes
+  library and are moved by the app (spin, sweep, pulse), since this laser moves nothing by itself.
+  A **laser bench** steps through every channel so the unit can be learned and named.
+- **The rope over Bluetooth.** One light of the list is mirrored to the rope's Bluetooth box.
+- **A preview that tells the truth.** The stage view shows the DMX that goes out, also with no
+  light connected.
+- **Hands on.** Stream Deck keys you arrange, keyboard shortcuts, Flash, Blackout on Esc.
 
-RAYS turns a Mac into a lighting console that **follows the music by itself**. Plug in an
-Art-Net node or USB DMX interface, start your set, and the lights move with the
-tempo and phase of your DJ software. No lighting desk, no timeline to program, no
-subscription.
+The user guide is [docs/manual.md](docs/manual.md).
 
-If you know SoundSwitch or Lightkey: RAYS is the free and open-source take on beat-synced
-lighting, native on the Mac and built around the DJ's clock.
-
-## Why RAYS
-
-- **Locks to the beat, not to a microphone.** Tempo and phase come from Ableton Link (Traktor,
-  rekordbox, djay, Ableton Live…). Scenes land on the downbeat.
-- **Choreographies, not chases.** Ten built-in scenes in two banks (House, EDM), plus
-  your own, edited on a shared rhythm grid with per-track step, cycle, envelopes and timing.
-- **A preview that tells the truth.** The stage view decodes the very same DMX bytes that go out
-  on the wire. It also runs with no light connected, so you can design scenes on the train.
-- **Hands on.** An Elgato Stream Deck with keys you arrange, keyboard shortcuts, Build → Drop gesture, Flash, Blackout.
-- **Made for real gigs.** Auto-discovery of Art-Net nodes, automatic reconnection,
-  safe blackout on Esc, no App Nap while lights are on.
-- **Your rig, as data.** Around 320 fixture modes from 112 lights and 12 brands, all in plain JSON.
-  Adding yours takes one file and no Swift.
-
-## Quick start
-
-**Download, free.** Get `RAYS-<version>-macOS-arm64.zip` from the
-[latest release](../../releases/latest) (Apple silicon, macOS 14+), unzip it and move RAYS.app to
-Applications. No account, no sign-up, no licence key. From 0.2.0 the app is signed with a Developer ID
-and notarized by Apple, so it opens with a double click.
-
-**No lights yet?** Launch the app anyway: the stage preview runs without any hardware, and the
-internal clock or Tap gives it a tempo.
-
-New to RAYS? The [user guide](docs/manual.md) goes from install to your first show.
-
-### Build from source
+## Build and run
 
 Requirements: macOS 14+, Xcode 16 or a Swift 6 toolchain.
 
 ```sh
-git clone --recursive https://github.com/gasparoff/rays.git
+git clone --recursive git@github.com:ry4nwong/rays.git
 cd rays
 make bootstrap   # Ableton Link submodule
-make test        # 300+ tests, no hardware needed
-make build       # builds dist/RAYS.app
+make test        # about 1,240 tests, no hardware needed
+make build       # builds dist/RAYS.app for this Mac
 open dist/RAYS.app
 ```
 
-## Supported hardware
+For an Intel Mac from an Apple silicon one:
+
+```sh
+RAYS_ARCH=x86_64 LIGHT_SYSTEM_DIST="$PWD/dist-intel" Scripts/build-app.sh
+```
+
+The app is signed ad hoc: open it the first time with right-click › Open. For the rekordbox beat
+source, rekordbox must be re-signed once with `Scripts/resign-rekordbox.sh`
+([what that changes](docs/rekordbox.md)).
+
+## Hardware and sources
 
 | Type | Supported | Status |
 |---|---|---|
-| Art-Net nodes | ENTTEC ODE MK3 | ✅ tested on hardware |
-| Art-Net nodes | Any Art-Net 4 node | 🟡 should work, [report it](../../issues/new?template=hardware-report.yml) |
-| USB DMX | Open DMX cables (ENTTEC Open DMX USB, DSD TECH SH-RS09B and other FTDI cables without a processor) | 🧪 experimental, see [docs/hardware.md](docs/hardware.md#dmx-outputs) |
-| Fixtures | Varytec Retro Blinder TRI 180 / TRI 380 | ✅ verified profiles |
-| Fixtures | Generic RGB, RGBW, Dimmer+RGB, Dimmer+RGBW | ✅ built in |
-| Fixtures | ~320 modes of PARs, bars and washes from Chauvet DJ, ADJ, Cameo, Eurolite, Stairville, Showtec, BeamZ, Martin, Elation and more | 🟡 converted from the [Open Fixture Library](https://open-fixture-library.org) |
-| Fixtures | Varytec Event Par, LED Pad 7 and generic RGBA / RGBWA / UV profiles | 🟡 from the manuals |
-| Controllers | Elgato Stream Deck MK.2 | driven directly, nothing to install |
-| Tempo | Ableton Link | ✅ |
-| Tempo | rekordbox 7.2.18 on the same Mac (opt-in; rekordbox must be re-signed once: [docs/rekordbox.md](docs/rekordbox.md)) | experimental |
+| DMX output | Open DMX USB cables (FTDI cables without a processor) | works with the laser on this setup |
+| DMX output | Art-Net nodes | from the original project, not used here |
+| Laser | Ehaho L2600, 34-channel mode | patterns and static angle, position and size checked on the unit |
+| Lights | Generic RGB / RGBW profiles, an RGB rope, and about 320 modes from the [Open Fixture Library](https://open-fixture-library.org) | from manuals, mostly untried here |
+| Bluetooth | ELK-BLEDOM boxes (one colour at a time) | works with the rope |
+| Controller | Elgato Stream Deck MK.2 | driven directly, nothing to install |
+| Beat source | rekordbox 7.2.18 on the same Mac | works on Apple silicon and Intel; decks 3 and 4 not yet checked |
+| Beat source | Listen (what the Mac plays) | works |
+| Beat source | Ableton Link | from the original project |
 
-🟡 means implemented from public specifications and covered by tests, but not yet confirmed on
-the device. Full matrix, including what is not supported and why: [docs/hardware.md](docs/hardware.md).
-
-**Your light is missing?** Adding it takes one JSON file:
-see [Add a fixture](docs/adding-a-fixture.md). Every new profile is a welcome first PR.
+Details and what is not supported: [docs/hardware.md](docs/hardware.md).
 
 ## How it works
 
 ```
-                                                                ┌─► Stage preview
- Ableton Link ──► Tempo ─► Scene sequencer ─► DMX composer ─────┤
-                          (choreographies)    (patch+profiles)  └─► Art-Net / USB DMX ─► lights
- Stream Deck, keyboard ──────┘
+ rekordbox ─┐                                                   ┌─► Stage preview
+ Listen ────┼─► Tempo ─► Scene sequencer ─► DMX composer ───────┤
+ Link ──────┘   (one     (choreographies)   (patch + profiles)  ├─► Open DMX / Art-Net ─► lights
+                timeline)                                       └─► Bluetooth light
+ Stream Deck, keyboard, Auto ──┘
 ```
 
-The engine runs at 30 Hz on its own queue and never waits for the UI. Everything except the app
-target is Foundation-only and fully unit-tested without hardware.
+Every beat source feeds one timeline (an Ableton Link session), so the lights always run on a single
+clock. The engine runs at 30 Hz on its own queue and never waits for the UI. Everything except the
+app target is unit-tested without hardware.
 
 | Module | What lives there |
 |---|---|
-| `Sources/RaysOutput` | Art-Net and Open DMX drivers, node discovery, the `OutputDriver` protocol. |
-| `Sources/RaysTempo` | Tempo snapshots, internal clock, tap tempo, the `TempoSource` registry. |
-| `Sources/RaysCore` | Fixtures, patch, profiles, scenes, choreography, sequencer, DMX composer, stage geometry. |
+| `Sources/RaysOutput` | Open DMX and Art-Net drivers, the Bluetooth light's protocol, the `OutputDriver` protocol. |
+| `Sources/RaysTempo` | The timeline's types, tap tempo, Listen's beat and loudness analysis, and rekordbox: its analysis files, the rule that names the bars, and the follower. |
+| `Sources/RaysCore` | Fixtures, patch, profiles, scenes, the EDM bank and its looks, laser looks, sequencer, DMX composer, stage geometry. |
 | `Sources/RaysControl` | The Stream Deck: its reports, the key layout and what each key shows. |
-| `Sources/RaysEngine` | The 30 Hz `LightEngine` and the JSON config store. |
-| `Sources/RaysApp` | The SwiftUI macOS app. |
+| `Sources/RaysEngine` | The 30 Hz `LightEngine`, the show session, Auto, and the JSON config store. |
+| `Sources/RaysApp` | The SwiftUI macOS app: windows, Setup, and the services that touch the system (audio, Bluetooth, rekordbox's memory, the Stream Deck). |
 | `Profiles/` | Fixture profiles (JSON), bundled into the app. |
 
 More in [docs/architecture.md](docs/architecture.md) and the [design decisions](docs/adr/README.md).
 
-## FAQ
+## Removed from the original
 
-**Do I need Pioneer gear?** No. Any app with Ableton Link works (Traktor, rekordbox, djay, Ableton
-Live and many more). Without one, use the internal clock and Tap.
+Taken out because this setup does not use them: Pro DJ Link (CDJ/XDJ) support and its Java helper,
+the MIDI Clock beat source, the sACN and ENTTEC DMX USB Pro outputs, MIDI controllers (Akai APC40,
+Xone:K2, Learn), and the Italian translation with its language switch. Settings files saved before
+the removal still load: a removed beat source loads as Listen, a removed output as Open DMX.
 
-**Which DMX interface should I buy?** Any Art-Net node is the most tested path (ENTTEC ODE MK3 is
-the reference). Open DMX cables (FTDI cables without a processor) work too, as an experiment:
-[docs/hardware.md](docs/hardware.md#dmx-outputs) says what to expect.
+## Known limits
 
-**Windows or Linux?** Not today. The engine modules are Foundation-only Swift, so a port is
-possible: open a Discussion if you want to work on it.
-
-**Which languages does the app speak?** English only.
-
-## Contributing
-
-RAYS grows with the people who use it on stage. The easiest ways in:
-
-1. **Add a fixture profile** for a light you own ([guide](docs/adding-a-fixture.md)).
-2. **Report hardware** that works, or doesn't ([form](../../issues/new?template=hardware-report.yml)).
-3. **Share a scene idea** in [Discussions](../../discussions).
-
-Read [CONTRIBUTING.md](CONTRIBUTING.md) and look for
-[`good first issue`](../../issues?q=is%3Aopen+label%3A%22good+first+issue%22).
+- The rekordbox source works with **rekordbox 7.2.18 only**, and only after rekordbox is re-signed.
+  A rekordbox update undoes both.
+- It follows the **master deck** only, and it hears nothing: a pulled fader or a bass cut is not seen.
+- A build that is as full as its drop reads as a drop.
+- The laser's built-in movement values do nothing on this unit; only what the app moves, moves.
 
 ## Safety
 
-RAYS can drive strobes and high-power blinders. Built-in scenes never trigger fixtures' internal
-strobe programs, and Esc always means blackout. Respect photosensitivity guidelines when you
-design your own scenes.
+RAYS can drive strobes, high-power blinders and a laser. Built-in scenes never trigger fixtures'
+internal strobe or sound programs, and Esc always means blackout. Never aim the laser at people.
 
-## Author
+## Credits and license
 
-RAYS is created and maintained by **Manuel Gasparini** ([@gasparoff](https://github.com/gasparoff)),
-born from real club nights and tested on real rigs. If RAYS lights up your set, a ⭐ helps other
-DJs find it.
-
-## License
-
-RAYS source code is [MIT](LICENSE). Built apps include Ableton Link (GPLv2+): see
-[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). RAYS is not
-affiliated with Ableton, Pioneer DJ, AlphaTheta, inMusic, Lightkey, ENTTEC, Varytec or Allen & Heath.
+RAYS is created by **Manuel Gasparini** ([@gasparoff](https://github.com/gasparoff)); this fork builds
+on his work. The source code is [MIT](LICENSE). Built apps include Ableton Link (GPLv2+). The memory
+locations for rekordbox come from the rkbx_link project. See
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Not affiliated with Ableton, AlphaTheta, Pioneer DJ,
+Elgato, ENTTEC or Ehaho.
