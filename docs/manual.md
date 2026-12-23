@@ -34,7 +34,8 @@ Sidechain opens on the **Live** window with the output off and the show stopped:
 selected but nothing moves until you press **Play** in the top bar (or a scene pad). The same button then
 becomes **Pause**: it fades to dark and keeps the scene for the next Play. The stage preview draws your lights from the
 exact DMX values Sidechain would send, so everything in this guide works without any hardware: you can
-learn the app and design scenes on a laptop.
+learn the app and design scenes on a laptop. It is a tidy stage, not your room: the lights stand in a
+row from left to right, a laser throws its beams straight up and a rope is a glowing line along the floor.
 
 A fresh install of this fork starts with one light on the stage, the laser (Ehaho L2600, 34-channel
 mode, address 1), the **Open DMX cable** as the output and **Listen** as the beat source. Because of
@@ -226,8 +227,16 @@ factory scenes and read right on any beat: nothing counts from a bar, and a Drop
 instead of waiting for a downbeat. The one you choose becomes the pad's scene, for you and for Auto, and
 takes over at once if the pad is playing; **Restore original preset** brings the factory scene back.
 
-Pick the bank above the scene buttons. The **+** next to them adds a bank of your own that starts from
-the House or EDM scenes; edit its pads like any other, and right-click it to rename or delete it.
+Pick the bank above the scene buttons. The **+** next to them has two things:
+
+- **New scene** opens the editor on a scene of your own. Once you have one, a **My scenes** tab
+  appears beside the banks, with one pad per scene, as many as you make. While that tab shows, keys
+  **1–9** play them. Right-click one to edit, duplicate or delete it. A scene of your own plays the
+  default laser look.
+- **New bank from House** (six pads) or **from EDM** (four pads) adds a bank of your own whose pads
+  start as copies of those scenes; edit its pads like any other, and right-click the bank to rename or
+  delete it. A bank always has the pads of the bank it started from.
+
 Changing bank doesn't start a scene or change the tempo. A new
 scene starts on the beat, so changes always land in time: a ring on the queued button fills until it
 starts.
@@ -274,6 +283,22 @@ The **Track** panel at the top shows the track rekordbox plays (see
 The pencil on a scene (or **Edit scene…**) opens the full-window editor. Built-in scenes keep their
 originals: your changes are saved as an edited version (**EDITED**), and **Restore original preset…**
 brings the factory one back. **Make a personal copy…** turns a scene into one of your own.
+
+The editor opens on one screen, under a live preview:
+
+- **Colors:** the scene's three colors. The hits take them in turn.
+- **Rhythm:** six ready-made rhythms (Every beat, Half-time, Offbeats, Eighths, 3 + 3 + 2, Once a bar)
+  and one bar of sixteen steps. Click a step to cycle full hit → soft hit → off.
+- **Feel:** how each hit looks. **Punch** is a sharp hit that drops back fast, **Pulse** a softer one
+  with a longer tail, **Swell** rises into each hit and falls away, **Steady** stays on and changes
+  color on each hit. Punch and Pulse never go dark between two hits.
+- **Laser:** the laser look of the pad, for a pad on a rig with a laser. It is the same setting as in
+  the pad's pop-up and is saved at once.
+
+A scene with more than that (the built-in EDM scenes, a House scene) opens with its colors only:
+choosing a rhythm or a feel replaces its tracks, and ⌘Z brings them back.
+
+**Advanced** in the header opens the full editor, for a rig with several groups of lights:
 
 - The **rhythm grid** shows up to eight tracks on a shared time axis. Each track has its own step
   (1/4, 1/8, 1/16) and cycle; short cycles repeat. Click a cell to cycle strong → soft → off, drag to
@@ -363,7 +388,7 @@ Blackout always work.
 | Esc | Instant blackout |
 | B | Blackout on/off |
 | Space | Lights on/off |
-| 1–6 | Scenes of the visible bank (1–4 in the EDM bank) |
+| 1–6 | Scenes of the visible bank (1–4 in the EDM bank; 1–9 on the My scenes tab) |
 | R | Restart the scene from its first beat (align the downbeat) |
 | ⌘K | Command search |
 | ⌘S | Save in the editor |

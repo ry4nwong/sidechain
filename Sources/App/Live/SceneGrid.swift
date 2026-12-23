@@ -14,6 +14,8 @@ struct SceneGrid: View {
     @State private var bankToDelete: SceneBankInfo?
     /// The pad whose Look and Laser pop-up is open.
     @State private var padSettings: SceneID?
+    /// The own scene the user asked to delete, until the question is answered.
+    @State private var sceneToDelete: CustomScene?
 
     /// The keys of the bank a new bank would start from, as `SceneBankInfo.keyRange` writes them
     /// (House when no bank is being created).
@@ -27,6 +29,7 @@ struct SceneGrid: View {
         let bank = model.sceneBankInfo
         let keys = bank.keyRange
         let hasLaser = model.patchedLaser != nil
+        let tab = model.sceneTab
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 10) {
                 SectionLabel("Scenes")
@@ -38,15 +41,15 @@ struct SceneGrid: View {
                         } label: {
                             Text(bank.name)
                                 .font(.system(size: 11, weight: .semibold))
-                                .foregroundStyle(model.sceneBank == bank.id ? Theme.text : Theme.secondary)
+                                .foregroundStyle(tab == .bank(bank.id) ? Theme.text : Theme.secondary)
                                 .padding(.horizontal, 12).padding(.vertical, 5)
                                 .background(
                                     RoundedRectangle(cornerRadius: Theme.Radius.control)
-                                        .fill(model.sceneBank == bank.id ? Theme.lavender.opacity(0.22) : .clear))
+                                        .fill(tab == .bank(bank.id) ? Theme.lavender.opacity(0.22) : .clear))
                         }
                         .buttonStyle(.plain).pointer()
                         .accessibilityLabel("Bank \(String(describing: bank.name))")
-                        .accessibilityValue(model.sceneBank == bank.id ? String(localized: "selected") : "")
+                        .accessibilityValue(tab == .bank(bank.id) ? String(localized: "selected") : "")
                         .contextMenu {
                             if !bank.id.isBuiltIn {
                                 Button("Rename bank…") {
@@ -57,20 +60,42 @@ struct SceneGrid: View {
                             }
                         }
                     }
+                    // The user's own scenes, as a tab beside the banks: there once there is one.
+                    if !store.personalScenes.isEmpty {
+                        Button {
+                            model.showsMyScenes = true
+                        } label: {
+                            Text("My scenes")
+                                .font(.system(size: 11, weight: .semibold))
+                                .foregroundStyle(tab == .mine ? Theme.text : Theme.secondary)
+                                .padding(.horizontal, 12).padding(.vertical, 5)
+                                .background(
+                                    RoundedRectangle(cornerRadius: Theme.Radius.control)
+                                        .fill(tab == .mine ? Theme.amber.opacity(0.22) : .clear))
+                        }
+                        .buttonStyle(.plain).pointer()
+                        .accessibilityLabel("My scenes")
+                        .accessibilityValue(tab == .mine ? String(localized: "selected") : "")
+                        .help("The scenes you made yourself. Keys 1–9 play them while this tab shows.")
+                    }
                     Menu {
+                        Button("New scene") { model.beginSceneEditing(nil) }
+                        Divider()
                         ForEach(SceneBankInfo.builtIn) { origin in
-                            Button(String(localized: "Start from \(origin.name)")) {
+                            Button(
+                                String(localized: "New bank from \(origin.name) (\(String(describing: origin.pads.count)) pads)")
+                            ) {
                                 bankName = ""; bankEditor = .create(origin.id)
                             }
+                            .disabled(!store.canAddSceneBank)
                         }
                     } label: {
                         Image(systemName: "plus").font(.system(size: 10, weight: .semibold))
                             .foregroundStyle(Theme.secondary).padding(.horizontal, 7).padding(.vertical, 5)
                     }
                     .menuStyle(.borderlessButton).pointer().menuIndicator(.hidden).fixedSize()
-                    .disabled(!store.canAddSceneBank)
-                    .help("New bank: its pads start from the House or EDM scenes and you edit them as you like.")
-                    .accessibilityLabel("New bank")
+                    .help("New scene, or a new bank: its pads start from the House or EDM scenes and you edit them as you like.")
+                    .accessibilityLabel("New scene or bank")
                 }
                 .padding(3)
                 .background(RoundedRectangle(cornerRadius: Theme.Radius.control).fill(Theme.panel))
@@ -79,73 +104,98 @@ struct SceneGrid: View {
                     "Choose a bank, then a scene. Switching banks keeps the current scene playing and doesn't change the BPM. Keys \(keys) and controller pads follow the selected bank."
                 )
             }
-            HStack(spacing: 12) {
-                // The pads the bank shows: six in House, Breakdown, Build and Drop in the EDM bank.
-                ForEach(Array(bank.pads.enumerated()), id: \.element) { index, scene in
-                    let saved = store.preset(scene, bank: model.sceneBank)
-                    let variants = model.variants(for: scene)
-                    let active =
-                        model.presetLook(scene).map { model.activeCustomSceneID == $0.id }
-                        ?? (model.activeCustomSceneID == nil && s.scene == scene)
-                    SceneCard(
-                        scene: scene, modified: model.presetScene(scene), customized: saved != nil,
-                        subtitle: FactoryScenes.subtitle(for: scene, in: bank),
-                        shortcut: index + 1,
-                        selected: active && !s.stopped && s.pendingScene == nil,
-                        pending: active && s.pendingScene == scene,
-                        countdown: model.live,
-                        hasSettings: !variants.isEmpty || hasLaser, showingSettings: settingsOpen(scene),
-                        action: { model.selectScene(scene) }, edit: { model.editPreset(scene) }
-                    ) {
-                        PadSettings {
-                            if !variants.isEmpty {
-                                FieldColumn("Look") {
-                                    PadVariantPicker(
-                                        pad: FactoryScenes.scene(for: scene, in: bank).name, variants: variants, saved: saved?.id
-                                    ) { chooseLook($0, for: scene, variants: variants, saved: saved?.id) }
+            // The scenes file could not be read or written: said here, where the scenes are.
+            if let error = store.error {
+                HStack {
+                    Text(error).font(.system(size: 11)).foregroundStyle(Theme.warn).lineLimit(1).help(error)
+                    Button(store.fileIsUnreadable ? String(localized: "Keep a copy and save") : String(localized: "Try again")) {
+                        if store.fileIsUnreadable { store.replaceUnreadableFile() } else { store.retrySave() }
+                    }.buttonStyle(.link).pointer()
+                }
+            }
+            if tab == .mine {
+                ownScenes(s)
+            } else {
+                HStack(spacing: 12) {
+                    // The pads the bank shows: six in House, Breakdown, Build and Drop in the EDM bank.
+                    ForEach(Array(bank.pads.enumerated()), id: \.element) { index, scene in
+                        let saved = store.preset(scene, bank: model.sceneBank)
+                        let variants = model.variants(for: scene)
+                        let active =
+                            model.presetLook(scene).map { model.activeCustomSceneID == $0.id }
+                            ?? (model.activeCustomSceneID == nil && s.scene == scene)
+                        SceneCard(
+                            scene: scene, modified: model.presetScene(scene), customized: saved != nil,
+                            subtitle: FactoryScenes.subtitle(for: scene, in: bank),
+                            shortcut: index + 1,
+                            selected: active && !s.stopped && s.pendingScene == nil,
+                            pending: active && s.pendingScene == scene,
+                            countdown: model.live,
+                            hasSettings: !variants.isEmpty || hasLaser, showingSettings: settingsOpen(scene),
+                            action: { model.selectScene(scene) }, edit: { model.editPreset(scene) }
+                        ) {
+                            PadSettings {
+                                if !variants.isEmpty {
+                                    FieldColumn("Look") {
+                                        PadVariantPicker(
+                                            pad: FactoryScenes.scene(for: scene, in: bank).name, variants: variants, saved: saved?.id
+                                        ) { chooseLook($0, for: scene, variants: variants, saved: saved?.id) }
+                                    }
                                 }
-                            }
-                            if hasLaser {
-                                let pad = LaserPad(bank: model.sceneBank, slot: scene)
-                                FieldColumn("Laser") {
-                                    PadLaserPicker(
-                                        pad: FactoryScenes.scene(for: scene, in: bank).name, looks: model.laserSettings.looks,
-                                        assigned: model.laserSettings.assignedLookID(bank: pad.bank, slot: pad.slot),
-                                        defaultLook: model.laserSettings.defaultLook
-                                    ) { model.assignLaserLook($0, to: pad) }
-                                }
-                            }
-                        }
-                    }
-                    .contextMenu {
-                        Button("Edit scene…") { model.editPreset(scene) }
-                        Button("Make a personal copy…") { model.copyPreset(scene) }
-                        // Ready-made variants of the pad: choosing one saves it as the pad's scene.
-                        if !variants.isEmpty {
-                            Menu("Variants") {
-                                ForEach(variants) { variant in
-                                    Button {
-                                        model.useVariant(variant)
-                                    } label: {
-                                        if saved?.id == variant.id {
-                                            Label(variant.name, systemImage: "checkmark")
-                                        } else {
-                                            Text(verbatim: variant.name)
-                                        }
+                                if hasLaser {
+                                    let pad = LaserPad(bank: model.sceneBank, slot: scene)
+                                    FieldColumn("Laser") {
+                                        PadLaserPicker(
+                                            pad: FactoryScenes.scene(for: scene, in: bank).name, looks: model.laserSettings.looks,
+                                            assigned: model.laserSettings.assignedLookID(bank: pad.bank, slot: pad.slot),
+                                            defaultLook: model.laserSettings.defaultLook
+                                        ) { model.assignLaserLook($0, to: pad) }
                                     }
                                 }
                             }
                         }
-                        if saved != nil {
-                            Divider()
-                            Button("Restore original preset…", role: .destructive) {
-                                presetToReset = scene; showResetConfirmation = true
+                        .contextMenu {
+                            Button("Edit scene…") { model.editPreset(scene) }
+                            Button("Make a personal copy…") { model.copyPreset(scene) }
+                            // Ready-made variants of the pad: choosing one saves it as the pad's scene.
+                            if !variants.isEmpty {
+                                Menu("Variants") {
+                                    ForEach(variants) { variant in
+                                        Button {
+                                            model.useVariant(variant)
+                                        } label: {
+                                            if saved?.id == variant.id {
+                                                Label(variant.name, systemImage: "checkmark")
+                                            } else {
+                                                Text(verbatim: variant.name)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            if saved != nil {
+                                Divider()
+                                Button("Restore original preset…", role: .destructive) {
+                                    presetToReset = scene; showResetConfirmation = true
+                                }
                             }
                         }
                     }
                 }
+                .frame(height: 112)
             }
-            .frame(height: 112)
+        }
+        .confirmationDialog(
+            "Delete “\(String(describing: sceneToDelete?.name ?? ""))”?",
+            isPresented: Binding(get: { sceneToDelete != nil }, set: { if !$0 { sceneToDelete = nil } })
+        ) {
+            Button("Delete", role: .destructive) {
+                if let scene = sceneToDelete { model.deleteCustomScene(scene) }
+                sceneToDelete = nil
+            }
+            Button("Cancel", role: .cancel) { sceneToDelete = nil }
+        } message: {
+            Text("The scene and its tracks will be removed.")
         }
         .confirmationDialog("Restore the original preset?", isPresented: $showResetConfirmation) {
             Button("Restore original", role: .destructive) {
@@ -188,6 +238,45 @@ struct SceneGrid: View {
         } message: {
             Text("Its pads and their edits will be removed. Your personal scenes stay.")
         }
+    }
+
+    /// The narrowest and the widest an own scene's card is drawn.
+    private static let ownCardWidths: ClosedRange<CGFloat> = 170...320
+
+    /// My scenes: one card per scene of the user's own, in the order they were made. A few share the
+    /// row like pads do (up to a pad's usual width); more than fit scroll sideways.
+    private func ownScenes(_ s: EngineSnapshot) -> some View {
+        let scenes = store.personalScenes
+        return GeometryReader { room in
+            let count = CGFloat(max(1, scenes.count))
+            let share = (room.size.width - 12 * (count - 1)) / count
+            let width = min(Self.ownCardWidths.upperBound, max(Self.ownCardWidths.lowerBound, share))
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 12) {
+                    ForEach(Array(scenes.enumerated()), id: \.element.id) { index, scene in
+                        let active = model.activeCustomSceneID == scene.id
+                        SceneCard(
+                            scene: scene.base, modified: scene, customized: false, subtitle: scene.summary,
+                            shortcut: SceneTab.key(forPersonalIndex: index),
+                            selected: active && !s.stopped && s.pendingScene == nil,
+                            pending: active && s.pendingScene == scene.base,
+                            countdown: model.live, hasSettings: false, showingSettings: .constant(false),
+                            action: { model.useCustomScene(scene) }, edit: { model.beginSceneEditing(scene) }
+                        ) {
+                            EmptyView()
+                        }
+                        .frame(width: width)
+                        .contextMenu {
+                            Button("Edit scene…") { model.beginSceneEditing(scene) }
+                            Button("Duplicate") { store.duplicate(id: scene.id) }
+                            Divider()
+                            Button("Delete…", role: .destructive) { sceneToDelete = scene }
+                        }
+                    }
+                }
+            }
+        }
+        .frame(height: 112)
     }
 
     /// Whether the Look and Laser pop-up of `scene` is open: one pad's at a time.
@@ -246,7 +335,8 @@ struct SceneCard<Settings: View>: View {
     let modified: CustomScene?
     let customized: Bool
     let subtitle: String
-    let shortcut: Int
+    /// The number key that plays the scene; nil for one without a key (the tenth own scene on).
+    let shortcut: Int?
     let selected: Bool
     let pending: Bool
     /// 30 Hz state for the countdown ring of a queued scene (the card itself follows the stable controls).
@@ -274,10 +364,12 @@ struct SceneCard<Settings: View>: View {
                         HStack {
                             Text(modified?.name ?? scene.title).font(.system(size: 17, weight: .semibold, design: .rounded)).lineLimit(1)
                             Spacer()
-                            Text("\(shortcut)").font(.system(size: 11, weight: .semibold, design: .monospaced))
-                                .foregroundStyle(Theme.text.opacity(0.6))
-                                .padding(.horizontal, 6).padding(.vertical, 2)
-                                .background(RoundedRectangle(cornerRadius: Theme.Radius.chip).fill(.black.opacity(0.35)))
+                            if let shortcut {
+                                Text("\(shortcut)").font(.system(size: 11, weight: .semibold, design: .monospaced))
+                                    .foregroundStyle(Theme.text.opacity(0.6))
+                                    .padding(.horizontal, 6).padding(.vertical, 2)
+                                    .background(RoundedRectangle(cornerRadius: Theme.Radius.chip).fill(.black.opacity(0.35)))
+                            }
                         }
                         Text(
                             pending
@@ -299,7 +391,9 @@ struct SceneCard<Settings: View>: View {
             .buttonStyle(.plain).pointer()
             .accessibilityLabel("Scene \(String(describing: modified?.name ?? scene.title))")
             .accessibilityValue(selected ? String(localized: "active") : (pending ? String(localized: "waiting for the beat") : ""))
-            .accessibilityHint("Key \(String(describing: shortcut)). Use the pencil to edit the preset.")
+            .accessibilityHint(
+                shortcut.map { String(localized: "Key \(String(describing: $0)). Use the pencil to edit the scene.") }
+                    ?? String(localized: "Use the pencil to edit the scene."))
 
             if pending {
                 PendingCountdownRing(state: countdown)

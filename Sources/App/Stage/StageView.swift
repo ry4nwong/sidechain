@@ -6,9 +6,11 @@ import SidechainCore
 import SidechainEngine
 
 /// Vector model of the real lights: faceted triangular mirrors with COB strips, PARs with their LED array,
-/// bars and strips with their pixels, LED panels, moving heads on their yoke, blinder cells, a rope laid as
-/// an arch as a glowing tube. Each fixture is
+/// bars and strips with their pixels, LED panels, moving heads on their yoke, blinder cells, a rope as a
+/// glowing tube. Each fixture is
 /// drawn from its profile's appearance (`FixtureProfile.appearance`), zone by zone in the profile's order.
+/// Where the lights stand is the tidy stage (`StageLayout.tidy`): one row from left to right, lasers
+/// straight up, a rope as a line along the floor. It is not the room and not to scale.
 /// Colors come from the composed DMX bytes; this is an optical approximation,
 /// not a measured photometric simulation. Centre segment orientation needs a rig test.
 ///
@@ -119,6 +121,9 @@ final class StageRendererView: NSView {
     /// Everything that depends only on size, fixture models and pixel density (one set, replaced on change).
     private struct Cache {
         let layout: StageLayout
+        /// The specs the layout was made from. The tidy layout keeps its own copy without the room's
+        /// drawing hints (`StageLayout.tidy`), so this is what a new frame is compared with.
+        let source: [StageFixtureSpec]
         let scale: CGFloat
         let ground: CGPath
         let faces: [CGPath]
@@ -202,8 +207,8 @@ final class StageRendererView: NSView {
         let device = ctx.userSpaceToDeviceSpaceTransform
         let scale = max(1, (hypot(device.a, device.b) * 4).rounded() / 4)
         let specs = currentSpecs()
-        if cache?.layout.size != bounds.size || cache?.layout.specs != specs || cache?.scale != scale {
-            cache = Self.makeCache(StageLayout(size: bounds.size, specs: specs), scale: scale)
+        if cache?.layout.size != bounds.size || cache?.source != specs || cache?.scale != scale {
+            cache = Self.makeCache(StageLayout.tidy(size: bounds.size, specs: specs), source: specs, scale: scale)
             window?.invalidateCursorRects(for: self)
         }
         guard let cache else { return }
@@ -343,8 +348,8 @@ final class StageRendererView: NSView {
             cache.tubeHalos[index]?.fill(ctx, color: Self.rgb(c.r, c.g, c.b, Self.archHaloAlpha))
             cache.tubeGlows[index]?.fill(ctx, color: Self.rgb(c.r, c.g, c.b, Self.archGlowAlpha))
         }
-        // The feet stand on the floor line: no caps.
-        ctx.setLineCap(.butt)
+        // An arch's feet stand on the floor line: no caps. A rope lying on the floor has round ends.
+        ctx.setLineCap(cache.layout.fixtures[index].tubeThickness == nil ? .butt : .round)
         ctx.setLineJoin(.round)
         ctx.addPath(tube)
         ctx.setStrokeColor(lit ? Self.rgb(0, 0, 0, 0.55) : Self.white(1, 0.2))
@@ -397,7 +402,7 @@ final class StageRendererView: NSView {
         entry.text.draw(at: CGPoint(x: center.x - entry.size.width / 2, y: center.y - entry.size.height / 2))
     }
 
-    private static func makeCache(_ layout: StageLayout, scale: CGFloat) -> Cache {
+    private static func makeCache(_ layout: StageLayout, source: [StageFixtureSpec], scale: CGFloat) -> Cache {
         func polygon(_ points: [CGPoint]) -> CGPath {
             let p = CGMutablePath()
             if !points.isEmpty { p.addLines(between: points); p.closeSubpath() }
@@ -415,7 +420,7 @@ final class StageRendererView: NSView {
             return p
         }
         return Cache(
-            layout: layout, scale: scale,
+            layout: layout, source: source, scale: scale,
             ground: line(CGPoint(x: 20, y: layout.floor + 5), CGPoint(x: layout.size.width - 20, y: layout.floor + 5)),
             faces: faces,
             hardware: layout.fixtures.map { fixture in
@@ -440,7 +445,7 @@ final class StageRendererView: NSView {
                 tube.flatMap { GlowMask(stroking: $0, width: fixture.tubeWidth * 2.2, radius: fixture.tubeWidth * 1.1, scale: scale) }
             },
             tubeHalos: zip(layout.fixtures, tubes).map { fixture, tube in
-                tube.flatMap { GlowMask(stroking: $0, width: fixture.width * 0.16, radius: fixture.width * 0.1, scale: scale) }
+                tube.flatMap { GlowMask(stroking: $0, width: fixture.haloWidth, radius: fixture.haloWidth * 0.625, scale: scale) }
             })
     }
 

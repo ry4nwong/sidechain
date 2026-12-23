@@ -103,8 +103,14 @@ public struct StageLayout: Equatable, Sendable {
         /// Arches only: the middle of the rope, from the foot of its left leg over the top to the foot of
         /// its right leg. The renderer strokes it; `outline` is the same line `tubeWidth` thick.
         public var tube: [CGPoint] = []
+        /// A rope's own thickness and the width of the light it throws around it; nil for an arch, which
+        /// takes both from its width. Set for the straight rope of the tidy stage (`StageLayout.tidy`).
+        public var tubeThickness: CGFloat?
+        public var tubeHalo: CGFloat?
         /// Thickness of an arch's rope.
-        public var tubeWidth: CGFloat { StageLayout.tubeWidth(archWidth: width) }
+        public var tubeWidth: CGFloat { tubeThickness ?? StageLayout.tubeWidth(archWidth: width) }
+        /// Width of the wide, soft light a lit rope throws on what is behind it.
+        public var haloWidth: CGFloat { tubeHalo ?? width * 0.16 }
         /// Gaussian radius of the coloured halo behind the body.
         public var faceGlowRadius: CGFloat { max(width, height) * 0.09 }
         public var stripWidth: CGFloat { max(3, width * 0.035) }

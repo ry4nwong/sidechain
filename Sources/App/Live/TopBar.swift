@@ -15,12 +15,20 @@ struct TopBar: View {
     /// The rows are cut off a little outside the bar, not at its edge: a glow of a button is not, a
     /// row on its way out is.
     private static let clipMargin: CGFloat = 6
+    /// Space between the wordmark, the row of controls and Blackout.
+    private static let spacing: CGFloat = 10
+    /// Room on either side of the wordmark in the narrowest window, where the controls reach all the
+    /// way to it: the wordmark is in the middle between the window's margin and the first control.
+    /// It is placed from the left, so a wider window adds room on its right only and it stays put.
+    private static let wordmarkRoom: CGFloat = 18
 
     var body: some View {
         let s = live.snapshot
-        HStack(spacing: 10) {
+        HStack(spacing: Self.spacing) {
             Wordmark()
                 .frame(width: 150, height: 32)
+                .padding(.leading, Self.wordmarkRoom)
+                .padding(.trailing, Self.wordmarkRoom - Self.spacing)
             // Between the wordmark and Blackout, which stay: the window's controls, or in Layout mode
             // the layout's.
             ZStack {
@@ -41,8 +49,9 @@ struct TopBar: View {
     }
 
     private func controls(_ s: EngineSnapshot) -> some View {
-        HStack(spacing: 10) {
-            Spacer()
+        // Pushed to the right by the frame, not by a spacer: a spacer keeps a width of its own, which
+        // would stand between the wordmark and the first control in the narrowest window.
+        HStack(spacing: Self.spacing) {
             if model.prefs.beatSource == .audio {
                 ListenTempoPill(tap: model.audioTap)
             } else if model.prefs.beatSource == .rekordbox {
@@ -91,6 +100,7 @@ struct TopBar: View {
                     ? String(localized: "Starts the selected scene on the beat. A scene pad starts that scene.")
                     : String(localized: "Pauses the show: fades to dark in one beat. Play starts the same scene again."))
         }
+        .frame(maxWidth: .infinity, alignment: .trailing)
     }
 
     private func tempoColor(_ t: TempoSnapshot) -> Color {
@@ -119,7 +129,7 @@ struct LayoutBarControls: View {
         // One button per hidden panel; in a window too narrow for them, one menu that lists them.
         ViewThatFits(in: .horizontal) {
             row {
-                ForEach(layout.layout.hiddenPanels) { panel in
+                ForEach(layout.layout.offeredPanels) { panel in
                     Button {
                         show(panel)
                     } label: {
@@ -133,7 +143,7 @@ struct LayoutBarControls: View {
             }
             row {
                 Menu {
-                    ForEach(layout.layout.hiddenPanels) { panel in
+                    ForEach(layout.layout.offeredPanels) { panel in
                         Button(panel.title) { show(panel) }
                     }
                 } label: {

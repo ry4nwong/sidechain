@@ -67,7 +67,8 @@ struct ContentView: View {
                             case .tempo: TempoPanel(compact: compact)
                             case .stage: StagePanel()
                             case .scenes: SceneGrid(store: model.customScenes)
-                            case .customScenes: CustomSceneBar(store: model.customScenes)
+                            // Retired: the store never keeps it in the layout (`LiveLayout.current`).
+                            case .customScenes: EmptyView()
                             case .performance: ControlBar()
                             case .laser: LaserPanel()
                             case .track: TrackPanel(listener: model.rekordbox)

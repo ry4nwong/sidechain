@@ -4,9 +4,13 @@ import Foundation
 /// decoder on the wire and mirrored to the rope's Bluetooth controller.
 ///
 /// Two ready-made rigs patch it: "Rope only", and "Laser + rope" next to the L2600 of `LaserRig`. Both
-/// show the room they are made for: the rope run up one side of the wall behind the booth, across the
+/// carry the room they were made for: the rope run up one side of the wall behind the booth, across the
 /// top and down the other side, an arch as large as the stage allows, and the laser inside the top left
 /// corner of that arch, throwing its light out of it towards the upper right.
+///
+/// The Stage panel no longer draws that room: it draws the tidy stage (`StageLayout.tidy`), where the
+/// rope is a line along the floor and the laser stands in the middle. The drawing values below stay in
+/// the patch and in `StageLayout.init(size:specs:)`, which still lays a room out.
 public enum RopeRig {
     /// The bundled profile the rope is patched with (`Profiles/community.generic.rope-arch-rgb-3ch.json`):
     /// three colour channels, drawn as an arch. A straight rope takes `community.generic.strip-rgb-3ch`.

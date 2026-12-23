@@ -505,6 +505,21 @@ final class LiveLayoutPlacementTests: XCTestCase {
         return try String(contentsOf: root.appendingPathComponent(path), encoding: .utf8)
     }
 
+    /// In the narrowest window the controls reach the wordmark: it then has the same room on its left
+    /// (from the window's margin) as on its right (to the first control). The room on the right is the
+    /// wordmark's own padding plus the bar's spacing, with no spacer in between.
+    func testTheWordmarkHasTheSameRoomOnBothSides() throws {
+        let bar = try source("Sources/App/Live/TopBar.swift")
+        XCTAssertTrue(bar.contains("HStack(spacing: Self.spacing) {\n            Wordmark()"))
+        XCTAssertTrue(bar.contains(".padding(.leading, Self.wordmarkRoom)"))
+        XCTAssertTrue(bar.contains(".padding(.trailing, Self.wordmarkRoom - Self.spacing)"))
+        let controls = try XCTUnwrap(bar.range(of: "private func controls("))
+        let after = try XCTUnwrap(bar.range(of: "private func tempoColor("))
+        let row = String(bar[controls.upperBound..<after.lowerBound])
+        XCTAssertFalse(row.contains("Spacer()"), "a spacer has a width of its own")
+        XCTAssertTrue(row.contains(".frame(maxWidth: .infinity, alignment: .trailing)"), "the controls keep to the right")
+    }
+
     /// Layout mode swaps what is between the wordmark and Blackout. Blackout is in neither of the two
     /// rows: it is in the bar itself, once, so it is there in both modes.
     func testBlackoutStaysInTheTopBarInLayoutMode() throws {
@@ -527,7 +542,7 @@ final class LiveLayoutPlacementTests: XCTestCase {
 
         let row = String(bar[layoutRow.upperBound..<lights.lowerBound])
         for text in [
-            #"Text("Layout")"#, #"Text("Drag a panel to move it. Drag between two panels to resize.")"#, "layout.layout.hiddenPanels",
+            #"Text("Layout")"#, #"Text("Drag a panel to move it. Drag between two panels to resize.")"#, "layout.layout.offeredPanels",
             "LiveLayout.Preset.allCases", #"Button("Done") { layout.setEditing(false) }"#,
         ] {
             XCTAssertTrue(row.contains(text), "the Layout row no longer has: \(text)")

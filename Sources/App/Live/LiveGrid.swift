@@ -27,7 +27,8 @@ final class LiveLayoutStore: ObservableObject {
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
-        layout = LiveLayout.decodeSaved(defaults.data(forKey: Self.defaultsKey))
+        // Without the panels the window no longer has (a layout saved with My scenes, a preset).
+        layout = LiveLayout.decodeSaved(defaults.data(forKey: Self.defaultsKey)).current
     }
 
     func setEditing(_ on: Bool) {
@@ -39,6 +40,7 @@ final class LiveLayoutStore: ObservableObject {
     func update(animated: Bool = true, _ change: (inout LiveLayout) -> Void) {
         var next = layout
         change(&next)
+        next = next.current
         guard next != layout else { return }
         if animated {
             withAnimation(Self.animation) { layout = next }
