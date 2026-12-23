@@ -223,7 +223,7 @@ final class RemovedOutputDriversTests: XCTestCase {
         for file in gone {
             XCTAssertFalse(FileManager.default.fileExists(atPath: sources.appendingPathComponent(file).path), file)
         }
-        let window = try String(contentsOf: sources.appendingPathComponent("RaysApp/Live/ContentView.swift"), encoding: .utf8)
+        let window = try String(contentsOf: sources.appendingPathComponent("RaysApp/Live/TopBar.swift"), encoding: .utf8)
         XCTAssertFalse(window.contains("ENTTEC"), "the top bar's pill for a network box is gone")
         XCTAssertFalse(window.contains("Prepare light network"))
 

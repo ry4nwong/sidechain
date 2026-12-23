@@ -1,0 +1,168 @@
+import SwiftUI
+import RaysTempo
+import RaysCore
+import RaysEngine
+
+struct TopBar: View {
+    @EnvironmentObject private var model: AppModel
+    @EnvironmentObject private var layout: LiveLayoutStore
+    @EnvironmentObject private var palette: CommandPaletteState
+    @EnvironmentObject private var live: LiveState
+
+    var body: some View {
+        let s = live.snapshot
+        HStack(spacing: 10) {
+            RaysWordmark()
+                .frame(width: 190, height: 24)
+            Spacer()
+            if model.prefs.beatSource == .audio {
+                ListenTempoPill(tap: model.audioTap)
+            } else if model.prefs.beatSource == .rekordbox {
+                RekordboxTempoPill(listener: model.rekordbox)
+            } else {
+                StatusPill(
+                    title: String(localized: "Tempo"),
+                    value: TempoWording.status(s.tempo, source: model.prefs.beatSource, listen: model.audioTap, rekordbox: model.rekordbox),
+                    color: tempoColor(s.tempo))
+            }
+            LightsStatusPill(light: model.bluetoothLight, snapshot: s, text: dmxText(s), color: dmxColor(s))
+            Button {
+                layout.editing.toggle()
+            } label: {
+                Label("Layout", systemImage: "square.grid.2x2")
+            }
+            .buttonStyle(BarButtonStyle(tint: layout.editing ? Theme.lavender : Theme.text))
+            .help("Move, resize and hide the panels of this window")
+            .accessibilityValue(layout.editing ? String(localized: "on") : String(localized: "off"))
+            Button {
+                model.showSetup = true
+            } label: {
+                Label("Setup", systemImage: "slider.horizontal.3")
+            }
+            .buttonStyle(BarButtonStyle())
+            .accessibilityHint("Opens the setup for the DMX interface, lights and Link")
+            Button {
+                palette.isOpen.toggle()
+            } label: {
+                Image(systemName: "magnifyingglass")
+            }
+            .buttonStyle(BarButtonStyle(square: true))
+            .keyboardShortcut("k", modifiers: .command)
+            .help("Search scenes and actions · ⌘K")
+            .accessibilityLabel("Search scenes and actions")
+            AutoScenesButton()
+            Button {
+                s.stopped ? model.play() : model.pauseShow()
+            } label: {
+                Label(
+                    s.stopped ? String(localized: "Play") : String(localized: "Pause"),
+                    systemImage: s.stopped ? "play.fill" : "pause.fill")
+            }
+            .buttonStyle(BarButtonStyle(tint: Theme.lavender, prominent: s.stopped))
+            .help(
+                s.stopped
+                    ? String(localized: "Starts the selected scene on the beat. A scene pad starts that scene.")
+                    : String(localized: "Pauses the show: fades to dark in one beat. Play starts the same scene again."))
+            TopBlackoutButton(blackout: s.blackout, action: model.toggleBlackout)
+        }
+    }
+
+    private func tempoColor(_ t: TempoSnapshot) -> Color {
+        if model.prefs.beatSource == .audio { return TempoWording.listenColor(locked: model.audioTap.locked) }
+        if model.prefs.beatSource == .rekordbox { return TempoWording.rekordboxColor(model.rekordbox.status) }
+        return t.peers > 0 ? Theme.good : Theme.lavender
+    }
+
+    private func dmxText(_ s: EngineSnapshot) -> String {
+        if s.armed { return s.sending ? (s.blackout ? "Blackout" : "Live") : String(localized: "Send error") }
+        if s.outputRequested { return String(localized: "Reconnecting…") }
+        return s.readiness == .ready ? String(localized: "Ready · off") : s.readiness.shortText
+    }
+
+    private func dmxColor(_ s: EngineSnapshot) -> Color {
+        if s.armed { return s.sending ? Theme.good : Theme.bad }
+        return s.readiness == .ready ? Theme.warn : Theme.idle
+    }
+}
+
+/// Always in the top bar, whatever the layout: Esc engages it from anywhere, B or a click resumes.
+/// The Lights pill of the top bar. With lights on and no DMX interface, a connected Bluetooth light is
+/// what is lit: the pill says so instead of "Reconnecting…".
+private struct LightsStatusPill: View {
+    @EnvironmentObject private var model: AppModel
+    @ObservedObject var light: BluetoothLightService
+    let snapshot: EngineSnapshot
+    let text: String
+    let color: Color
+
+    var body: some View {
+        let bluetooth = !snapshot.armed && snapshot.outputRequested && model.bluetoothLightReady
+        let shown = snapshot.blackout ? "Blackout" : String(localized: "Bluetooth only")
+        StatusPill(title: String(localized: "Lights"), value: bluetooth ? shown : text, color: bluetooth ? Theme.good : color)
+            .help(snapshot.readiness.message)
+    }
+}
+
+struct TopBlackoutButton: View {
+    let blackout: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            VStack(spacing: 1) {
+                Text("BLACKOUT").font(.system(size: 12.5, weight: .bold)).tracking(1.4)
+                Text(blackout ? String(localized: "B · resume") : "Esc").font(.system(size: 10, weight: .medium))
+            }
+            .frame(width: 132, height: Theme.Height.bar)
+            .foregroundStyle(blackout ? Color.black : Theme.bad)
+            .background(
+                RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous).fill(Theme.bad.opacity(blackout ? 0.9 : 0.13))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous).strokeBorder(
+                    Theme.bad.opacity(blackout ? 1 : 0.55))
+            )
+            .contentShape(RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(blackout ? String(localized: "Blackout on, press to resume") : "Blackout")
+        .help("Esc always triggers blackout. B or click to resume.")
+    }
+}
+
+/// A red frame around the whole window while blackout is on, visible from across the booth.
+struct BlackoutFrame: View {
+    @EnvironmentObject private var live: LiveState
+
+    var body: some View {
+        if live.snapshot.blackout {
+            RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous)
+                .strokeBorder(Theme.bad, lineWidth: 3)
+                .ignoresSafeArea()
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        }
+    }
+}
+
+struct StatusPill: View {
+    let title: String
+    let value: String
+    let color: Color
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Circle().fill(color).frame(width: 8, height: 8).shadow(color: color.opacity(0.7), radius: 4)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(title.uppercased()).font(.system(size: 9.5, weight: .semibold)).tracking(1.2).foregroundStyle(Theme.tertiary)
+                Text(value).font(.system(size: 12, weight: .medium)).lineLimit(1)
+            }
+        }
+        .padding(.horizontal, 12)
+        .frame(maxWidth: 240, minHeight: Theme.Height.bar, maxHeight: Theme.Height.bar, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous).fill(Theme.panel))
+        .overlay(RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous).strokeBorder(Theme.stroke))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(title): \(value)")
+    }
+}

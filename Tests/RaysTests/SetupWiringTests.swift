@@ -68,7 +68,7 @@ final class SetupWiringTests: XCTestCase {
     func testAutoTheLoudnessMeterAndHoldStillShowTheirTexts() throws {
         let shown =
             try source("Sources/RaysApp/Setup/AutoScenesSetup.swift") + source("Sources/RaysApp/Setup/ControllerSetup.swift")
-            + source("Sources/RaysApp/Live/AutoScenesButton.swift") + source("Sources/RaysApp/Live/ContentView.swift")
+            + source("Sources/RaysApp/Live/AutoScenesButton.swift") + source("Sources/RaysApp/Live/StagePanel.swift")
             + source("Sources/RaysEngine/SoundLevelWording.swift") + source("Sources/RaysEngine/AutoScenes.swift")
         let keys = [
             "Auto scenes", "Needs Listen", "Waiting for music", "Auto: the music picks the scene",
@@ -230,6 +230,8 @@ final class SetupWiringTests: XCTestCase {
     func testNoTextNamesTheClubBankOrCountsSixPads() throws {
         let sources = [
             "Sources/RaysApp/Setup/ControllerSetup.swift", "Sources/RaysApp/Live/ContentView.swift",
+            "Sources/RaysApp/Live/TopBar.swift", "Sources/RaysApp/Live/TempoPanel.swift", "Sources/RaysApp/Live/StagePanel.swift",
+            "Sources/RaysApp/Live/SceneGrid.swift",
             "Sources/RaysApp/Editor/SceneEditorView.swift", "Sources/RaysApp/Editor/SceneEditorSession.swift",
             "Sources/RaysApp/Setup/AdvancedSetup.swift",
         ]
