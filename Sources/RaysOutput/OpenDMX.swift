@@ -46,6 +46,12 @@ public enum OpenDMX {
     /// the wrong thing to happen when the lights are switched off.
     public static let repeatInterval: TimeInterval = 0.038
 
+    /// Serial devices that may be an Open DMX cable (FTDI cables appear as /dev/cu.usbserial-*).
+    public static func candidateDevices(in directory: String = "/dev") -> [String] {
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: directory)) ?? []
+        return names.filter { $0.hasPrefix("cu.usbserial-") }.sorted().map { "\(directory)/\($0)" }
+    }
+
     /// Time `bytes` bytes take on the wire. A full frame (start code + 512 slots) is 22.6 ms, so
     /// a cable carries about 38 frames a second at most.
     public static func wireMicroseconds(bytes: Int) -> Int { max(0, bytes) * slotMicroseconds }
@@ -432,9 +438,6 @@ final class OpenDMXFrameWriter: @unchecked Sendable {
 /// reaching the fixtures while output is off. The line is silent before the first frame, after
 /// `close` (quit, sleep, another driver or device chosen) and after a reopen, until the engine
 /// sends again; each fixture then does what it is set to do without DMX.
-///
-/// DMX USB Pro widgets and Open DMX cables both appear as `/dev/cu.usbserial-*` and can't be told
-/// apart from there, so the user chooses the driver in Setup.
 public final class OpenDMXDriver: OutputDriver {
     /// Device and universe for the Open DMX driver.
     public struct Configuration: Codable, Equatable, Sendable {
@@ -467,7 +470,7 @@ public final class OpenDMXDriver: OutputDriver {
 
     /// `repeatInterval`: how long after the last frame it is sent again; nil never repeats.
     public init(
-        port: OpenDMXPort = POSIXOpenDMXPort(), devices: @escaping () -> [String] = { DMXUSBPro.candidateDevices() },
+        port: OpenDMXPort = POSIXOpenDMXPort(), devices: @escaping () -> [String] = { OpenDMX.candidateDevices() },
         configuration: Configuration = Configuration(), repeatInterval: TimeInterval? = OpenDMX.repeatInterval
     ) {
         self.writer = OpenDMXFrameWriter(port: port, repeatInterval: repeatInterval)

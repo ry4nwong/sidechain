@@ -266,7 +266,7 @@ final class StartingDefaultsTests: XCTestCase {
             "scene", "master", "energy", "subdivision", "startStopSync", "beatSource", "outputEnabled", "blackout", "output",
         ]
         XCTAssertEqual(try keys(p), always, "untouched preferences gain no keys, and `xdjDeck` (Pro DJ Link) is not written back")
-        XCTAssertEqual(try keys(p.output), ["driverID", "dmxUSBPro"], "`sacn` (the removed sACN driver) is not written back")
+        XCTAssertEqual(try keys(p.output), ["driverID"], "`sacn` and `dmxUSBPro` (the removed drivers) are not written back")
     }
 
     func testAMissingOrUnknownBeatSourceIsTheStartingOne() throws {
@@ -276,7 +276,7 @@ final class StartingDefaultsTests: XCTestCase {
     }
 
     func testASavedOutputDriverIsKept() throws {
-        for id in ["artnet", "dmxusbpro", "opendmx"] {
+        for id in ["artnet", "opendmx"] {
             let p = try preferences(#"{"output":{"driverID":"\#(id)"}}"#)
             XCTAssertEqual(p.output.driverID, id)
             let data = try JSONEncoder().encode(p)
@@ -302,7 +302,7 @@ final class StartingDefaultsTests: XCTestCase {
             "scene", "master", "energy", "subdivision", "startStopSync", "beatSource", "outputEnabled", "blackout", "output",
         ]
         XCTAssertEqual(try keys(Preferences()), always)
-        XCTAssertEqual(try keys(OutputSettings()), ["driverID", "dmxUSBPro"], "the cable's own settings are still the defaults")
+        XCTAssertEqual(try keys(OutputSettings()), ["driverID"], "the cable's own settings are still the defaults")
         let data = try JSONEncoder().encode(Preferences())
         let object = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
         XCTAssertEqual(object["beatSource"] as? String, "audio")

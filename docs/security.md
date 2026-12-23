@@ -14,7 +14,7 @@ defence is careful parsing and bounded state, not trust in the sender.
   is read from a fixed slice. The node registry holds at most 64 nodes: a flood of fake
   replies cannot grow memory, and it never evicts a node that is still answering or the
   node the user selected. A generic Art-Net node is never selected automatically.
-- **DMX USB Pro and Open DMX** only send. Their serial ports ignore incoming data.
+- **Open DMX** only sends. Its serial port ignores incoming data.
 - **Ableton Link** is the official SDK (`Vendor/link`, a git submodule pinned to a commit).
 
 ## Files

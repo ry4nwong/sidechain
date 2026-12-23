@@ -16,9 +16,9 @@ struct OutputDriverSetup: View {
             devices: devices,
             diagnosis: live.snapshot.network.diagnosis,
             setOutput: { model.setOutput($0) },
-            refreshDevices: { devices = DMXUSBPro.candidateDevices() }
+            refreshDevices: { devices = OpenDMX.candidateDevices() }
         )
-        .onAppear { devices = DMXUSBPro.candidateDevices() }
+        .onAppear { devices = OpenDMX.candidateDevices() }
     }
 }
 
@@ -44,19 +44,17 @@ struct OutputDriverPanel: View {
         } content: {
             Group {
                 SegmentedChoice(
-                    options: [ArtNetController.driverID, DMXUSBProDriver.driverID, OpenDMXDriver.driverID],
+                    options: [ArtNetController.driverID, OpenDMXDriver.driverID],
                     selection: Binding(get: { output.driverID }, set: { id in update { $0.driverID = id } })
                 ) { id in
                     switch id {
-                    case DMXUSBProDriver.driverID: return "DMX USB Pro"
                     case OpenDMXDriver.driverID: return String(localized: "Open DMX cable")
                     default: return "Art-Net"
                     }
                 }
-                .frame(width: 375)
+                .frame(width: 250)
                 .help("Changing protocol turns the output off: turn it back on when you're ready.")
                 switch output.driverID {
-                case DMXUSBProDriver.driverID: usbPro
                 case OpenDMXDriver.driverID: openDMX
                 default: summary("Art-Net to an ENTTEC ODE MK3 or other Art-Net nodes, with automatic discovery.")
                 }
@@ -79,20 +77,6 @@ struct OutputDriverPanel: View {
             .font(note).foregroundStyle(Theme.warn).fixedSize(horizontal: false, vertical: true)
     }
 
-    @ViewBuilder private var usbPro: some View {
-        summary("For an ENTTEC DMX USB Pro or a compatible interface: one universe.")
-        serialControls(
-            path: output.dmxUSBPro.devicePath, universe: output.dmxUSBPro.universe,
-            setPath: { path in update { $0.dmxUSBPro.devicePath = path } },
-            setUniverse: { universe in update { $0.dmxUSBPro.universe = universe } })
-        caution("Experimental: not yet tested on hardware.")
-        MoreInfo {
-            Text(
-                "ENTTEC DMX USB Pro and compatible interfaces (DMXking ultraDMX Pro/Micro) through macOS's FTDI serial driver: one universe. Experimental, not yet tested on hardware. For a cable without a processor (ENTTEC Open DMX USB), choose Open DMX cable."
-            )
-        }
-    }
-
     @ViewBuilder private var openDMX: some View {
         summary("For a USB to DMX cable without its own processor, such as the DSD TECH SH-RS09B or the ENTTEC Open DMX USB.")
         serialControls(
@@ -105,13 +89,12 @@ struct OutputDriverPanel: View {
                 "Open DMX cables (ENTTEC Open DMX USB, DSD TECH SH-RS09B and other FTDI cables without a processor) through macOS's FTDI serial driver. The Mac makes the DMX signal itself: from the first time the output is turned on, the cable keeps sending the last frame for as long as RAYS is open (black while the output is off). Before that, and when RAYS quits, the line is silent and each fixture does whatever it does without DMX."
             )
             Text(
-                "Experimental: written from the DMX512 standard and not yet tested on hardware. The timing of the signal depends on macOS's FTDI driver, so lights may flicker or not respond. A DMX USB Pro and an Open DMX cable look the same in the device list: choose the type you have."
+                "Experimental: written from the DMX512 standard and not yet tested on hardware. The timing of the signal depends on macOS's FTDI driver, so lights may flicker or not respond."
             )
         }
     }
 
-    /// The device and the universe it sends, shared by the USB outputs: both kinds appear as
-    /// /dev/cu.usbserial-*.
+    /// The device (a /dev/cu.usbserial-* port) and the universe it sends.
     private func serialControls(
         path: String?, universe: Int?, setPath: @escaping (String?) -> Void, setUniverse: @escaping (Int?) -> Void
     ) -> some View {

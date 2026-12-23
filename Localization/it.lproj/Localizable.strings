@@ -233,7 +233,6 @@
 "DMX data too long (%@ > 512)" = "Dati DMX troppo lunghi (%@ > 512)";
 "DMX interface not found" = "ENTTEC non trovato";
 "DMX output" = "Uscita DMX";
-"DMX USB Pro: one universe only. The interface doesn't acknowledge what it receives, so RAYS can't verify it." = "DMX USB Pro: un solo universo. L'interfaccia non conferma la ricezione, quindi RAYS non può verificarla.";
 "Drag the points: attack start (attack and floor), hit (peak), hold end (hold and peak), release end (release and floor)." = "Trascina i punti: inizio attacco (attacco e fondo), colpo (picco), fine tenuta (tenuta e picco), fine rilascio (rilascio e fondo).";
 "Drop" = "Drop";
 "Dry" = "Secco";
@@ -252,7 +251,6 @@
 "End test" = "Termina prova";
 "Energy" = "Energia";
 "Enter or leave full screen (also ⌃⌘F). Save and Cancel put the window back as it was." = "Entra o esci dallo schermo intero (anche ⌃⌘F). Salva e Annulla riportano la finestra com’era.";
-"ENTTEC DMX USB Pro and compatible interfaces (DMXking ultraDMX Pro/Micro) through macOS's FTDI serial driver: one universe. Experimental, not yet tested on hardware. For a cable without a processor (ENTTEC Open DMX USB), choose Open DMX cable." = "ENTTEC DMX USB Pro e interfacce compatibili (DMXking ultraDMX Pro/Micro) tramite il driver seriale FTDI di macOS: un universo. Sperimentale, non ancora provato su hardware. Per un cavo senza processore (ENTTEC Open DMX USB), scegli Open DMX cable.";
 "ENTTEC nodes found" = "ENTTEC trovati";
 "Esc  instant blackout   ·   B  blackout on/off   ·   Space  lights on/off   ·   %@  scenes   ·   R  align downbeat   ·   ⌘.  close" = "Esc  blackout immediato   ·   B  blackout on/off   ·   Spazio  luci on/off   ·   %@  scene   ·   R  allinea battere   ·   ⌘.  chiudi";
 "Esc always triggers blackout. B or click to resume." = "Esc attiva sempre il blackout. B o clic per riprendere.";
@@ -398,7 +396,6 @@
 "New personal scene" = "Nuova scena personale";
 "New scene" = "Nuova scena";
 "Next bars" = "Battute successive";
-"No /dev/cu.usbserial-* device found. FTDI interfaces (ENTTEC DMX USB Pro, DMXking ultraDMX) use the macOS serial driver." = "Nessun dispositivo /dev/cu.usbserial-* trovato. Le interfacce FTDI (ENTTEC DMX USB Pro, DMXking ultraDMX) usano il driver seriale di macOS.";
 "No active IPv4 network found. Connect the Mac and the Art-Net node to the same router or switch." = "Nessuna rete IPv4 attiva trovata. Collega Mac e ODE MK3 allo stesso router/switch.";
 "No changes" = "Nessuna modifica";
 "No controller layouts loaded." = "Nessun layout controller caricato.";
@@ -417,7 +414,6 @@
 "No tracks. Add one below the rhythm grid." = "Nessuna traccia. Aggiungine una sotto la matrice del ritmo.";
 "No tracks: add one with “Add track”. Without tracks the original choreography underneath stays at %@." = "Nessuna traccia: aggiungine una con «Aggiungi traccia». Senza tracce la coreografia originale sotto resta al %@.";
 "No tracks: the original %@ choreography plays as always. To draw hits, choose how to start in the Rhythm panel." = "Nessuna traccia: suona la coreografia originale di %@, come sempre. Per disegnare i colpi scegli come iniziare nel pannello Ritmo.";
-"No USB DMX interface found (/dev/cu.usbserial-*). Connect it and try again." = "Nessuna interfaccia DMX USB trovata (/dev/cu.usbserial-*). Collegala e riprova.";
 "None" = "Nessuno";
 "None of the described controllers is connected: %@." = "Nessun controller collegato tra quelli descritti: %@.";
 "Not responding" = "Non risponde";
@@ -808,8 +804,6 @@
 "Automatic (%@)" = "Automatico (%@)";
 "Test" = "Prova";
 "2 seconds each" = "2 secondi ciascuno";
-"Experimental: not yet tested on hardware." = "Sperimentale: non ancora provato su hardware.";
-"For an ENTTEC DMX USB Pro or a compatible interface: one universe." = "Per una ENTTEC DMX USB Pro o un'interfaccia compatibile: un universo.";
 "For a USB to DMX cable without its own processor, such as the DSD TECH SH-RS09B or the ENTTEC Open DMX USB." = "Per un cavo da USB a DMX senza processore proprio, come il DSD TECH SH-RS09B o l'ENTTEC Open DMX USB.";
 "Experimental: not yet tested on a real cable, so lights may flicker or not respond." = "Sperimentale: non ancora provato su un cavo vero, quindi le luci possono sfarfallare o non rispondere.";
 "Add light" = "Aggiungi luce";

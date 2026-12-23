@@ -53,10 +53,10 @@ final class OutputDriverProtocolTests: XCTestCase {
     /// Defaults are protocol requirements, so a driver's own members still win when the engine
     /// calls it through `OutputDriver`.
     func testDriversOwnMembersWinOverTheDefaultsThroughTheProtocol() {
-        let usb: OutputDriver = DMXUSBProDriver(port: FakeSerialPort(), devices: { [] })
-        usb.preferredIdentity = "/dev/cu.usbserial-X"
-        XCTAssertEqual(usb.preferredIdentity, "/dev/cu.usbserial-X")
-        XCTAssertEqual(usb.reopenInterval, 2)
+        let cable: OutputDriver = OpenDMXDriver(port: FakeOpenDMXPort(), devices: { [] }, repeatInterval: nil)
+        cable.preferredIdentity = "/dev/cu.usbserial-X"
+        XCTAssertEqual(cable.preferredIdentity, "/dev/cu.usbserial-X")
+        XCTAssertEqual(cable.reopenInterval, 2)
 
         let artnet: OutputDriver = ArtNetController(transport: FakeTransport(), interfaces: { [Fixture.lan] })
         XCTAssertEqual(artnet.reopenInterval, ArtNetController.pollInterval)

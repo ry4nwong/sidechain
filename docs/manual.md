@@ -68,7 +68,6 @@ Open **Setup → Network** and pick a **Protocol**:
 - **Art-Net** for an ENTTEC ODE MK3 or any Art-Net node. RAYS discovers nodes on the network
   and lists them under *ENTTEC nodes found*; choose yours with **Use this one**, or **Use manual IP** if
   discovery is blocked. **Web page** opens the node's own configuration page.
-- **DMX USB Pro** for ENTTEC DMX USB Pro and compatible widgets (DMXking ultraDMX Pro/Micro).
 - **Open DMX cable** (default) for FTDI cables without a processor (ENTTEC Open DMX USB, DSD TECH
   SH-RS09B).
   Experimental and not yet tested on hardware: [docs/hardware.md](hardware.md#dmx-outputs) says what

@@ -35,7 +35,7 @@ RaysApp  ◄── LinkBridge       SwiftUI app, executable "LightSystem"
 
 | Target | Depends on | Responsibility |
 |---|---|---|
-| `RaysOutput` | Foundation | Art-Net packets, `ArtNetController`, DMX USB Pro + serial port, Open DMX, `NodeRegistry`, UDP transport, direct-cable policy, `OutputActivity`, `LatestMailbox`, `OutputDriver` + registry |
+| `RaysOutput` | Foundation | Art-Net packets, `ArtNetController`, Open DMX + serial port, `NodeRegistry`, UDP transport, direct-cable policy, `OutputActivity`, `LatestMailbox`, `OutputDriver` + registry |
 | `RaysTempo` | Foundation | `TempoSource`, `TempoSnapshot`, internal clock, downbeat alignment, tap tempo, `TempoSourceRegistry` |
 | `RaysCore` | RaysOutput | Fixtures, patch, profiles, Varytec rig, scenes, choreography, scene programs and editing, custom scenes, sequencer, DMX composer, stage geometry |
 | `RaysControl` | RaysCore | MIDI decoder, `ControlAction`, `MIDIRouter` (Learn, soft takeover, relative encoders), `XoneK2`, LED feedback, `ControllerProfile` |
@@ -66,16 +66,16 @@ protocol extension, so a driver without discovery leaves them out and one with d
 gets its own versions called through the protocol. [Adding an output](adding-an-output.md)
 walks through a new driver.
 
-Drivers: `ArtNetController` (default, ArtPoll discovery), `DMXUSBProDriver` (ENTTEC DMX USB Pro protocol over a POSIX serial
-port) and `OpenDMXDriver` (FTDI cables without a processor: RAYS makes the DMX512 frame itself,
-break included; experimental). `LightEngine(…, outputDrivers:, outputDriverID:)` builds its driver from a registry;
+Drivers: `ArtNetController` (default, ArtPoll discovery) and `OpenDMXDriver` (FTDI cables
+without a processor, over a POSIX serial port: RAYS makes the DMX512 frame itself, break
+included; experimental). `LightEngine(…, outputDrivers:, outputDriverID:)` builds its driver from a registry;
 unknown ids fall back to Art-Net. `useOutputDriver(_:registry:)` swaps it at runtime after
 disarming output. `OutputSettings` (in `Preferences`) stores the choice and each driver's
 settings and builds the registry.
 
 Drivers are only ever called from the engine's serial queue, and `sendDMX` must not block it.
-UDP sends are non-blocking already; `DMXUSBProDriver` and `OpenDMXDriver` hand each frame to
-their own serial writer queue (latest frame only, through `LatestMailbox`) and return at once. A write error is
+UDP sends are non-blocking already; `OpenDMXDriver` hands each frame to
+its own serial writer queue (latest frame only, through `LatestMailbox`) and returns at once. A write error is
 reported as `sendError` on the next frame, which closes the driver so the engine reopens it;
 `close()` writes the last queued frame before closing the port, so the black frames sent on
 disarm, sleep and quit reach the widget. An Open DMX cable has no memory, so `OpenDMXDriver`'s
@@ -120,8 +120,7 @@ Contributions welcome on any of these. Open an issue to coordinate before large 
 - [x] `ControllerProfile` JSON format and loader, Xone:K2 layouts as data
 - [x] Route non-K2 controllers from their `ControllerProfile` (MIDI ports, LED feedback, on-screen guide)
 - [x] `OutputDriver` protocol and registry (Art-Net)
-- [x] More drivers: ENTTEC DMX USB Pro, Open DMX cable, driver choice in Setup
-- [ ] DMX USB Pro Mk2 second universe
+- [x] More drivers: Open DMX cable, driver choice in Setup
 - [x] `TempoSource` registry (internal clock, Ableton Link)
 - [ ] Audio onset as fallback
 - [ ] Scene sharing: export/import a `.rays-scene` file, community scene gallery

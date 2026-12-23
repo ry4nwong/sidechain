@@ -1,6 +1,6 @@
 import Foundation
 
-/// A DMX output protocol: Art-Net, DMX USB Pro and Open DMX today, others can be added as new drivers.
+/// A DMX output protocol: Art-Net and Open DMX today, others can be added as new drivers.
 ///
 /// The engine calls every member from its single serial queue, so drivers do not need to be
 /// thread-safe towards the engine; work a driver moves off that queue (a serial writer, a

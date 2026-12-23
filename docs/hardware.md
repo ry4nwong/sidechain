@@ -13,8 +13,7 @@ Choose the output in Setup → Rete → **Uscita DMX**. Art-Net is the default.
 |---|---|---|---|
 | Art-Net 4 (ArtPoll discovery, unicast ArtDmx) | ENTTEC ODE MK3 | ✅ Verified | Reference setup |
 | Art-Net 4 | Other Art-Net nodes | 🟡 Unverified | Should work; ENTTEC nodes are auto-selected |
-| ENTTEC DMX USB Pro protocol (label 6) | ENTTEC DMX USB Pro, DMXking ultraDMX Pro / Micro and other compatible widgets | 🟡 Unverified | Appears as `/dev/cu.usbserial-*` with macOS's built-in FTDI driver. One universe |
-| Open DMX (FTDI cable without a processor) | ENTTEC Open DMX USB, DSD TECH SH-RS09B and other FT232R + RS-485 cables | 🧪 Experimental in this fork, unverified | Appears as `/dev/cu.usbserial-*`, like a DMX USB Pro: choose the type in Setup. One universe. See below |
+| Open DMX (FTDI cable without a processor) | ENTTEC Open DMX USB, DSD TECH SH-RS09B and other FT232R + RS-485 cables | 🧪 Experimental in this fork, unverified | Appears as `/dev/cu.usbserial-*` with macOS's built-in FTDI driver. One universe. See below |
 
 **Open DMX cables (experimental in this fork).** An Open DMX cable has no microcontroller: the
 computer generates the DMX signal itself (250 kbaud, 8N2, a break of at least 88 µs and a
@@ -38,13 +37,10 @@ What is and isn't known:
   sleeps, and after the cable was unplugged, the line is silent until the output is on again.
   A fixture without DMX does what it is set to do: hold the last frame, go dark, or run its own
   programme. Check that setting, above all on lasers.
-- A DMX USB Pro and an Open DMX cable can't be told apart in the device list. With the wrong
-  type chosen nothing useful reaches the lights.
 - If a frame can't be sent within 100 ms the port is closed and reopened two seconds later; the
   reason is shown under the device picker in Setup.
 
-For a live show an interface with its own processor (DMX USB Pro protocol, Art-Net) remains
-the safer choice.
+For a live show an interface with its own processor (an Art-Net node) remains the safer choice.
 
 ## Fixtures
 

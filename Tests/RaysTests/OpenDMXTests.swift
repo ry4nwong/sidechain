@@ -340,6 +340,16 @@ final class OpenDMXTests: XCTestCase {
         XCTAssertNotNil(refused.socketError)
     }
 
+    func testCandidateDevicesListsOnlyUSBSerialCallouts() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        for name in ["cu.usbserial-EN123", "tty.usbserial-EN123", "cu.Bluetooth-Incoming-Port", "cu.usbserial-A1"] {
+            FileManager.default.createFile(atPath: dir.appendingPathComponent(name).path, contents: nil)
+        }
+        XCTAssertEqual(OpenDMX.candidateDevices(in: dir.path), ["\(dir.path)/cu.usbserial-A1", "\(dir.path)/cu.usbserial-EN123"])
+    }
+
     func testDeviceSelectionThroughTheProtocolClosesSoTheEngineReopens() throws {
         let port = FakeOpenDMXPort()
         let driver = OpenDMXDriver(port: port, devices: { ["/dev/cu.usbserial-A", "/dev/cu.usbserial-B"] }, repeatInterval: nil)
