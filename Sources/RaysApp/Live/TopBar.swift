@@ -9,11 +9,39 @@ struct TopBar: View {
     @EnvironmentObject private var palette: CommandPaletteState
     @EnvironmentObject private var live: LiveState
 
+    /// How the bar's two rows change places: the one that comes slides in from above, the one that goes
+    /// leaves the same way.
+    private static let swap = AnyTransition.move(edge: .top).combined(with: .opacity)
+    /// The rows are cut off a little outside the bar, not at its edge: a glow of a button is not, a
+    /// row on its way out is.
+    private static let clipMargin: CGFloat = 6
+
     var body: some View {
         let s = live.snapshot
         HStack(spacing: 10) {
             RaysWordmark()
                 .frame(width: 190, height: 24)
+            // Between the wordmark and Blackout, which stay: the window's controls, or in Layout mode
+            // the layout's.
+            ZStack {
+                if layout.editing {
+                    LayoutBarControls().transition(Self.swap)
+                } else {
+                    controls(s).transition(Self.swap)
+                }
+            }
+            .frame(maxWidth: .infinity, minHeight: Theme.Height.bar, maxHeight: Theme.Height.bar)
+            .padding(.vertical, Self.clipMargin)
+            .clipped()
+            .padding(.vertical, -Self.clipMargin)
+            // Also when the mode is switched from somewhere that does not animate it (the command search).
+            .animation(LiveLayoutStore.animation, value: layout.editing)
+            TopBlackoutButton(blackout: s.blackout, action: model.toggleBlackout)
+        }
+    }
+
+    private func controls(_ s: EngineSnapshot) -> some View {
+        HStack(spacing: 10) {
             Spacer()
             if model.prefs.beatSource == .audio {
                 ListenTempoPill(tap: model.audioTap)
@@ -27,13 +55,12 @@ struct TopBar: View {
             }
             LightsStatusPill(light: model.bluetoothLight, snapshot: s, text: dmxText(s), color: dmxColor(s))
             Button {
-                layout.editing.toggle()
+                layout.setEditing(true)
             } label: {
                 Label("Layout", systemImage: "square.grid.2x2")
             }
-            .buttonStyle(BarButtonStyle(tint: layout.editing ? Theme.lavender : Theme.text))
+            .buttonStyle(BarButtonStyle())
             .help("Move, resize and hide the panels of this window")
-            .accessibilityValue(layout.editing ? String(localized: "on") : String(localized: "off"))
             Button {
                 model.showSetup = true
             } label: {
@@ -63,7 +90,6 @@ struct TopBar: View {
                 s.stopped
                     ? String(localized: "Starts the selected scene on the beat. A scene pad starts that scene.")
                     : String(localized: "Pauses the show: fades to dark in one beat. Play starts the same scene again."))
-            TopBlackoutButton(blackout: s.blackout, action: model.toggleBlackout)
         }
     }
 
@@ -85,7 +111,48 @@ struct TopBar: View {
     }
 }
 
-/// Always in the top bar, whatever the layout: Esc engages it from anywhere, B or a click resumes.
+/// The top bar's row in Layout mode: the hidden panels to put back, the presets and Done.
+struct LayoutBarControls: View {
+    @EnvironmentObject private var layout: LiveLayoutStore
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Text("Layout").font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.lavender)
+                .fixedSize()
+                .padding(.leading, 8)
+            Text("Drag a panel to move it. Drag between two panels to resize.")
+                .font(.system(size: 12)).foregroundStyle(Theme.secondary).lineLimit(1)
+            Spacer(minLength: 0)
+            ForEach(layout.layout.hiddenPanels) { panel in
+                Button {
+                    layout.update { $0.show(panel) }
+                } label: {
+                    Label(panel.title, systemImage: "plus")
+                }
+                .buttonStyle(BarButtonStyle())
+                .fixedSize()
+                .help("Shows this panel again, in a row of its own at the bottom")
+                .accessibilityLabel("Show \(panel.title)")
+            }
+            Menu {
+                ForEach(LiveLayout.Preset.allCases) { preset in
+                    Button(preset.title) { layout.apply(preset) }
+                }
+            } label: {
+                Label("Presets", systemImage: "rectangle.3.group")
+            }
+            .menuStyle(.button)
+            .buttonStyle(BarButtonStyle())
+            .menuIndicator(.hidden)
+            .fixedSize()
+            .help("Starts again from a ready-made layout")
+            Button("Done") { layout.setEditing(false) }
+                .buttonStyle(BarButtonStyle(tint: Theme.lavender, prominent: true))
+                .fixedSize()
+        }
+    }
+}
+
 /// The Lights pill of the top bar. With lights on and no DMX interface, a connected Bluetooth light is
 /// what is lit: the pill says so instead of "Reconnecting…".
 private struct LightsStatusPill: View {
@@ -103,6 +170,8 @@ private struct LightsStatusPill: View {
     }
 }
 
+/// Always in the top bar, whatever the layout and in Layout mode too: Esc engages it from anywhere, B
+/// or a click resumes.
 struct TopBlackoutButton: View {
     let blackout: Bool
     let action: () -> Void

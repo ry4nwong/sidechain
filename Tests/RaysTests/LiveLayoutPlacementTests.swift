@@ -497,6 +497,60 @@ final class LiveLayoutPlacementTests: XCTestCase {
         XCTAssertEqual(three.resizeHandles(frames: [:], width: 12), [], "no frames yet")
         XCTAssertEqual(LiveLayout.Preset.minimal.layout.resizeHandles(frames: gappedFrames, width: 12), [], "no shared row")
     }
+
+    // MARK: The window (read from the sources: the app target has no tests of its own)
+
+    private func source(_ path: String) throws -> String {
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        return try String(contentsOf: root.appendingPathComponent(path), encoding: .utf8)
+    }
+
+    /// Layout mode swaps what is between the wordmark and Blackout. Blackout is in neither of the two
+    /// rows: it is in the bar itself, once, so it is there in both modes.
+    func testBlackoutStaysInTheTopBarInLayoutMode() throws {
+        let bar = try source("Sources/RaysApp/Live/TopBar.swift")
+        let body = try XCTUnwrap(bar.range(of: "var body: some View {"))
+        let controls = try XCTUnwrap(bar.range(of: "private func controls("))
+        let layoutRow = try XCTUnwrap(bar.range(of: "struct LayoutBarControls: View {"))
+        let lights = try XCTUnwrap(bar.range(of: "private struct LightsStatusPill"))
+        XCTAssertTrue(body.upperBound < controls.lowerBound && controls.upperBound < layoutRow.lowerBound)
+        XCTAssertTrue(layoutRow.upperBound < lights.lowerBound)
+
+        let call = "TopBlackoutButton(blackout:"
+        XCTAssertEqual(bar.components(separatedBy: call).count - 1, 1, "one Blackout button")
+        XCTAssertTrue(bar[body.upperBound..<controls.lowerBound].contains(call), "in the bar itself")
+        let barBody = String(bar[body.upperBound..<controls.lowerBound])
+        let swapped = try XCTUnwrap(barBody.range(of: "if layout.editing {"))
+        let blackout = try XCTUnwrap(barBody.range(of: call))
+        XCTAssertTrue(
+            barBody[swapped.upperBound..<blackout.lowerBound].contains(".clipped()"), "after the rows that are swapped, not in one")
+
+        let row = String(bar[layoutRow.upperBound..<lights.lowerBound])
+        for text in [
+            #"Text("Layout")"#, #"Text("Drag a panel to move it. Drag between two panels to resize.")"#, "layout.layout.hiddenPanels",
+            "LiveLayout.Preset.allCases", #"Button("Done") { layout.setEditing(false) }"#,
+        ] {
+            XCTAssertTrue(row.contains(text), "the Layout row no longer has: \(text)")
+        }
+        XCTAssertTrue(bar[controls.upperBound..<layoutRow.lowerBound].contains("layout.setEditing(true)"), "the Layout button opens it")
+    }
+
+    /// The bar under the top bar, the arrows, the narrower and wider buttons and the drag by a handle
+    /// are gone; a panel is dragged whole and the performance panel keeps its fader settings.
+    func testTheOldLayoutToolsAreGone() throws {
+        let grid = try source("Sources/RaysApp/Live/LiveGrid.swift")
+        let window = try source("Sources/RaysApp/Live/ContentView.swift")
+        for old in ["LayoutEditBar", "onDrop", "NSItemProvider", "chevron.left", "canResize", "line.3.horizontal"] {
+            XCTAssertFalse(grid.contains(old), "LiveGrid.swift still has \(old)")
+            XCTAssertFalse(window.contains(old), "ContentView.swift still has \(old)")
+        }
+        for kept in [
+            "$0.place(drag.panel, drop.edge, of: drop.target)", "store.layout.drop(of: panel, at: value.location, frames: frames)",
+            "$0.setSpan(wanted, of: panel)", "faders.showingSettings = true", "if panel.canHide {",
+        ] {
+            XCTAssertTrue(grid.contains(kept), "LiveGrid.swift no longer has: \(kept)")
+        }
+    }
 }
 
 /// SplitMix64: the same numbers on every run and every machine.
