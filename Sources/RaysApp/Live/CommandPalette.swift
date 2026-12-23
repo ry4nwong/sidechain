@@ -170,7 +170,7 @@ struct CommandPalette: View {
                 id: "newScene", title: String(localized: "New scene"), symbol: "plus", run: { model.beginSceneEditing(nil) }))
         list.append(
             PaletteCommand(
-                id: "layout", title: String(localized: "Edit layout"), symbol: "square.grid.2x2", run: { layout.editing = true }))
+                id: "layout", title: String(localized: "Edit layout"), symbol: "square.grid.2x2", run: { layout.setEditing(true) }))
         for preset in LiveLayout.Preset.allCases {
             list.append(
                 PaletteCommand(

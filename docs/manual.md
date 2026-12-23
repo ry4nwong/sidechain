@@ -259,10 +259,15 @@ cable by itself if it drops.
 
 ## Arrange the Live window
 
-Press **Layout** to rearrange the window on a 12-column grid: drag a panel by its handle onto another to
-swap them, drag its edge to resize, hide what you don't use. **Presets** give you *Classic*,
-*Tempo on the right*, *Big stage* and *Minimal*. The layout is saved. The performance panel with
-Blackout can't be hidden.
+Press **Layout** to rearrange the window. The top bar shows the layout controls while you do. Grab a
+panel anywhere and drop it left of, right of, above or below another one: a bar shows where it will
+land. Drag the edge between two panels of a row to resize them. The eye on a panel hides it, and the
+**+** buttons in the top bar bring hidden panels back. **Presets** give you *Classic*,
+*Tempo on the right*, *Big stage* and *Minimal*. **Done** goes back to the show. The layout is saved.
+The performance panel can't be hidden, and Blackout stays in the top bar the whole time.
+
+The **Track** panel at the top shows the track rekordbox plays (see
+[The rekordbox beat source](rekordbox.md)); it appears with rekordbox as the beat source.
 
 ## Edit scenes
 
