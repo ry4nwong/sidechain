@@ -39,6 +39,12 @@ final class RekordboxListener: ObservableObject {
     /// The bars of the master deck's track with their bass, their mids and their part, for the strip
     /// in Setup; empty without a track map. Assigned when the track or `dropSettings` changes.
     @Published private(set) var bars: [RekordboxBar] = []
+    /// The waveform of the master deck's track, for the Track card; nil without a track map and for
+    /// a track without one. Assigned when the track changes.
+    @Published private(set) var waveform: RekordboxWaveform?
+    /// Where the master deck's playhead is, in milliseconds of the track; nil without a track on it.
+    /// Not published: it changes with every poll. The Track card's playhead reads it on its own clock.
+    private(set) var positionMs: Double?
     /// Called on the main actor after every poll that read rekordbox, whenever `status` changed
     /// without one, and once when following stops.
     var onUpdate: (() -> Void)?
@@ -161,6 +167,7 @@ final class RekordboxListener: ObservableObject {
         }
 
         // The plain values first: whoever observes `status` reads them with it.
+        positionMs = deck?.positionMs
         part = output.part
         hasTrack = map != nil
         isFollowing = map != nil && output.playing
@@ -187,6 +194,7 @@ final class RekordboxListener: ObservableObject {
         map = nil
         mapState = .none
         if !bars.isEmpty { bars = [] }
+        if waveform != nil { waveform = nil }
         guard let next, !(next.analysisPath.isEmpty && next.title.isEmpty) else { return }
         mapState = .loading
         loadMap(for: next, at: time)
@@ -212,15 +220,19 @@ final class RekordboxListener: ObservableObject {
     }
 
     /// Names every bar of the loaded map Breakdown, Build or Drop with `dropSettings` (a hundred
-    /// or two bars: microseconds) and shows them.
+    /// or two bars: microseconds) and shows them, with the map's waveform.
     private func nameBars() {
         guard var named = map else {
             if !bars.isEmpty { bars = [] }
+            if waveform != nil { waveform = nil }
             return
         }
         RekordboxSections.apply(to: &named, settings: dropSettings)
         map = named
         if bars != named.bars { bars = named.bars }
+        // After a move of the lines in Setup it is the same waveform in the same storage, which
+        // compares equal without a look at its columns.
+        if waveform != named.waveform { waveform = named.waveform }
     }
 
     private func forgetTrack() {
@@ -230,6 +242,8 @@ final class RekordboxListener: ObservableObject {
         map = nil
         mapState = .none
         if !bars.isEmpty { bars = [] }
+        if waveform != nil { waveform = nil }
+        positionMs = nil
         part = nil
         isFollowing = false
         hasTrack = false
