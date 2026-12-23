@@ -106,8 +106,8 @@ Open **Setup → Controller** and choose the **Beat source**:
   changes scene exactly on the bar. rekordbox has to be re-signed once, which changes your copy of it:
   read [The rekordbox beat source](rekordbox.md) first.
 
-With no source at all, the internal clock runs. Set it with **TAP**, the arrows next to the BPM, or by
-typing a value.
+With **Link only** and no other Link app, the internal clock runs. Set it with **TAP** or the − and +
+next to it, which the Tempo panel shows with that source.
 
 Tempo shows at the top of the Live window, with four beat marks. If the lights hit on the wrong beat of
 the bar, press **R** (or ↺) on the downbeat: the running scene restarts from its first beat. Ableton Link's
@@ -245,7 +245,6 @@ Setup) and press Return.
   Right on the classic rig), to dose each position.
 - **Customize faders**: right-click the faders (or the slider button in Layout mode) to hide faders or
   change their order. Master brightness always stays; a hidden fader keeps its level.
-- **Movement speed**: ¼×, ½×, 1× or 2× of the tempo.
 - **Flash (hold)**: a burst of warm light while you hold, two seconds at most.
 - **Build → Drop (hold)**: hold during the build, release on the drop. The drop lands on the beat.
 - **Stop**: fades to dark in one beat. Select a scene to start again.

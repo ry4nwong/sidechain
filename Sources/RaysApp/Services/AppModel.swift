@@ -284,7 +284,6 @@ final class AppModel: ObservableObject {
     func setFirstBeat() {
         if let beat = lightingTempo.setDownbeat() { engine.restartScene(at: beat) }
     }
-    func setSubdivision(_ s: Subdivision) { session.setSubdivision(s) }
 
     func blackoutOn() { session.blackoutOn() }
     func toggleBlackout() { session.toggleBlackout() }

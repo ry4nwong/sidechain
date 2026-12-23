@@ -855,9 +855,10 @@ final class ShowSessionTests: XCTestCase {
         XCTAssertEqual(
             engine.calls,
             [
-                "scene chase immediate=true", "master 0.5", "energy 0.6", "subdivision two immediate=true", "startStopSync true",
+                "scene chase immediate=true", "master 0.5", "energy 0.6", "subdivision one immediate=true", "startStopSync true",
                 "output true", "blackout true", "show",
             ])
+        XCTAssertEqual(session.prefs.subdivision, .one, "a saved speed is not kept: no control of the window could undo it")
 
         engine.calls = []
         prefs.blackout = false
