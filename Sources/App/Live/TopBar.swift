@@ -129,7 +129,7 @@ struct LayoutBarControls: View {
         // One button per hidden panel; in a window too narrow for them, one menu that lists them.
         ViewThatFits(in: .horizontal) {
             row {
-                ForEach(layout.layout.hiddenPanels) { panel in
+                ForEach(layout.layout.offeredPanels) { panel in
                     Button {
                         show(panel)
                     } label: {
@@ -143,7 +143,7 @@ struct LayoutBarControls: View {
             }
             row {
                 Menu {
-                    ForEach(layout.layout.hiddenPanels) { panel in
+                    ForEach(layout.layout.offeredPanels) { panel in
                         Button(panel.title) { show(panel) }
                     }
                 } label: {

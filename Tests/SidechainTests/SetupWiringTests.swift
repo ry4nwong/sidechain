@@ -249,7 +249,7 @@ final class SetupWiringTests: XCTestCase {
             #"String(localized: "EDM preset · key \(key)")"#, #"String(localized: "the EDM bank")"#,
             #"String(localized: "Keys \(newBankKeys) play its scenes. Edit each pad with the pencil.")"#,
             #""Its pads and their edits will be removed. Your personal scenes stay.""#,
-            #""New bank: its pads start from the House or EDM scenes and you edit them as you like.""#,
+            #""New scene, or a new bank: its pads start from the House or EDM scenes and you edit them as you like.""#,
             #""⌘S · Saves to the same key (\(session.bank?.keyRange ?? SceneBankInfo.house.keyRange), Build → Drop included).""#,
         ] {
             XCTAssertTrue(shown.contains(text), "no longer shown: \(text)")

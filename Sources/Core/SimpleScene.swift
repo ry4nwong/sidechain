@@ -239,6 +239,18 @@ extension CustomScene {
         setSimple(next)
     }
 
+    /// One line that says how the scene plays, for its card: the rhythm and the feel of a simple scene
+    /// ("Every beat · Punch"), the number of tracks of one built in the full editor, or the House
+    /// movement of one without tracks.
+    public var summary: String {
+        if let simple {
+            return "\(simple.rhythm?.title ?? String(localized: "Own rhythm")) · \(simple.feel.title)"
+        }
+        guard let program else { return base.title }
+        let count = program.tracks.count
+        return count == 1 ? String(localized: "1 track") : String(localized: "\(String(describing: count)) tracks")
+    }
+
     /// A click on a step of the simple editor's bar. Nothing for a scene that is not simple.
     public mutating func cycleSimpleStep(_ index: Int) {
         guard var next = simple else { return }

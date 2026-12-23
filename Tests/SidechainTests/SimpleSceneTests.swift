@@ -189,6 +189,18 @@ final class SimpleSceneTests: XCTestCase {
         XCTAssertEqual(CustomScene.simpleStart.sanitized.simple, SimpleScene())
     }
 
+    func testACardSaysHowTheScenePlays() {
+        XCTAssertEqual(scene(.halfTime, .swell).summary, "Half-time · Swell")
+        var drawn = scene(.everyBeat, .punch)
+        drawn.cycleSimpleStep(2)
+        XCTAssertEqual(drawn.summary, "Own rhythm · Punch")
+        XCTAssertEqual(ClubSceneBank.scene(for: .respiro).summary, "4 tracks")
+        var one = scene(.everyBeat, .punch)
+        one.program?.tracks[0].attack = 0.5
+        XCTAssertEqual(one.summary, "1 track", "one track, changed in the full editor")
+        XCTAssertEqual(CustomScene(base: .sunset).summary, SceneID.sunset.title, "a House movement without tracks")
+    }
+
     // MARK: How the feels look
 
     func testPunchAndPulseHitFullAndAreNeverDarkBetweenTwoHits() {

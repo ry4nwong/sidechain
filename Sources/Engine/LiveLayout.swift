@@ -17,6 +17,10 @@ public enum LivePanel: String, Codable, CaseIterable, Identifiable, Sendable {
 
     /// Panels that take the free height of the window (the stage) instead of their natural height.
     public var fillsHeight: Bool { self == .stage }
+
+    /// Panels the window no longer has. The user's own scenes are a tab of the Scenes panel now
+    /// (`SceneTab.mine`), not a panel. The case stays, so a layout saved with it keeps decoding.
+    public static let retired: Set<LivePanel> = [.customScenes]
 }
 
 /// One panel in the Live grid and how many of the 12 columns it spans.
@@ -100,10 +104,19 @@ public struct LiveLayout: Codable, Equatable, Sendable {
         return LiveLayout(rows.flatMap { $0 })
     }
 
+    /// This layout as the window has it today: without the panels it no longer has
+    /// (`LivePanel.retired`). Each one leaves its row as a hidden panel does, so the others stay in
+    /// their rows. A saved layout and a preset both go through this before they are shown.
+    public var current: LiveLayout {
+        visiblePanels.contains(where: LivePanel.retired.contains) ? hiding(LivePanel.retired) : self
+    }
+
     // MARK: Queries
 
     public var visiblePanels: [LivePanel] { slots.map(\.panel) }
     public var hiddenPanels: [LivePanel] { LivePanel.allCases.filter { !contains($0) } }
+    /// The hidden panels Layout mode offers to put back: the hidden ones the window still has.
+    public var offeredPanels: [LivePanel] { hiddenPanels.filter { !LivePanel.retired.contains($0) } }
     public func contains(_ panel: LivePanel) -> Bool { slots.contains { $0.panel == panel } }
     public func span(of panel: LivePanel) -> Int? { slots.first { $0.panel == panel }?.span }
 

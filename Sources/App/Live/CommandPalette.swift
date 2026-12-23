@@ -178,7 +178,7 @@ struct CommandPalette: View {
                     id: "preset.\(preset.rawValue)", title: String(localized: "Layout preset: \(preset.title)"),
                     symbol: "rectangle.3.group", run: { layout.apply(preset) }))
         }
-        for panel in layout.layout.hiddenPanels {
+        for panel in layout.layout.offeredPanels {
             list.append(
                 PaletteCommand(
                     id: "show.\(panel.rawValue)", title: String(localized: "Show panel: \(panel.title)"), symbol: "eye",

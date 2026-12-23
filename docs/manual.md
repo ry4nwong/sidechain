@@ -227,8 +227,16 @@ factory scenes and read right on any beat: nothing counts from a bar, and a Drop
 instead of waiting for a downbeat. The one you choose becomes the pad's scene, for you and for Auto, and
 takes over at once if the pad is playing; **Restore original preset** brings the factory scene back.
 
-Pick the bank above the scene buttons. The **+** next to them adds a bank of your own that starts from
-the House or EDM scenes; edit its pads like any other, and right-click it to rename or delete it.
+Pick the bank above the scene buttons. The **+** next to them has two things:
+
+- **New scene** opens the editor on a scene of your own. Once you have one, a **My scenes** tab
+  appears beside the banks, with one pad per scene, as many as you make. While that tab shows, keys
+  **1–9** play them. Right-click one to edit, duplicate or delete it. A scene of your own plays the
+  default laser look.
+- **New bank from House** (six pads) or **from EDM** (four pads) adds a bank of your own whose pads
+  start as copies of those scenes; edit its pads like any other, and right-click the bank to rename or
+  delete it. A bank always has the pads of the bank it started from.
+
 Changing bank doesn't start a scene or change the tempo. A new
 scene starts on the beat, so changes always land in time: a ring on the queued button fills until it
 starts.
@@ -380,7 +388,7 @@ Blackout always work.
 | Esc | Instant blackout |
 | B | Blackout on/off |
 | Space | Lights on/off |
-| 1–6 | Scenes of the visible bank (1–4 in the EDM bank) |
+| 1–6 | Scenes of the visible bank (1–4 in the EDM bank; 1–9 on the My scenes tab) |
 | R | Restart the scene from its first beat (align the downbeat) |
 | ⌘K | Command search |
 | ⌘S | Save in the editor |

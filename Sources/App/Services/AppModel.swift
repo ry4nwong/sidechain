@@ -24,6 +24,9 @@ final class AppModel: ObservableObject {
     let editorWindow = EditorWindowState()
     @Published private(set) var activeCustomSceneID: UUID?
     @Published private(set) var sceneBank = SceneBank.club
+    /// The Scenes panel shows the user's own scenes instead of the selected bank's pads
+    /// (`sceneTab`). Not saved: the window opens on the bank.
+    @Published var showsMyScenes = false
     @Published private(set) var showSettings = ShowSettings()
     /// The laser looks and the pad whose look plays, republished from the session (see `AppModel+Laser.swift`).
     @Published private(set) var laserSettings = LaserSettings()
@@ -257,7 +260,16 @@ final class AppModel: ObservableObject {
     var snapshot: EngineSnapshot { session.snapshot }
 
     /// Browsing banks never launches a scene or changes the shared Link tempo.
-    func setSceneBank(_ bank: SceneBank) { session.setSceneBank(bank) }
+    /// Choosing a bank, from its tab, the command search or anywhere else, shows that bank.
+    func setSceneBank(_ bank: SceneBank) {
+        showsMyScenes = false
+        session.setSceneBank(bank)
+    }
+
+    /// What the Scenes panel shows: the selected bank, or My scenes while it is chosen and there are any.
+    var sceneTab: SceneTab {
+        SceneTab.shown(mineSelected: showsMyScenes, bank: sceneBank, personalCount: customScenes.personalScenes.count)
+    }
 
     func factoryScene(_ slot: SceneID) -> CustomScene { session.factoryScene(slot) }
 
@@ -514,6 +526,8 @@ final class AppModel: ObservableObject {
 
     func finishSceneEditing(_ draft: CustomScene) {
         guard session.finishEditing(draft) else { return }
+        // A scene of the user's own (new, or a personal copy) is in My scenes: show it there.
+        if draft.presetSlot == nil { showsMyScenes = true }
         closeEditor(animated: true)
         applyStillInSilence()
     }
@@ -557,6 +571,12 @@ final class AppModel: ObservableObject {
         guard let ch = event.charactersIgnoringModifiers?.lowercased() else { return false }
         if ch == "r" { if !event.isARepeat { setFirstBeat() }; return true }
         if ch == "b" { toggleBlackout(); return true }
+        if let n = Int(ch), n >= 1, sceneTab == .mine {
+            // My scenes: 1 to 9 play the own scenes in order. A key without a scene does nothing, quietly.
+            let own = customScenes.personalScenes
+            if let index = SceneTab.personalIndex(forKey: n, count: own.count) { useCustomScene(own[index]) }
+            return true
+        }
         if let n = Int(ch), (1...SceneID.allCases.count).contains(n) {
             // A number without a pad in this bank (4–6 in the EDM bank) does nothing, quietly:
             // passed on, macOS would answer it with its alert sound.

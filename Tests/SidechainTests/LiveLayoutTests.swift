@@ -20,6 +20,33 @@ final class LiveLayoutTests: XCTestCase {
         XCTAssertEqual(layout.span(of: .scenes), 12, "alone in its row: widened to fill it")
     }
 
+    /// The user's own scenes are a tab of the Scenes panel now: the window has no My scenes panel.
+    /// A layout saved with one, and every preset, is shown without it; the others stay in their rows.
+    func testTheMyScenesPanelIsRetired() throws {
+        XCTAssertEqual(LivePanel.retired, [.customScenes])
+        for preset in LiveLayout.Preset.allCases {
+            let shown = preset.layout.current
+            XCTAssertFalse(shown.contains(.customScenes), preset.rawValue)
+            XCTAssertEqual(shown.visiblePanels, preset.layout.visiblePanels.filter { $0 != .customScenes }, preset.rawValue)
+            XCTAssertTrue(shown.rows.allSatisfy { $0.map(\.span).reduce(0, +) == LiveLayout.columns }, "every row is still full")
+            XCTAssertEqual(shown.current, shown, "once is enough")
+            XCTAssertFalse(shown.offeredPanels.contains(.customScenes), "Layout mode does not offer it back")
+        }
+        // Saved beside the Scenes panel: Scenes takes its columns.
+        let saved =
+            #"{"version":2,"slots":[{"panel":"stage","span":12},{"panel":"scenes","span":8},"#
+            + #"{"panel":"customScenes","span":4},{"panel":"performance","span":12}]}"#
+        let decoded = LiveLayout.decodeSaved(Data(saved.utf8))
+        XCTAssertTrue(decoded.contains(.customScenes), "the saved layout still decodes as it was saved")
+        XCTAssertEqual(decoded.current.rows.map { $0.map(\.panel) }, [[.stage], [.scenes], [.performance]])
+        XCTAssertEqual(decoded.current.span(of: .scenes), 12)
+        XCTAssertEqual(decoded.current.offeredPanels, [.tempo, .laser, .track])
+        // A layout without it is left exactly as it is.
+        let plain = LiveLayout.Preset.minimal.layout
+        XCTAssertEqual(plain.current, plain)
+        XCTAssertEqual(LiveLayout.standard.offeredPanels, [.laser])
+    }
+
     func testMoveAndShiftReorderPanels() {
         var layout = LiveLayout.standard
         layout.hide(.track)

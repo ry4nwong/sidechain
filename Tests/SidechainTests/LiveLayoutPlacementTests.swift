@@ -542,7 +542,7 @@ final class LiveLayoutPlacementTests: XCTestCase {
 
         let row = String(bar[layoutRow.upperBound..<lights.lowerBound])
         for text in [
-            #"Text("Layout")"#, #"Text("Drag a panel to move it. Drag between two panels to resize.")"#, "layout.layout.hiddenPanels",
+            #"Text("Layout")"#, #"Text("Drag a panel to move it. Drag between two panels to resize.")"#, "layout.layout.offeredPanels",
             "LiveLayout.Preset.allCases", #"Button("Done") { layout.setEditing(false) }"#,
         ] {
             XCTAssertTrue(row.contains(text), "the Layout row no longer has: \(text)")
