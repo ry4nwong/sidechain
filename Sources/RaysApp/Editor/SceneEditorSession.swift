@@ -7,7 +7,7 @@ import RaysEngine
 /// visible span of the rhythm matrix.
 ///
 /// Every change goes through `edit` so it lands in the history and in the preview. The preview is sent at
-/// most every 100 ms and always with the latest draft; nothing is sent after Save, Annulla or `close()`.
+/// most every 100 ms and always with the latest draft; nothing is sent after Save, Cancel or `close()`.
 /// Nothing is written to disk here: the owner stores the scene only when `save()` is called.
 @MainActor
 final class SceneEditorSession: ObservableObject {
@@ -134,7 +134,7 @@ final class SceneEditorSession: ObservableObject {
         onCancel()
     }
 
-    /// The view went away without Save or Annulla: stop previews; the owner decides what to restore.
+    /// The view went away without Save or Cancel: stop previews; the owner decides what to restore.
     func close() { finish() }
 
     private func finish() {

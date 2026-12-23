@@ -1,7 +1,7 @@
 {
   "id": "community.generic.strip-rgb-3ch",
   "name": "LED strip or rope, RGB",
-  "manufacturer": "Generico",
+  "manufacturer": "Generic",
   "mode": "3 CH",
   "isGeneric": true,
   "isVerified": false,

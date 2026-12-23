@@ -187,7 +187,7 @@ public struct FixtureProfile: Codable, Hashable, Identifiable, Sendable {
     public var laser: LaserMap?
 
     public init(
-        id: String, name: String, manufacturer: String = "Generico", mode: String = "", isGeneric: Bool = true,
+        id: String, name: String, manufacturer: String = "Generic", mode: String = "", isGeneric: Bool = true,
         isVerified: Bool = false, notes: String = "", channels: [ChannelDefinition], visual: FixtureAppearance? = nil,
         laser: LaserMap? = nil
     ) {
@@ -270,16 +270,16 @@ public struct ProfileLibrary: Sendable {
     public static let builtIn: [FixtureProfile] =
         [
             FixtureProfile(
-                id: "generic.rgb3", name: "Generico RGB", mode: "3 canali",
+                id: "generic.rgb3", name: "Generic RGB", mode: "3 CH",
                 notes: "R, G, B", channels: [.init(.red), .init(.green), .init(.blue)]),
             FixtureProfile(
-                id: "generic.rgbw4", name: "Generico RGBW", mode: "4 canali",
+                id: "generic.rgbw4", name: "Generic RGBW", mode: "4 CH",
                 notes: "R, G, B, W", channels: [.init(.red), .init(.green), .init(.blue), .init(.white)]),
             FixtureProfile(
-                id: "generic.drgb4", name: "Generico Dimmer+RGB", mode: "4 canali",
+                id: "generic.drgb4", name: "Generic Dimmer+RGB", mode: "4 CH",
                 notes: "Dimmer, R, G, B", channels: [.init(.dimmer), .init(.red), .init(.green), .init(.blue)]),
             FixtureProfile(
-                id: "generic.drgbw5", name: "Generico Dimmer+RGBW", mode: "5 canali",
+                id: "generic.drgbw5", name: "Generic Dimmer+RGBW", mode: "5 CH",
                 notes: "Dimmer, R, G, B, W",
                 channels: [.init(.dimmer), .init(.red), .init(.green), .init(.blue), .init(.white)]),
         ] + VarytecRig.profiles
@@ -542,7 +542,7 @@ public struct Patch: Codable, Equatable, Sendable {
         for i in 0..<max(0, count) {
             fixtures.append(
                 PatchedFixture(
-                    label: "Luce \(base + i + 1)", profileID: profile.id, universe: universe,
+                    label: "Light \(base + i + 1)", profileID: profile.id, universe: universe,
                     address: startAddress + i * profile.footprint))
         }
     }

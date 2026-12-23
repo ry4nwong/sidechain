@@ -4,7 +4,7 @@
 help: ## List available tasks
 	@grep -E '^[a-z]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-10s %s\n", $$1, $$2}'
 
-bootstrap: ## Fetch Ableton Link (submodule) and the Beat Link helper
+bootstrap: ## Fetch Ableton Link (submodule)
 	Scripts/bootstrap.sh
 
 test: ## Run the full test suite

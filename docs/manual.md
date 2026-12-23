@@ -1,8 +1,8 @@
 # RAYS user guide
 
 RAYS plays lighting choreographies on real DMX fixtures, in time with the music. It takes the tempo
-and the downbeat from Ableton Link, Pioneer Pro DJ Link or MIDI Clock, and sends DMX over Art-Net,
-sACN or a USB DMX interface. This guide takes you from a fresh install to a show.
+and the downbeat from Ableton Link, and sends DMX over Art-Net
+or a USB DMX interface. This guide takes you from a fresh install to a show.
 
 - [Install](#install)
 - [First launch without lights](#first-launch-without-lights)
@@ -19,20 +19,14 @@ sACN or a USB DMX interface. This guide takes you from a fresh install to a show
 
 ## Install
 
-Download `RAYS-<version>-macOS-arm64.zip` from the
-[latest release](https://github.com/gasparoff/rays/releases/latest), unzip it and move **RAYS.app** to
-Applications. RAYS needs macOS 14 or later on Apple silicon.
+This fork has no downloads: build the app from source, as [Build and run](../README.md#build-and-run)
+in the README says. RAYS needs macOS 14 or later, on Apple silicon or Intel.
 
-From 0.2.0 releases are signed with a Developer ID and notarized by Apple: RAYS opens with a double
-click, and Pro DJ Link is built in, with nothing else to install. With 0.1.0, which is not notarized,
-macOS says it can't check the app: open System Settings → Privacy & Security once and click
-**Open Anyway**. You can check any download against its SHA-256 file and build attestation, as
-described in [SECURITY.md](../SECURITY.md).
+The app is signed ad hoc, so macOS does not know its developer: the first time, open it with
+right-click › **Open** (or allow it once in System Settings → Privacy & Security).
 
-The first time RAYS looks for lights or consoles, macOS asks for permission to use the **local network**.
-Allow it: Art-Net, sACN, Pro DJ Link and Ableton Link all need it.
-
-To build from source instead, see the [Quick start](../README.md#quick-start).
+The first time RAYS looks for lights, macOS asks for permission to use the **local network**.
+Allow it: Art-Net and Ableton Link both need it.
 
 ## First launch without lights
 
@@ -68,9 +62,6 @@ Open **Setup → Network** and pick a **Protocol**:
 - **Art-Net** for an ENTTEC ODE MK3 or any Art-Net node. RAYS discovers nodes on the network
   and lists them under *ENTTEC nodes found*; choose yours with **Use this one**, or **Use manual IP** if
   discovery is blocked. **Web page** opens the node's own configuration page.
-- **sACN (E1.31)** for receivers that speak it, in **Multicast** or **Unicast**. Choose how Art-Net
-  universe numbers map to sACN (Art-Net 0 → sACN 1, or the same number).
-- **DMX USB Pro** for ENTTEC DMX USB Pro and compatible widgets (DMXking ultraDMX Pro/Micro).
 - **Open DMX cable** (default) for FTDI cables without a processor (ENTTEC Open DMX USB, DSD TECH
   SH-RS09B).
   Experimental and not yet tested on hardware: [docs/hardware.md](hardware.md#dmx-outputs) says what
@@ -111,14 +102,8 @@ them. Support for any number of groups placed freely on the stage is being built
 
 Open **Setup → Controller** and choose the **Beat source**:
 
-- **Automatic**: RAYS joins the **Ableton Link** session (Traktor, rekordbox, djay,
-  Ableton Live, Serato and many more) and, if it finds Pioneer CDJ/XDJ consoles on the network, follows
-  the master deck over Pro DJ Link through the bundled Beat Link helper. **Auto master** follows
-  whichever deck is master; you can pin **Deck 1** or **Deck 2** instead.
-- **Link only**: Ableton Link without the console connection.
-- **Console**: Pro DJ Link only.
-- **MIDI Clock** (experimental): RAYS listens to MIDI Clock on every MIDI input; Start marks the first
-  beat of the bar.
+- **Link only**: RAYS joins the **Ableton Link** session (Traktor, rekordbox, djay,
+  Ableton Live, Serato and many more) and follows its tempo.
 - **Listen** (default): RAYS follows the music this Mac plays. See below.
 - **rekordbox** (experimental): while rekordbox 7.2.18 runs on the same Mac, RAYS takes
   the tempo, the beat and beat 1 of the bar from rekordbox's master deck, without listening. It also
@@ -171,8 +156,8 @@ selected in the Live window. In the EDM bank those are its three scenes of the s
 bank they are Amber, Pulse and Drop. Choose other pads in *Setup › Controller*, below the Listen settings
 (**Breakdown plays**, **Build plays**, **Drop plays**).
 
-- Turn it on with **AUTO** in the top bar of the Live window (or the switch in Setup, or a controller
-  button assigned to *Auto scenes* with Learn). The button shows the part it reads.
+- Turn it on with **AUTO** in the top bar of the Live window (or the switch in Setup, or the Auto key
+  of the Stream Deck). The button shows the part it reads.
 - The meter in Setup shows the true loudness of what plays, on a fixed scale: **100 %** is the loudest a
   track can be (0 dB), **0 %** is 30 dB below that. It is not compared with the rest of the track, so a
   threshold means the same in every track.
@@ -235,7 +220,7 @@ real unit does not turn, zoom or move by itself, whatever its manual says about 
 
 Breakdown, Build and Drop move between brighter and less bright and are never dark, also while one
 changes to another; only Drop 2 keeps the lights very low. All four read well on a single light that
-shows one color at a time, such as an LED rope. On a controller with six pads, the pads the EDM bank
+shows one color at a time, such as an LED rope. On the Stream Deck's six pads, the pads the EDM bank
 has no scene for play its nearest one: pads 1–2 Breakdown, pads 3 and 5 Build, pad 4 Drop 2, pad 6
 Drop.
 
@@ -332,17 +317,8 @@ Nothing is saved to a look until **Update look** or **Save as new look**. Names 
 
 ## Controllers
 
-Open **Setup → Controller**. The Stream Deck and the beat source come first; **MIDI controllers** is the
-last block.
-
-- **Akai APC40 mkII**: layout from Akai's published protocol.
-- **Other MIDI controllers**: any controller described in `Controllers/` gets its layout and on-screen
-  guide automatically. For anything else, press **Assign controls**, turn on *Listen to every MIDI input
-  for “Learn”*, press **Learn** next to an action and move the control. Learned controls always win over a
-  built-in layout. Faders use soft takeover: they act once they reach the value on screen.
-
-A controller layout is one JSON file: see [Add a controller](adding-a-controller.md). Choosing scenes,
-learning and plugging in a controller never turn the output on.
+Open **Setup → Controller**: the Stream Deck comes first, then the beat source and Auto. Choosing
+scenes and plugging in the Stream Deck never turn the output on.
 
 ### Elgato Stream Deck MK.2
 
@@ -398,8 +374,8 @@ Blackout always work.
 ## Where your data lives
 
 Everything is plain JSON in `~/Library/Application Support/RAYS/` (older versions used
-`Light System/`; RAYS moves it on first launch): `patch.json`, `preferences.json`, `midi.json`,
-`custom-scenes.json`, and your own `Profiles/` and `Controllers/`. Files are written atomically. A file
+`Light System/`; RAYS moves it on first launch): `patch.json`, `preferences.json`,
+`custom-scenes.json`, and your own `Profiles/`. Files are written atomically. A file
 that can't be read is kept aside as `<name>.unreadable.json` and reported in Setup, never overwritten.
 Setup shows the exact folder (*Data saved in …*).
 
@@ -418,10 +394,6 @@ profile, or two fixtures overlap. Run the 5-second test on each light.
 
 **No node is found.** Discovery uses broadcast: some managed networks block it. Use **Use manual IP**,
 or connect the Mac directly to the node.
-
-**Pro DJ Link sees no console.** Mac and consoles must be on the same network (a switch is enough).
-Close other apps that use Pro DJ Link ports, such as Beat Link Trigger or rekordbox's Link features;
-RAYS reports a port conflict. Only builds made from source without the Beat Link helper lack Pro DJ Link.
 
 **The lights are a beat late or early.** Press **R** on the downbeat. If they are consistently late,
 check the latency compensation of your DJ software's Link settings.

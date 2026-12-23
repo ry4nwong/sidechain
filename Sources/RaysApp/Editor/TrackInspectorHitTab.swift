@@ -1,7 +1,7 @@
 import SwiftUI
 import RaysCore
 
-// MARK: - Hit tab ("Colpo")
+// MARK: - Hit tab
 
 struct HitTab: View {
     let session: SceneEditorSession

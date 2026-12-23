@@ -31,22 +31,6 @@ final class LinkBridgeTests: XCTestCase {
         XCTAssertEqual(ls_link_capture(link, 4).tempo, 999, accuracy: 0.0001, "tempo clamped to Link range")
     }
 
-    /// External-clock bridging aligns phase; the session is isolated from live peers.
-    func testFollowBeatAlignsTempoAndPhase() throws {
-        let link = try XCTUnwrap(ls_link_create(120))
-        defer { ls_link_destroy(link) }
-        let before = ProcessInfo.processInfo.systemUptime
-        ls_link_follow_beat(link, 128, 2)
-        let state = ls_link_capture(link, 4)
-        // The phase keeps moving between the two calls: allow for the time actually elapsed
-        // (monotonic clock), so a busy test runner can't turn scheduling delay into a failure.
-        let elapsedBeats = (ProcessInfo.processInfo.systemUptime - before) * 128 / 60
-        XCTAssertEqual(state.tempo, 128, accuracy: 0.0001)
-        XCTAssertEqual(state.phase, 2, accuracy: 0.05 + elapsedBeats)
-        ls_link_follow_beat(link, 128, 7)  // invalid beat-in-bar is ignored
-        XCTAssertEqual(ls_link_capture(link, 4).tempo, 128, accuracy: 0.0001)
-    }
-
     /// A beat heard a moment ago (or due in a moment) is pinned to its own time, not to "now".
     /// Not enabled, so the session is isolated from live peers.
     func testFollowBeatAtPinsTheBeatToItsHostTime() throws {
@@ -110,7 +94,7 @@ final class LinkBridgeTests: XCTestCase {
         defer { ls_link_destroy(link) }
         XCTAssertEqual(ls_link_capture(link, 4).tempo, 120, accuracy: 0.001)
         ls_link_set_tempo(link, .nan)
-        ls_link_follow_beat(link, .infinity, 1)
+        ls_link_follow_beat_at(link, .infinity, 1, ls_link_capture(link, 4).hostTimeMicros)
         XCTAssertEqual(ls_link_capture(link, 4).tempo, 120, accuracy: 0.001)
         XCTAssertTrue(ls_link_capture(link, 4).phase.isFinite)
     }

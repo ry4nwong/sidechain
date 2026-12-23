@@ -1,7 +1,7 @@
 import SwiftUI
 import RaysCore
 
-// MARK: - Timing tab ("Tempo")
+// MARK: - Timing tab
 
 struct TimingTab: View {
     let session: SceneEditorSession

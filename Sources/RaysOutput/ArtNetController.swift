@@ -168,12 +168,11 @@ public enum NetworkDiagnosis {
         if enttec.isEmpty, pollCount >= 2 {
             if interfaces.contains(where: { $0.address.isLinkLocal }) {
                 out.append(
-                    """
-                    Una porta del Mac ha un indirizzo auto-assegnato 169.254.x.x: probabilmente è un cavo diretto senza DHCP. \
-                    In questo caso l'ODE MK3 usa l'indirizzo di riserva 192.168.0.10/24, che è in un'altra rete: \
-                    senza configurare un indirizzo a mano non possono parlarsi. Soluzione consigliata: collegare ODE MK3 \
-                    e Mac allo stesso router con DHCP (la connessione Internet resta invariata).
-                    """)
+                    String(
+                        localized:
+                            "A port of the Mac has a self-assigned address 169.254.x.x: probably a direct cable without DHCP. The ODE MK3 then uses its fallback address 192.168.0.10/24, which is on another network: they cannot talk until an address is set by hand. Best fix: connect the ODE MK3 and the Mac to the same router with DHCP (your Internet connection stays as it is)."
+                    )
+                )
             }
             if interfaces.contains(where: { $0.contains(odeFallbackIP) }), manualIP == nil {
                 out.append(

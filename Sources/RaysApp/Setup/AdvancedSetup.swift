@@ -17,8 +17,6 @@ struct AdvancedSetup: View {
     var body: some View {
         let t = live.snapshot.tempo
         SetupSections {
-            LanguageSetup()
-            SectionRule()
             SetupSection {
                 SectionLabel("Ableton Link")
             } content: {
@@ -47,7 +45,7 @@ struct AdvancedSetup: View {
                     Text(
                         String(
                             localized:
-                                "The session tempo changes only with TAP, + or − (or by following the XDJ, if chosen). With other peers connected the change applies to everyone."
+                                "The session tempo changes only with TAP, + or − (or by following the music, with Listen or rekordbox). With other peers connected the change applies to everyone."
                         )
                     )
                 }
@@ -80,7 +78,7 @@ struct AdvancedSetup: View {
                     Text(
                         String(
                             localized:
-                                "RAYS is open source under the MIT license: github.com/gasparoff/rays. The app includes the Ableton Link SDK (© Ableton AG, GNU GPL v2 or later) and standalone ASIO (Boost Software License 1.0), so the app as a whole is distributed under the GPL v2 or later, with its complete source at the address above. Pro DJ Link runs Beat Link (Deep Symmetry, Eclipse Public License 2.0) as a separate process. The license texts are in the app's Resources/Licenses folder."
+                                "RAYS is open source under the MIT license: github.com/gasparoff/rays. The app includes the Ableton Link SDK (© Ableton AG, GNU GPL v2 or later) and standalone ASIO (Boost Software License 1.0), so the app as a whole is distributed under the GPL v2 or later, with its complete source at the address above. The license texts are in the app's Resources/Licenses folder."
                         )
                     )
                     .font(note).foregroundStyle(Theme.secondary).fixedSize(horizontal: false, vertical: true)
@@ -91,38 +89,5 @@ struct AdvancedSetup: View {
                 Text("Data saved in \(String(describing: model.store.directory.path))").font(note).foregroundStyle(Theme.tertiary)
             }
         }
-    }
-}
-
-struct MIDIClockStatus: View {
-    @EnvironmentObject private var model: AppModel
-
-    var body: some View {
-        MIDIClockStatusBody(clock: model.midiClock)
-    }
-}
-
-private struct MIDIClockStatusBody: View {
-    @ObservedObject var clock: MIDIClockListener
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: Theme.Space.row) {
-            Text(statusText).font(.system(size: 12)).foregroundStyle(clock.isLive ? Theme.good : Theme.secondary)
-            MoreInfo {
-                Text(
-                    String(
-                        localized:
-                            "RAYS listens to MIDI Clock (24 pulses per beat, Start/Stop) on every MIDI input and passes it to Ableton Link, as it does with the console. The first beat after Start is the one of the bar. Experimental."
-                    )
-                )
-            }
-        }
-    }
-
-    private var statusText: String {
-        if let e = clock.error { return e }
-        if clock.isLive, let bpm = clock.lastBPM { return String(format: "MIDI Clock · %.1f BPM", bpm) }
-        if clock.sourceNames.isEmpty { return String(localized: "No MIDI inputs") }
-        return String(localized: "Waiting for Start + clock · inputs: \(String(describing: clock.sourceNames.joined(separator: ", ")))")
     }
 }

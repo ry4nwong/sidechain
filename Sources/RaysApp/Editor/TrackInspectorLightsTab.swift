@@ -1,7 +1,7 @@
 import SwiftUI
 import RaysCore
 
-// MARK: - Lights tab ("Luci")
+// MARK: - Lights tab
 
 struct LightsTab: View {
     let session: SceneEditorSession

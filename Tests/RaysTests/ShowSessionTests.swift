@@ -1,7 +1,6 @@
 import XCTest
 @testable import RaysOutput
 @testable import RaysCore
-@testable import RaysControl
 @testable import RaysEngine
 
 /// Records what `ShowSession` asks of the engine.
@@ -32,7 +31,6 @@ final class RecordingShowEngine: ShowEngine {
     func setShowSettings(_ show: ShowSettings) { calls.append("show") }
     func setWhiteLevel(_ v: Double) { calls.append("white \(v)") }
     func setAccentLevel(_ v: Double) { calls.append("accentLevel \(v)") }
-    func setAccent(_ on: Bool) { calls.append("accent \(on)") }
     func setBlackout(_ on: Bool) { calls.append("blackout \(on)") }
     func setOutputRequested(_ on: Bool) { calls.append("output \(on)") }
     func setStartStopSync(_ on: Bool) { calls.append("startStopSync \(on)") }
@@ -60,7 +58,6 @@ final class FakeShowStore: ShowStateStore {
     var fails = false
     var preferences: [Preferences] = []
     var shows: [ShowSettings] = []
-    var maps: [MIDIMap] = []
 
     func savePreferences(_ prefs: Preferences) throws {
         if fails { throw DiskFullError() }
@@ -69,10 +66,6 @@ final class FakeShowStore: ShowStateStore {
     func saveShowSettings(_ show: ShowSettings) throws {
         if fails { throw DiskFullError() }
         shows.append(show)
-    }
-    func saveMIDIMap(_ map: MIDIMap) throws {
-        if fails { throw DiskFullError() }
-        maps.append(map)
     }
 
     var lasers: [LaserSettings] = []
@@ -136,7 +129,6 @@ final class ShowSessionTests: XCTestCase {
     private var store = FakeShowStore()
     private var presets = FakePresetStore()
     private var scheduler = ManualSaveScheduler()
-    private var takeovers: [ControlAction?] = []
 
     private func makeDefaults(bank: String? = "house") -> UserDefaults {
         let name = "ShowSessionTests.\(UUID().uuidString)"
@@ -149,11 +141,9 @@ final class ShowSessionTests: XCTestCase {
     private func makeSession(
         defaults: UserDefaults? = nil, prefs: Preferences = Preferences(), show: ShowSettings = ShowSettings()
     ) -> ShowSession {
-        let session = ShowSession(
+        ShowSession(
             engine: engine, store: store, presets: presets, defaults: defaults ?? makeDefaults(),
             saveScheduler: scheduler, preferences: prefs, showSettings: show)
-        session.onResetTakeover = { [weak self] in self?.takeovers.append($0) }
-        return session
     }
 
     private func playing(_ scene: SceneID = .ambra, look: CustomScene? = nil) -> EngineSnapshot {
@@ -178,16 +168,16 @@ final class ShowSessionTests: XCTestCase {
         XCTAssertEqual(AppNotificationName.sceneEditorCommitNumbers, "LightSystem.sceneEditor.commitNumbers")
     }
 
-    // MARK: MIDI commands
+    // MARK: Levels and show controls
 
-    func testContinuousMIDICommandsSetValuesWithoutResettingTakeover() {
+    func testLevelsSetTheirValuesAndReachTheEngine() {
         let session = makeSession()
-        session.perform(.master(0.7))
-        session.perform(.energy(0.4))
-        session.perform(.level(.left, 0.3))
-        session.perform(.level(.center, 0.2))
-        session.perform(.level(.right, 0.1))
-        session.perform(.accentLevel(0.6))
+        session.setMaster(0.7)
+        session.setEnergy(0.4)
+        session.setLevel(group: .left, 0.3)
+        session.setLevel(.center, 0.2)
+        session.setLevel(group: .right, 0.1)
+        session.setAccentLevel(0.6)
         XCTAssertEqual(session.prefs.master, 0.7)
         XCTAssertEqual(session.prefs.energy, 0.4)
         XCTAssertEqual(session.showSettings.levelLeft, 0.3)
@@ -196,88 +186,29 @@ final class ShowSessionTests: XCTestCase {
         XCTAssertEqual(session.showSettings.accentLevel, 0.6)
         XCTAssertEqual(
             engine.calls, ["master 0.7", "energy 0.4", "level left 0.3", "level center 0.2", "level right 0.1", "accentLevel 0.6"])
-        XCTAssertTrue(takeovers.isEmpty, "a fader moved by MIDI must stay picked up")
     }
 
-    func testOnScreenChangesResetTheMatchingTakeover() {
+    func testTheShowControlsReachTheirActions() {
         let session = makeSession()
-        session.setMaster(0.5)
-        session.setEnergy(0.5)
-        session.setLevel(.left, 0.5)
-        session.setLevel(.center, 0.5)
-        session.setLevel(.right, 0.5)
-        session.setAccentLevel(0.5)
-        XCTAssertEqual(takeovers, [.master, .energy, .levelLeft, .levelCenter, .levelRight, .accentLevel])
-    }
-
-    func testDiscreteMIDICommandsReachTheirActions() {
-        let session = makeSession()
-        var firstBeats = 0
-        var bankChanges = 0
-        session.onSceneFirstBeat = { firstBeats += 1 }
-        session.onSceneBankChanged = { bankChanges += 1 }
-
-        session.perform(.accent(true))
-        session.perform(.rate(.two))
-        session.perform(.stop)
-        session.perform(.sceneFirstBeat)
-        session.perform(.bank(.club))
-        session.perform(.cancelPending)
-        XCTAssertEqual(engine.calls, ["accent true", "subdivision two immediate=false", "stop", "cancelPending"])
+        session.setSubdivision(.two)
+        session.stopShow()
+        session.setSceneBank(.club)
+        session.cancelPendingLaunch()
+        XCTAssertEqual(engine.calls, ["subdivision two immediate=false", "stop", "cancelPending"])
         XCTAssertEqual(session.prefs.subdivision, .two)
-        XCTAssertEqual(firstBeats, 1)
-        XCTAssertEqual(bankChanges, 1)
         XCTAssertEqual(session.sceneBank, .club)
 
         engine.calls = []
-        session.perform(.scene(.pulse))
+        session.selectScene(.pulse)
         XCTAssertEqual(session.prefs.scene, .aurora, "slot 3 of the EDM bank plays the pad that stands in for it: Build")
         XCTAssertEqual(session.activeCustomSceneID, ClubSceneBank.scene(for: .aurora).id, "the EDM pad plays its factory look")
 
         engine.calls = []
-        session.perform(.toggleBlackout)
-        session.perform(.toggleOutput)
+        session.toggleBlackout()
+        session.toggleOutput()
         XCTAssertEqual(engine.calls, ["blackout true", "output true"])
         XCTAssertTrue(session.prefs.blackout)
         XCTAssertTrue(session.prefs.outputEnabled)
-    }
-
-    func testOpenEditorIgnoresPerformanceNavigationButKeepsLevels() {
-        let session = makeSession()
-        var firstBeats = 0
-        session.onSceneFirstBeat = { firstBeats += 1 }
-        session.beginEditing()
-        engine.calls = []
-        for command: MIDICommand in [.scene(.pulse), .bank(.club), .sceneFirstBeat, .cancelPending, .buildHold(true)] {
-            session.perform(command)
-        }
-        XCTAssertTrue(engine.calls.isEmpty)
-        XCTAssertEqual(session.sceneBank, .house)
-        XCTAssertEqual(session.prefs.scene, .ambra)
-        XCTAssertEqual(firstBeats, 0)
-
-        session.perform(.master(0.9))
-        session.perform(.stop)
-        XCTAssertEqual(engine.calls, ["master 0.9", "stop"])
-    }
-
-    func testControlValueReportsTheOnScreenValues() {
-        var prefs = Preferences()
-        prefs.master = 0.3
-        prefs.energy = 0.6
-        var show = ShowSettings()
-        show.levelLeft = 0.1
-        show.levelCenter = 0.2
-        show.levelRight = 0.4
-        show.accentLevel = 0.8
-        let session = makeSession(prefs: prefs, show: show)
-        XCTAssertEqual(session.controlValue(.master), 0.3)
-        XCTAssertEqual(session.controlValue(.energy), 0.6)
-        XCTAssertEqual(session.controlValue(.levelLeft), 0.1)
-        XCTAssertEqual(session.controlValue(.levelCenter), 0.2)
-        XCTAssertEqual(session.controlValue(.levelRight), 0.4)
-        XCTAssertEqual(session.controlValue(.accentLevel), 0.8)
-        XCTAssertEqual(session.controlValue(.scene1), 0)
     }
 
     // MARK: Banks and pads
@@ -307,7 +238,6 @@ final class ShowSessionTests: XCTestCase {
         XCTAssertEqual(session.prefs.energy, 0.9)
         XCTAssertEqual(defaults.string(forKey: DefaultsKey.customScene), edit.id.uuidString)
         XCTAssertEqual(engine.calls.first, "scene ambra look=Club edit immediate=false")
-        XCTAssertEqual(takeovers, [nil], "a new look resets every fader's takeover")
 
         session.setSceneBank(.house)
         XCTAssertNil(session.presetLook(.pulse))
@@ -697,7 +627,6 @@ final class ShowSessionTests: XCTestCase {
         XCTAssertEqual(store.preferences.last?.subdivision, .two)
         XCTAssertEqual(store.shows.last?.levelRight, 0.6)
 
-        takeovers = []
         engine.calls = []
         XCTAssertTrue(session.cancelEditing())
         XCTAssertFalse(session.isEditing)
@@ -708,7 +637,6 @@ final class ShowSessionTests: XCTestCase {
         XCTAssertEqual(session.activeCustomSceneID, running.id)
         XCTAssertEqual(session.previewedCustom, running.sanitized)
         XCTAssertEqual(engine.calls, ["finishPreview restore=true"])
-        XCTAssertEqual(takeovers, [nil])
         XCTAssertFalse(session.cancelEditing())
     }
 
@@ -782,15 +710,11 @@ final class ShowSessionTests: XCTestCase {
         XCTAssertEqual(engine.calls.last, "blackout true")
     }
 
-    func testBeatSourceAndDeckChangesAreSaved() {
+    func testBeatSourceChangesAreSaved() {
         let session = makeSession()
-        session.updatePreferences {
-            $0.beatSource = .midiClock
-            $0.xdjDeck = 2
-        }
+        session.updatePreferences { $0.beatSource = .rekordbox }
         scheduler.fire()
-        XCTAssertEqual(store.preferences.last?.beatSource, .midiClock)
-        XCTAssertEqual(store.preferences.last?.xdjDeck, 2)
+        XCTAssertEqual(store.preferences.last?.beatSource, .rekordbox)
     }
 
     func testSaveFailuresAreShownNotSwallowed() {
@@ -799,14 +723,13 @@ final class ShowSessionTests: XCTestCase {
         session.onChange = { changes += 1 }
         store.fails = true
         session.savePreferencesNow()
-        session.saveMIDIMap(MIDIMap())
-        XCTAssertEqual(session.storageErrors, ["Could not save preferences: disk full", "Could not save the MIDI map: disk full"])
-        XCTAssertEqual(changes, 2)
+        XCTAssertEqual(session.storageErrors, ["Could not save preferences: disk full"])
+        XCTAssertEqual(changes, 1)
 
         store.fails = false
-        session.saveMIDIMap(MIDIMap())
-        XCTAssertEqual(store.maps.count, 1)
-        XCTAssertEqual(session.storageErrors.count, 2)
+        session.savePreferencesNow()
+        XCTAssertEqual(store.preferences.count, 1)
+        XCTAssertEqual(session.storageErrors.count, 1, "an error stays shown after a save that worked")
     }
 
     func testUnwritableConfigDirectoryIsReported() throws {
@@ -819,10 +742,8 @@ final class ShowSessionTests: XCTestCase {
             engine: engine, store: config, presets: presets, defaults: defaults, saveScheduler: scheduler,
             preferences: Preferences(), showSettings: ShowSettings())
         session.savePreferencesNow()
-        session.saveMIDIMap(MIDIMap())
-        XCTAssertEqual(session.storageErrors.count, 2)
+        XCTAssertEqual(session.storageErrors.count, 1)
         XCTAssertTrue(session.storageErrors[0].hasPrefix("Could not save preferences: "))
-        XCTAssertTrue(session.storageErrors[1].hasPrefix("Could not save the MIDI map: "))
 
         let message = ShowSession.applyAutomaticSetupIfNeeded(Preferences(), defaults: defaults, store: config)
         XCTAssertEqual(message?.hasPrefix("Could not save preferences: "), true)
@@ -838,7 +759,6 @@ final class ShowSessionTests: XCTestCase {
         XCTAssertTrue(defaults.bool(forKey: DefaultsKey.automaticSetup))
         XCTAssertEqual(store.preferences, [fresh])
         XCTAssertEqual(store.preferences.first?.beatSource, .audio)
-        XCTAssertEqual(store.preferences.first?.xdjDeck, 0)
 
         var later = fresh
         later.beatSource = .link
@@ -849,15 +769,15 @@ final class ShowSessionTests: XCTestCase {
     /// Preferences that were saved before (a folder copied to another Mac) keep their beat source:
     /// the first launch there chooses nothing over them.
     func testAutomaticSetupKeepsASavedBeatSource() {
-        for source in [BeatSource.auto, .link, .xdj, .midiClock, .audio, .rekordbox] {
+        for source in [BeatSource.link, .audio, .rekordbox] {
             let defaults = makeDefaults()
             var saved = Preferences()
             saved.beatSource = source
-            saved.xdjDeck = 2
+            saved.master = 0.6
             XCTAssertNil(ShowSession.applyAutomaticSetupIfNeeded(saved, defaults: defaults, store: store))
             XCTAssertEqual(store.preferences.last, saved)
             XCTAssertEqual(store.preferences.last?.beatSource, source)
-            XCTAssertEqual(store.preferences.last?.xdjDeck, 2)
+            XCTAssertEqual(store.preferences.last?.master, 0.6)
         }
     }
 
@@ -1020,12 +940,12 @@ final class ShowSessionTests: XCTestCase {
         engine.calls = []
         session.setOutput(session.prefs.output)
         XCTAssertTrue(engine.calls.isEmpty, "unchanged settings do nothing")
-        var sacn = session.prefs.output
-        sacn.driverID = SACNDriver.driverID
-        session.setOutput(sacn)
-        XCTAssertEqual(session.prefs.output.driverID, SACNDriver.driverID)
-        XCTAssertNotNil(session.prefs.output.sacn.cid, "sACN gets a stable source id")
-        XCTAssertEqual(engine.calls, ["driver \(SACNDriver.driverID)"], "node selection belongs to Art-Net only")
+        var cable = session.prefs.output
+        cable.driverID = OpenDMXDriver.driverID
+        session.setOutput(cable)
+        XCTAssertEqual(session.prefs.output.driverID, OpenDMXDriver.driverID)
+        XCTAssertEqual(session.prefs.output, cable, "the settings are kept as they were handed in")
+        XCTAssertEqual(engine.calls, ["driver \(OpenDMXDriver.driverID)"], "node selection belongs to Art-Net only")
 
         session.rememberAutoSelectedNode("node-3")
         XCTAssertEqual(session.prefs.preferredNodeIdentity, "node-3")

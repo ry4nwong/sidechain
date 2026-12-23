@@ -38,14 +38,6 @@ final class LinkTempoSource: TempoSource, @unchecked Sendable {
         if let link { ls_link_set_tempo(link, clamped) } else { fallback.setTempo(clamped) }
     }
 
-    /// Feeds one validated console-master beat into the real Link session (`beatInBar` 1...4).
-    func followBeat(bpm: Double, beatInBar: Int) {
-        lock.lock(); defer { lock.unlock() }
-        guard let link, bpm.isFinite, (20...400).contains(bpm), (1...4).contains(beatInBar) else { return }
-        lastExternalBeat = ProcessInfo.processInfo.systemUptime
-        ls_link_follow_beat(link, TempoRange.clamp(bpm), Int32(beatInBar - 1))
-    }
-
     /// Feeds one beat that fell (or will fall) at `time` into the Link session: "Listen" hears a
     /// beat a few tens of milliseconds after it played, and the user's offset can put it later.
     ///

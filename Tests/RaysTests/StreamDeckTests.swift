@@ -236,7 +236,7 @@ final class StreamDeckTests: XCTestCase {
     }
 
     /// A deck unplugged with a hold key down must not leave Flash on, and must not turn the lost
-    /// release of Build into a Drop: the show stops instead, as it does for a MIDI controller.
+    /// release of Build into a Drop: the show stops instead.
     func testLosingTheDeckWithHoldKeysDownEndsThemSafely() throws {
         var held = [Bool](repeating: false, count: 15)
         XCTAssertEqual(StreamDeckLayout.actionsWhenLost(held: held), [])
@@ -247,7 +247,7 @@ final class StreamDeckTests: XCTestCase {
         XCTAssertEqual(StreamDeckLayout.actionsWhenLost(held: held), [.flash(false), .stop])
     }
 
-    /// Same rule as MIDI controllers: behind an open scene editor nothing may replace the preview.
+    /// Behind an open scene editor nothing may replace the preview.
     func testActionsBlockedWhileTheSceneEditorIsOpen() {
         let blocked: [StreamDeckAction] = [.pad(0), .pad(5), .nextBank, .firstBeat, .playPause, .buildDrop(true)]
         for action in blocked { XCTAssertTrue(action.blockedWhileEditing, "\(action)") }
@@ -558,7 +558,7 @@ final class StreamDeckPreferencesTests: XCTestCase {
         let data = try JSONEncoder().encode(p)
         let keys = Set(try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any]).keys)
         let expected: Set<String> = [
-            "scene", "master", "energy", "subdivision", "startStopSync", "beatSource", "xdjDeck", "outputEnabled", "blackout",
+            "scene", "master", "energy", "subdivision", "startStopSync", "beatSource", "outputEnabled", "blackout",
             "output", "audioDeviceUID", "audioChannel", "audioOffsetMs", "audioEnergyAmount",
         ]
         XCTAssertEqual(keys, expected, "untouched Stream Deck settings are not written")

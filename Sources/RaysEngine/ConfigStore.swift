@@ -10,59 +10,67 @@ import RaysControl
 /// driver they name, Art-Net included: the id is always written. Preferences without a driver id
 /// (no `output` key, written before drivers could be chosen) get the starting driver as well.
 /// `OutputDriverRegistry.defaultDriverID` is something else: the driver built for an id nobody knows.
+///
+/// Files saved by older builds may name the sACN or the ENTTEC DMX USB Pro driver, which no longer
+/// exist (`removedDriverIDs`): either loads as the starting driver, with the lights switched off
+/// (`Preferences.outputEnabled`), since they were switched on for another output. Their settings
+/// (the `sacn` and `dmxUSBPro` keys, which every older build wrote) are ignored and not written back.
 public struct OutputSettings: Codable, Equatable, Sendable {
     /// The driver of a fresh install: the USB-to-DMX cable (FTDI) this fork is used with.
     public static let startingDriverID = OpenDMXDriver.driverID
+    /// Drivers older builds offered: a saved choice of one of them becomes the starting driver.
+    public static let removedDriverIDs: Set<String> = ["sacn", "dmxusbpro"]
 
     public var driverID = OutputSettings.startingDriverID
-    public var sacn = SACNDriver.Configuration()
-    public var dmxUSBPro = DMXUSBProDriver.Configuration()
-    /// Open DMX cable (FTDI). Only written to the file once it differs from the defaults, so
-    /// settings that never used the cable keep the keys they had.
+    /// Open DMX cable (FTDI). Only written to the file once it differs from the defaults.
     public var openDMX = OpenDMXDriver.Configuration()
 
     public init() {}
 
-    enum CodingKeys: String, CodingKey { case driverID, sacn, dmxUSBPro, openDMX }
+    /// Only the driver a saved `output` names, as it was written.
+    struct SavedDriver: Decodable {
+        var driverID: String?
+    }
+
+    /// The saved `output` names a driver that no longer exists (and so loads as another one).
+    static func namesRemovedDriver(_ saved: SavedDriver?) -> Bool {
+        saved?.driverID.map(removedDriverIDs.contains) ?? false
+    }
+
+    enum CodingKeys: String, CodingKey { case driverID, openDMX }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         let d = OutputSettings()
-        driverID = (try? c.decodeIfPresent(String.self, forKey: .driverID)) ?? d.driverID
-        sacn = (try? c.decodeIfPresent(SACNDriver.Configuration.self, forKey: .sacn)) ?? d.sacn
-        dmxUSBPro = (try? c.decodeIfPresent(DMXUSBProDriver.Configuration.self, forKey: .dmxUSBPro)) ?? d.dmxUSBPro
+        let saved = (try? c.decodeIfPresent(String.self, forKey: .driverID)) ?? d.driverID
+        driverID = Self.removedDriverIDs.contains(saved) ? d.driverID : saved
         openDMX = (try? c.decodeIfPresent(OpenDMXDriver.Configuration.self, forKey: .openDMX)) ?? d.openDMX
     }
 
     public func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: CodingKeys.self)
         try c.encode(driverID, forKey: .driverID)
-        try c.encode(sacn, forKey: .sacn)
-        try c.encode(dmxUSBPro, forKey: .dmxUSBPro)
         if openDMX != OpenDMXDriver.Configuration() { try c.encode(openDMX, forKey: .openDMX) }
     }
 
     /// Registry with every driver the app offers, configured from these settings.
     public var registry: OutputDriverRegistry {
         var r = OutputDriverRegistry.builtIn
-        let sacn = self.sacn, usb = self.dmxUSBPro, cable = self.openDMX
-        r.register(.init(id: SACNDriver.driverID, name: "sACN (E1.31)") { SACNDriver(transport: $0, interfaces: $1, configuration: sacn) })
-        r.register(.init(id: DMXUSBProDriver.driverID, name: "ENTTEC DMX USB Pro") { _, _ in DMXUSBProDriver(configuration: usb) })
+        let cable = self.openDMX
         r.register(.init(id: OpenDMXDriver.driverID, name: "Open DMX cable (FTDI)") { _, _ in OpenDMXDriver(configuration: cable) })
         return r
     }
 }
 
-/// Ableton Link is always active. Auto/xdj adds the bundled Beat Link master follower;
-/// midiClock follows MIDI beat clock from any MIDI input (off unless chosen);
+/// Ableton Link is always active: `link` follows the Link session and nothing else;
 /// audio ("Listen") follows the music this Mac plays to an audio output: the beat source of a
 /// fresh install (`Preferences.beatSource`), and what a missing or unknown saved value becomes;
 /// rekordbox: the tempo, the beat and the part of the track come from rekordbox running on this Mac.
+///
+/// Files saved by older builds may name a source that no longer exists ("auto" and "xdj", which
+/// followed a Pro DJ Link console, and "midiClock"): like every unknown value, it loads as Listen.
 public enum BeatSource: String, Codable, CaseIterable, Sendable {
-    case auto, link, xdj, midiClock, audio, rekordbox
-
-    /// Sources that run the Pro DJ Link (Beat Link) listener.
-    public var usesProDJLink: Bool { self == .auto || self == .xdj }
+    case link, audio, rekordbox
 }
 
 /// User preferences. Persist the user's output intent, never transient connection/diagnostic state.
@@ -76,9 +84,8 @@ public struct Preferences: Codable, Equatable, Sendable {
     public var manualIP: String?
     public var startStopSync = false
     /// Fresh installs listen to the music (rekordbox with a controller sends no tempo). A saved
-    /// source is kept, "auto" included: the value is always written.
+    /// source is kept: the value is always written.
     public var beatSource: BeatSource = .audio
-    public var xdjDeck = 0
     /// Restore output after discovery on launch. Old preferences remain preview-only until enabled.
     public var outputEnabled = false
     public var blackout = false
@@ -197,9 +204,10 @@ public struct Preferences: Codable, Equatable, Sendable {
     public init() {}
 
     /// Listed by hand because the `stored…` values are saved under the names of their public
-    /// properties. A value without a case here would be neither saved nor loaded.
+    /// properties. A value without a case here would be neither saved nor loaded: `xdjDeck`, which
+    /// older builds wrote for the Pro DJ Link source, is one of those on purpose.
     enum CodingKeys: String, CodingKey {
-        case scene, master, energy, subdivision, preferredNodeIdentity, manualIP, startStopSync, beatSource, xdjDeck
+        case scene, master, energy, subdivision, preferredNodeIdentity, manualIP, startStopSync, beatSource
         case outputEnabled, blackout, output, audioDeviceUID
         case storedAudioChannel = "audioChannel"
         case storedAudioOffsetMs = "audioOffsetMs"
@@ -226,11 +234,15 @@ public struct Preferences: Codable, Equatable, Sendable {
         manualIP = try? c.decodeIfPresent(String.self, forKey: .manualIP)
         startStopSync = (try? c.decodeIfPresent(Bool.self, forKey: .startStopSync)) ?? d.startStopSync
         beatSource = (try? c.decodeIfPresent(BeatSource.self, forKey: .beatSource)) ?? d.beatSource
-        let deck = (try? c.decodeIfPresent(Int.self, forKey: .xdjDeck)) ?? d.xdjDeck
-        xdjDeck = (0...4).contains(deck) ? deck : d.xdjDeck
         outputEnabled = (try? c.decodeIfPresent(Bool.self, forKey: .outputEnabled)) ?? d.outputEnabled
         blackout = (try? c.decodeIfPresent(Bool.self, forKey: .blackout)) ?? d.blackout
         output = (try? c.decodeIfPresent(OutputSettings.self, forKey: .output)) ?? d.output
+        // A file that named a removed driver now names another one (the Open DMX cable). The lights
+        // were switched on for the old driver, not for this one: they stay off until the user
+        // turns them on, so nothing is sent down a cable nobody chose.
+        if OutputSettings.namesRemovedDriver(try? c.decodeIfPresent(OutputSettings.SavedDriver.self, forKey: .output)) {
+            outputEnabled = false
+        }
         let device = try? c.decodeIfPresent(String.self, forKey: .audioDeviceUID)
         audioDeviceUID = device?.isEmpty == false ? device : nil
         audioChannel = (try? c.decodeIfPresent(Int.self, forKey: .storedAudioChannel)) ?? d.audioChannel
@@ -292,25 +304,9 @@ public struct ConfigStore: Sendable {
     public var patchURL: URL { directory.appendingPathComponent("patch.json") }
     public var preferencesURL: URL { directory.appendingPathComponent("preferences.json") }
     public var profilesDirectory: URL { directory.appendingPathComponent("Profiles", isDirectory: true) }
-    public var controllersDirectory: URL { directory.appendingPathComponent("Controllers", isDirectory: true) }
-    public var midiURL: URL { directory.appendingPathComponent("midi.json") }
 
     /// False on a fresh machine: `launchPatch(library:)` then saves the starting rig, unconfirmed.
     public var hasSavedPatch: Bool { FileManager.default.fileExists(atPath: patchURL.path) }
-
-    public func loadMIDIMap() -> MIDIMap {
-        var issue: String?
-        return loadMIDIMap(issue: &issue)
-    }
-
-    /// Like `loadMIDIMap()`, but a `midi.json` that exists and cannot be decoded is first copied aside
-    /// (see `preserveUnreadable(_:)`), so the next save cannot silently destroy the learned mappings.
-    /// `issue` receives a user-facing message in that case.
-    public func loadMIDIMap(issue: inout String?) -> MIDIMap {
-        decodeKeepingUnreadable(MIDIMap.self, from: midiURL, issue: &issue) ?? MIDIMap()
-    }
-
-    public func saveMIDIMap(_ map: MIDIMap) throws { try write(map, to: midiURL) }
 
     public func loadPatch() throws -> Patch {
         guard FileManager.default.fileExists(atPath: patchURL.path) else { return .empty }

@@ -56,14 +56,14 @@ final class EngineConcurrencyTests: XCTestCase {
     func testRegistriesCanBeHandedToAnotherQueue() {
         let outputs = OutputDriverRegistry.builtIn
         var tempos = TempoSourceRegistry.builtIn
-        tempos.register(MIDIClockTempoSource.descriptor)
+        tempos.register(.init(id: "second-clock", name: "Second clock") { LocalTempoClock(bpm: $0) })
         let built = Locked<[String]>([])
         let queue = DispatchQueue(label: "test.registries")
         queue.sync {
             let driver = outputs.make(transport: FakeTransport(), interfaces: { [] })
-            let source = tempos.make(id: MIDIClockTempoSource.sourceID, bpm: 100)
+            let source = tempos.make(id: "second-clock", bpm: 100)
             built.withValue { $0 = [driver.driverID, String(describing: type(of: source))] }
         }
-        XCTAssertEqual(built.current, [ArtNetController.driverID, "MIDIClockTempoSource"])
+        XCTAssertEqual(built.current, [ArtNetController.driverID, "LocalTempoClock"])
     }
 }

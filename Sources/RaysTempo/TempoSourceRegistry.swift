@@ -3,11 +3,12 @@ import Foundation
 /// Builds tempo sources by identifier. Start from `.builtIn` (internal clock) and `register`
 /// sources that live in other modules, such as Ableton Link in the app target.
 ///
-/// Pro DJ Link is not a `TempoSource`: console beats are fed into the Link timeline
-/// (`LinkTempoSource.followBeat`), so the lights, Live and other Link peers share one grid.
+/// A beat source that follows the music (Listen, rekordbox) is not a `TempoSource`: its beats
+/// are fed into the Link timeline (`LinkTempoSource.followBeat`), so the lights, Live and other
+/// Link peers share one grid.
 public struct TempoSourceRegistry: Sendable {
     /// Builds a source starting at the given tempo. `@Sendable`, so descriptors can be shared
-    /// constants (`MIDIClockTempoSource.descriptor`).
+    /// constants (`LinkTempoSource.descriptor` in the app).
     public typealias Factory = @Sendable (_ initialBPM: Double) -> TempoSource
 
     /// A tempo source the registry can build.
@@ -29,7 +30,7 @@ public struct TempoSourceRegistry: Sendable {
     /// Internal free-running clock only.
     public static var builtIn: TempoSourceRegistry {
         var registry = TempoSourceRegistry()
-        registry.register(Descriptor(id: internalClockID, name: "Clock interno") { LocalTempoClock(bpm: $0) })
+        registry.register(Descriptor(id: internalClockID, name: "Internal clock") { LocalTempoClock(bpm: $0) })
         return registry
     }
 

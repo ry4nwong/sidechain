@@ -1,7 +1,7 @@
 {
   "id": "community.generic.par-rgba-4ch",
   "name": "Generic LED PAR RGBA",
-  "manufacturer": "Generico",
+  "manufacturer": "Generic",
   "mode": "4 CH",
   "isGeneric": true,
   "isVerified": false,

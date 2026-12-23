@@ -1,26 +1,7 @@
 import XCTest
 @testable import RaysCore
-@testable import RaysControl
 
 final class PerformanceControlsTests: XCTestCase {
-    private func event(_ kind: MIDIControl.Kind, _ number: UInt8, _ value: UInt8, channel: UInt8 = 14) -> MIDIEvent {
-        MIDIEvent(control: .init(kind, channel: channel, number: number), value: value, isNoteOn: kind == .note && value > 0)
-    }
-    func testK2PresetSoftTakeoverAndRelativeLearn() {
-        var router = MIDIRouter()
-        XCTAssertEqual(router.handle(event(.note, 35, 0), fromK2: true), .none, "Unmatched release must not launch Drop")
-        XCTAssertEqual(router.handle(event(.note, 35, 127), fromK2: true), .command(.buildHold(true)))
-        XCTAssertEqual(router.handle(event(.note, 35, 127), fromK2: true), .none, "Held notes never restart Build")
-        XCTAssertEqual(router.handle(event(.note, 35, 0), fromK2: true), .command(.buildHold(false)))
-        XCTAssertEqual(router.handle(event(.cc, 19, 0), fromK2: true, current: { _ in 0.8 }), .waiting(.master, 0))
-        XCTAssertEqual(router.handle(event(.cc, 19, 127), fromK2: true, current: { _ in 0.8 }), .command(.master(1)), "Crossing takes over")
-        router.resetTakeover(.master)
-        XCTAssertEqual(router.handle(event(.cc, 19, 0), fromK2: true, current: { _ in 0.8 }), .waiting(.master, 0))
-        router.learning = .energy
-        _ = router.handle(event(.cc, 20, 1), fromK2: true)
-        XCTAssertEqual(router.handle(event(.cc, 20, 127), fromK2: true, current: { _ in 0.5 }), .command(.energy(0.49)))
-        XCTAssertEqual(router.handle(event(.cc, 20, 1), fromK2: true, current: { _ in 0.5 }), .command(.energy(0.51)))
-    }
     func testGestureRateOverrideDoesNotChangeTheUsersMovementRate() {
         var sequence = SceneSequencer(scene: .ambra, rate: 0.25)
         sequence.request(.respiro, beat: 32.08, now: 16, gridTrusted: true, rateOverride: 1, forceRestart: true)
@@ -34,7 +15,7 @@ final class PerformanceControlsTests: XCTestCase {
         for (a, b) in zip(actual.center.cob, expected.center.cob) { XCTAssertEqual(a, b, accuracy: 0.00001) }
     }
 
-    func testConsoleDownbeatReleaseDoesNotWaitAFullBar() {
+    func testTrustedGridDownbeatReleaseDoesNotWaitAFullBar() {
         var sequencer = SceneSequencer(scene: .aurora)
         sequencer.request(.respiro, beat: 32.08, now: 16.04, gridTrusted: true)
         XCTAssertNil(sequencer.pendingScene)
@@ -88,5 +69,39 @@ final class PerformanceControlsTests: XCTestCase {
         sequence.advance(beat: 61, bpm: 128, now: 11, gridTrusted: true)
         XCTAssertTrue(sequence.isStopped)
         XCTAssertEqual(sequence.render(beat: 61, energy: 1, now: 11), .black)
+    }
+
+    func testCancelPendingPreservesPlayingLookPhaseAndFades() throws {
+        var current = CustomScene(presetSlot: .pulse, base: .pulse)
+        current.name = "Playing"
+        var queued = current; queued.id = UUID(); queued.presetBank = .club
+        var sequence = SceneSequencer(scene: .pulse)
+        sequence.setLook(SceneLook(current))
+        sequence.advance(beat: 0.2, bpm: 120, now: 0.1, gridTrusted: true)
+        let before = sequence
+        sequence.request(.pulse, look: SceneLook(queued), beat: 0.2, now: 0.1, gridTrusted: true)
+        XCTAssertEqual(sequence.pendingSceneBank, .club)
+        XCTAssertTrue(sequence.cancelPendingScene())
+        XCTAssertNil(sequence.pendingScene)
+        XCTAssertEqual(sequence.look?.source.id, current.id)
+        XCTAssertEqual(sequence.currentSceneBeatAnchor, before.currentSceneBeatAnchor)
+        XCTAssertEqual(sequence.render(beat: 0.3, energy: 0.5, now: 0.15), before.render(beat: 0.3, energy: 0.5, now: 0.15))
+        XCTAssertFalse(sequence.cancelPendingScene())
+        sequence.advance(beat: 8, bpm: 120, now: 4, gridTrusted: true)
+        XCTAssertEqual(sequence.currentSceneLook?.id, current.id)
+        sequence.stop(beat: 8, now: 4, gridTrusted: true)
+        XCTAssertFalse(sequence.cancelPendingScene())
+        XCTAssertTrue(sequence.isStopped)
+        XCTAssertTrue(sequence.isStopFading(beat: 8.2, now: 4.1))
+    }
+
+    func testCancelAfterTheQueuedLaunchHasStartedDoesNotUndoTheLaunch() {
+        var sequence = SceneSequencer(scene: .ambra)
+        sequence.advance(beat: 0.2, bpm: 120, now: 0.1, gridTrusted: true)
+        sequence.request(.chase, beat: 0.2, now: 0.1, gridTrusted: true)
+        sequence.advance(beat: 1.1, bpm: 120, now: 0.55, gridTrusted: true)
+        XCTAssertNil(sequence.pendingScene)
+        XCTAssertFalse(sequence.cancelPendingScene())
+        XCTAssertEqual(sequence.targetScene, .chase)
     }
 }

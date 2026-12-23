@@ -1,17 +1,21 @@
 # Notes for AI coding agents
 
-Humans: read [CONTRIBUTING.md](CONTRIBUTING.md). This file is the same rules, condensed for
-coding agents (Claude Code, Codex, Copilot…) working in this repository.
+This is a personal fork of RAYS for one setup (rekordbox 7.2.18, a laser and an LED rope on an Open DMX
+cable, a Bluetooth light, a Stream Deck). [README.md](README.md) says what it does and what was removed
+from the original project. This file is the rules for coding agents (Claude Code, Codex, Copilot…)
+working in this repository.
 
 ## Build and test
 
 ```sh
-make bootstrap   # once: Ableton Link submodule + Beat Link helper
+make bootstrap   # once: Ableton Link submodule
 make test        # must pass before every commit
 make lint        # swift-format, on files you touched
+make build       # dist/RAYS.app (Scripts/build-app.sh; RAYS_ARCH=x86_64 for an Intel Mac)
 ```
 
-The library modules build and test without hardware. Only `Scripts/build-app.sh` needs the Beat Link helper.
+The library modules build and test without hardware. `LinkBridgeTests` fail when RAYS or another
+Ableton Link app is open on the Mac: rerun the suite with it closed before calling that a failure.
 
 ## Layout
 
@@ -19,18 +23,28 @@ The library modules build and test without hardware. Only `Scripts/build-app.sh`
 |---|---|
 | `Sources/RaysOutput`, `Sources/RaysTempo` | Foundation only. No imports of other RAYS modules. |
 | `Sources/RaysCore` | Foundation + RaysOutput. Pure, deterministic, fully unit-tested. |
-| `Sources/RaysControl`, `Sources/RaysEngine` | No SwiftUI/AppKit/CoreMIDI. |
-| `Sources/RaysApp` | The only place for SwiftUI, AppKit, CoreMIDI, Network UI. |
-| `Profiles/*.json`, `Controllers/*.json` | Data only. Validated by `CommunityProfilesTests` / `CommunityControllersTests`. |
+| `Sources/RaysControl`, `Sources/RaysEngine` | No SwiftUI/AppKit. |
+| `Sources/RaysApp` | The only place for SwiftUI, AppKit, Core Audio, CoreBluetooth, Network UI and the Mach calls that read rekordbox. No test target: put logic in a library module and test it there. |
+| `Profiles/*.json` | Data only. Validated by `CommunityProfilesTests`. |
 | `Vendor/link` | Ableton Link submodule. Never edit. |
+| `docs/plans/` | Working notes. Untracked: never commit anything in it. |
 
 ## Hard rules
 
 - No behavior change without a test in `Tests/`.
-- Saved user files (patch, scenes, MIDI map, preferences) must keep decoding: add a compatibility test with an old JSON sample when you touch a `Codable` type.
+- Saved user files (patch, scenes, laser looks and names, preferences) must keep decoding: add a compatibility test with an old JSON sample when you touch a `Codable` type. A removed option must load as a sensible default, never as an error.
+- The name, manufacturer, mode and notes of a shipped fixture profile are hashed into the patch fingerprint: changing them un-confirms the user's light list and leaves the lights dark (see `FixtureProfile.fingerprinted`, `FingerprintRegressionTests`). Put new facts about a fixture where the fingerprint does not look (a profile's `laser` and `visual` maps).
 - Never enable fixture strobe, macro, program or sound-to-light channels by default. Blackout always wins.
 - The 30 Hz engine path must not block, allocate needlessly or touch UI.
-- Library modules build with strict concurrency; CI fails on any warning from them. No blanket `@unchecked Sendable` or `nonisolated(unsafe)`: document the owning queue or lock.
-- English for identifiers, comments, docs. User-facing strings are localizable.
-- Never commit build products, `Research/`, `Vendor/BeatLinkHelper/`, manuals or third-party images.
+- Library modules build with strict concurrency; any compiler warning from `Sources/` is a failure. No blanket `@unchecked Sendable` or `nonisolated(unsafe)`: document the owning queue or lock.
+- English for identifiers, comments, docs and user-facing strings: the app is English only. Write user-facing text as `String(localized:)` or SwiftUI literals, like the code around it.
+- rekordbox is only ever read. Never write to its memory, suspend it, launch it, re-sign it or write under `~/Library/Pioneer/` from code or from a task; `Scripts/resign-rekordbox.sh` is run by the user.
+- Never commit build products (`dist/`, `dist-intel/`), `Research/`, `docs/plans/`, manuals, music, anything out of a rekordbox library, or third-party images.
 - New third-party code or data: add it to `THIRD_PARTY_NOTICES.md` with its license.
+
+## Git and GitHub
+
+- Push and open pull requests only on `origin` (`ry4nwong/rays`). Never push to, or open a pull request against, `upstream`.
+- GitHub checks are manual-only: run `make test` and lint locally before pushing. Do not push tags.
+- No attribution lines in commits or pull requests.
+- Merge only when the owner says so.

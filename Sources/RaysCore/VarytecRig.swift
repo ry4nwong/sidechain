@@ -63,9 +63,9 @@ public enum VarytecRig {
     /// remaining fixtures receive nonoverlapping addresses once on their displays.
     public static func referenceRig(universe: Int = 1) -> Patch {
         Patch(fixtures: [
-            .init(label: "TRI 180 · sinistra", profileID: "varytec.tri180.8", universe: universe, address: 8, role: .left),
-            .init(label: "TRI 380 · centro", profileID: "varytec.tri380.25", universe: universe, address: 24, role: .center),
-            .init(label: "TRI 180 · destra", profileID: "varytec.tri180.8", universe: universe, address: 16, role: .right),
+            .init(label: "TRI 180 · left", profileID: "varytec.tri180.8", universe: universe, address: 8, role: .left),
+            .init(label: "TRI 380 · center", profileID: "varytec.tri380.25", universe: universe, address: 24, role: .center),
+            .init(label: "TRI 180 · right", profileID: "varytec.tri180.8", universe: universe, address: 16, role: .right),
         ])
     }
 

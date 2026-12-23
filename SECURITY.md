@@ -23,11 +23,9 @@ show that something crossing one of these boundaries can do more than it should:
 | Input | Comes from | What RAYS must never do because of it |
 |---|---|---|
 | ArtPollReply packets (UDP 6454) | anyone on the LAN | crash, hang the 30 Hz engine, grow memory without bound |
-| Pro DJ Link packets, via the Beat Link helper | anyone on the LAN | crash, or set the tempo from a stale or malformed beat |
 | Ableton Link session | anyone on the LAN | crash or block the engine |
-| MIDI and MIDI Clock | connected devices | crash, or enable strobe/macro channels |
-| Fixture profiles and controller layouts (JSON) | community pull requests, files users copy in | crash, write outside the fixture's DMX footprint, override blackout |
-| Saved files (patch, scenes, MIDI map, preferences) | the user's own disk | crash on a damaged file |
+| Fixture profiles (JSON) | community pull requests, files users copy in | crash, write outside the fixture's DMX footprint, override blackout |
+| Saved files (patch, scenes, preferences) | the user's own disk | crash on a damaged file |
 | The administrator prompt for the direct-cable IP alias | the app | run anything other than the one `ifconfig` alias command |
 | Release builds | GitHub Actions | ship code that is not in this repository at the release tag |
 
@@ -35,7 +33,7 @@ See [docs/security.md](docs/security.md) for the threat model and the protection
 
 ## What is not a vulnerability
 
-Art-Net, sACN, Pro DJ Link and Ableton Link have no authentication by design: anyone on the
+Art-Net and Ableton Link have no authentication by design: anyone on the
 same network can send DMX to your lights or change the Link tempo. That is how every lighting
 console works. Run the show on a network you control (a dedicated switch or the direct cable)
 rather than on public Wi-Fi.

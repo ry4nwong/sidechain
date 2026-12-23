@@ -148,7 +148,7 @@ public struct EngineSnapshot: Equatable, Sendable {
 
     /// Change key for controls and static rig overlays. Keep fixture identity/geometry/status,
     /// but ignore clock frames, brightness and discovery timestamps. The full snapshot still goes
-    /// to the renderer and MIDI; this key is only used to avoid relaying out static controls.
+    /// to the renderer; this key is only used to avoid relaying out static controls.
     public var controlState: EngineSnapshot {
         var key = self
         key.fixtures = fixtures.map { fixture in

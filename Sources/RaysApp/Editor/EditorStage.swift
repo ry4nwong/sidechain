@@ -3,7 +3,7 @@ import RaysCore
 
 /// Live preview at the top left of the editor: the real cached `StageView` plus a light vector overlay
 /// that outlines where the selected track sends light. Clicking a fixture adds or removes it from the
-/// track (Sinistra / Centro / Destra); the centre masks are edited in the Luci tab.
+/// track (Left / Center / Right); the centre masks are edited in the Lights tab.
 struct EditorStagePanel: View {
     let live: LiveState
     let controls: LiveState

@@ -1,13 +1,11 @@
 import SwiftUI
 import RaysOutput
 import RaysCore
-import RaysControl
 import RaysEngine
 
 struct SetupView: View {
     @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var live: LiveState
-    @EnvironmentObject private var midi: MIDIService
     @Environment(\.dismiss) private var dismiss
     @State private var draft: Patch
     @State private var tab: SetupStep?
@@ -19,8 +17,7 @@ struct SetupView: View {
     private var progress: SetupProgress {
         SetupProgress(
             network: live.snapshot.network,
-            lightsReady: !model.usingDefaultPatch && !model.patch.fixtures.isEmpty && model.patch.isConfirmed(library: model.library),
-            controllerConnected: !midi.connectedNames.isEmpty || !midi.connectedControllers.isEmpty)
+            lightsReady: !model.usingDefaultPatch && !model.patch.fixtures.isEmpty && model.patch.isConfirmed(library: model.library))
     }
 
     var body: some View {
@@ -83,8 +80,7 @@ private struct SetupTabBar: View {
     private func dot(_ step: SetupStep) -> Color? {
         switch progress.isDone(step) {
         case .some(true): return Theme.good
-        // The controller is optional: a missing one is neutral, not a warning.
-        case .some(false): return step == .controller ? Theme.idle : Theme.warn
+        case .some(false): return Theme.warn
         case .none: return nil
         }
     }

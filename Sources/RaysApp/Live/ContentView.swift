@@ -39,11 +39,8 @@ struct ContentView: View {
                 // its forms from re-rendering 30 times a second.
                 .environmentObject(model.controls)
                 .environmentObject(model.cable)
-                .environmentObject(model.midi)
-                .environmentObject(model.xdj)
         }
         .environmentObject(model.cable)
-        .environmentObject(model.xdj)
     }
 
     /// The top bar stays where it is; the panels under it scroll when they do not fit, so a panel that
@@ -102,7 +99,6 @@ struct TopBar: View {
     @EnvironmentObject private var palette: CommandPaletteState
     @EnvironmentObject private var live: LiveState
     @EnvironmentObject private var cable: DirectCableNetwork
-    @EnvironmentObject private var xdj: XDJBeatListener
 
     var body: some View {
         let s = live.snapshot
@@ -131,8 +127,7 @@ struct TopBar: View {
             } else {
                 StatusPill(
                     title: String(localized: "Tempo"),
-                    value: TempoWording.status(
-                        s.tempo, source: model.prefs.beatSource, xdj: xdj, listen: model.audioTap, rekordbox: model.rekordbox),
+                    value: TempoWording.status(s.tempo, source: model.prefs.beatSource, listen: model.audioTap, rekordbox: model.rekordbox),
                     color: tempoColor(s.tempo))
             }
             LightsStatusPill(light: model.bluetoothLight, snapshot: s, text: dmxText(s), color: dmxColor(s))
@@ -195,14 +190,8 @@ struct TopBar: View {
     }
 
     private func tempoColor(_ t: TempoSnapshot) -> Color {
-        if model.prefs.beatSource == .midiClock { return t.externalClock ? Theme.good : Theme.warn }
         if model.prefs.beatSource == .audio { return TempoWording.listenColor(locked: model.audioTap.locked) }
         if model.prefs.beatSource == .rekordbox { return TempoWording.rekordboxColor(model.rekordbox.status) }
-        // Automatic and Console: the Pro DJ Link console.
-        if model.prefs.beatSource != .link {
-            if xdj.isLive || (model.prefs.beatSource == .auto && t.peers > 0) { return Theme.good }
-            return model.prefs.beatSource == .auto ? Theme.secondary : Theme.warn
-        }
         return t.peers > 0 ? Theme.good : Theme.lavender
     }
 
@@ -311,7 +300,6 @@ struct StatusPill: View {
 struct TempoPanel: View {
     @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var live: LiveState
-    @EnvironmentObject private var xdj: XDJBeatListener
     var compact = false
 
     var body: some View {
@@ -336,11 +324,8 @@ struct TempoPanel: View {
                     } else if model.prefs.beatSource == .rekordbox {
                         RekordboxTempoLine(listener: model.rekordbox)
                     } else {
-                        Text(
-                            TempoWording.status(
-                                t, source: model.prefs.beatSource, xdj: xdj, listen: model.audioTap, rekordbox: model.rekordbox)
-                        )
-                        .font(.system(size: 12)).foregroundStyle(Theme.secondary)
+                        Text(TempoWording.status(t, source: model.prefs.beatSource, listen: model.audioTap, rekordbox: model.rekordbox))
+                            .font(.system(size: 12)).foregroundStyle(Theme.secondary)
                     }
                 }
 
@@ -431,25 +416,9 @@ struct TempoReadout: View {
 
 enum TempoWording {
     @MainActor
-    static func status(
-        _ t: TempoSnapshot, source: BeatSource, xdj: XDJBeatListener, listen: AudioTapListener, rekordbox: RekordboxListener
-    ) -> String {
-        if source == .midiClock {
-            return t.externalClock ? String(format: "MIDI Clock · %.1f BPM", t.bpm) : String(localized: "MIDI Clock · waiting")
-        }
+    static func status(_ t: TempoSnapshot, source: BeatSource, listen: AudioTapListener, rekordbox: RekordboxListener) -> String {
         if source == .audio { return Self.listen(bpm: listen.bpm, locked: listen.locked, hearing: listen.hearsSound) }
         if source == .rekordbox { return RekordboxWording.short(rekordbox.status) }
-        // Automatic and Console: the Pro DJ Link console.
-        if source != .link {
-            if xdj.isLive, let b = xdj.lastBeat {
-                return String(format: String(localized: "Console · deck %d · %.1f BPM"), b.deck, b.bpm)
-            }
-            if source == .xdj {
-                return xdj.error == nil
-                    ? String(localized: "Console · waiting for the master") : String(localized: "Console · check the connection")
-            }
-            if xdj.error != nil && t.peers == 0 { return String(localized: "Internal tempo · console unavailable") }
-        }
         return t.kind == .link && t.peers > 0 ? String(localized: "Ableton Link · connected") : String(localized: "Internal tempo")
     }
 

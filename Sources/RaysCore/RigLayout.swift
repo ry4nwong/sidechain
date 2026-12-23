@@ -162,12 +162,39 @@ extension FixtureProfile {
 
     /// The profile as the patch fingerprint sees it: drawing data (`visual`, `laser`) removed. The channel
     /// entries stay whole, so a profile without `name`, `ranges` or `gate` encodes exactly as it always did.
+    ///
+    /// The generic profiles were first published with Italian words, and rigs were confirmed against
+    /// them. The fingerprint hashes a profile's text too, so it goes on hashing those words: a rig
+    /// confirmed then is still confirmed now that the profiles say "Generic".
     var fingerprinted: FixtureProfile {
         var p = self
         p.visual = nil
         p.laser = nil
+        if p.manufacturer == "Generic", let first = Self.firstPublishedText[p.id] {
+            p.manufacturer = "Generico"
+            if let name = first.name { p.name = name }
+            if let mode = first.mode { p.mode = mode }
+        }
         return p
     }
+
+    /// The shipped generic profiles, by id, with the name and mode the built-in four were first
+    /// published with. Only `fingerprinted` reads it; none of it is shown.
+    private static let firstPublishedText: [String: (name: String?, mode: String?)] = [
+        "generic.rgb3": ("Generico RGB", "3 canali"),
+        "generic.rgbw4": ("Generico RGBW", "4 canali"),
+        "generic.drgb4": ("Generico Dimmer+RGB", "4 canali"),
+        "generic.drgbw5": ("Generico Dimmer+RGBW", "5 canali"),
+        "community.generic.bar-2zone-rgb-6ch": (nil, nil),
+        "community.generic.par-drgba-5ch": (nil, nil),
+        "community.generic.par-drgbwa-6ch": (nil, nil),
+        "community.generic.par-drgbwauv-7ch": (nil, nil),
+        "community.generic.par-rgba-4ch": (nil, nil),
+        "community.generic.par-rgbw-6ch": (nil, nil),
+        "community.generic.par-rgbwa-5ch": (nil, nil),
+        "community.generic.rope-arch-rgb-3ch": (nil, nil),
+        "community.generic.strip-rgb-3ch": (nil, nil),
+    ]
 }
 
 /// A named position on the stage holding any number of patched fixtures.

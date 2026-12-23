@@ -2,7 +2,7 @@ import Foundation
 
 /// The number keys of the keyboard and the numbers on the pad cards. They follow the pads a bank
 /// shows (`SceneBankInfo.pads`), in on-screen order: House has keys 1–6, the EDM bank keys 1–4.
-/// MIDI pads keep naming slots, which the session resolves with `SceneBankInfo.pad(for:)`.
+/// Stream Deck pads keep naming slots, which the session resolves with `SceneBankInfo.pad(for:)`.
 extension SceneBankInfo {
     /// The pad the number key `number` plays: key 1 is the first pad shown. nil for a key without a pad.
     public func pad(key number: Int) -> SceneID? {

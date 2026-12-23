@@ -5,7 +5,7 @@ import RaysTempo
 
 // MARK: Auto scenes
 
-/// Auto for the UI and the controllers: the music picks the scene. The state lives in the session
+/// Auto for the UI and the Stream Deck: the music picks the scene. The state lives in the session
 /// (`Preferences.autoScenes`, `autoScenePads`, `autoThresholds`); `AppModel.publishSession`
 /// republishes it as `prefs` and `autoLevel`.
 extension AppModel {
@@ -33,7 +33,7 @@ extension AppModel {
         switch session.prefs.beatSource {
         case .audio: return audioTap.hearsMusic
         case .rekordbox: return rekordbox.isFollowing
-        case .auto, .link, .xdj, .midiClock: return false
+        case .link: return false
         }
     }
 

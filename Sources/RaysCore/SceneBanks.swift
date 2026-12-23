@@ -41,7 +41,7 @@ public struct SceneBank: RawRepresentable, Codable, Hashable, Identifiable, Send
     }
 
     /// The pad that plays when `slot` is asked for in a bank with this origin: the slot itself when
-    /// the bank shows it, otherwise the shown pad that stands in for it. Keys, MIDI pads and saved
+    /// the bank shows it, otherwise the shown pad that stands in for it. Stream Deck pads and saved
     /// settings that name a slot the bank does not show therefore still play something sensible.
     public static func pad(for slot: SceneID, origin: SceneBank) -> SceneID {
         guard origin == .club else { return slot }

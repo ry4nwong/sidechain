@@ -38,8 +38,17 @@ final class VarytecRigTests: XCTestCase {
     func testOriginalPdfSevenChannelAssumptionWouldOverlapInEightChannelMode() {
         let patch = Patch(fixtures: [
             .init(label: "a", profileID: "varytec.tri180.8", universe: 0, address: 8),
-            .init(label: "b", profileID: "varytec.tri180.8", universe: 0, address: 15)
+            .init(label: "b", profileID: "varytec.tri180.8", universe: 0, address: 15),
         ])
         XCTAssertFalse(patch.validate(library: ProfileLibrary()).isEmpty)
+    }
+
+    func testTri180TestPresetMatchesConfirmedLight() {
+        let patch = VarytecRig.tri180Test()
+        XCTAssertEqual(patch.fixtures.map(\.address), [8])
+        XCTAssertEqual(patch.fixtures.map(\.universe), [1])
+        XCTAssertEqual(patch.fixtures.map(\.profileID), ["varytec.tri180.8"])
+        XCTAssertTrue(patch.validate(library: ProfileLibrary()).isEmpty)
+        XCTAssertFalse(patch.isConfirmed(library: ProfileLibrary()))
     }
 }

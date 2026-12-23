@@ -7,7 +7,7 @@ final class DownbeatTests: XCTestCase {
         let clock = ManualClock()
         let source = LocalTempoClock(bpm: 120, now: { clock.now })
         let lights = DownbeatTempoSource(source: source)
-        clock.now = 1.375 // Halfway through beat 3; press on the actual music downbeat.
+        clock.now = 1.375  // Halfway through beat 3; press on the actual music downbeat.
         let original = source.capture()
         lights.setDownbeat()
         XCTAssertEqual(lights.capture().phase, 0, accuracy: 1e-9)
@@ -23,8 +23,8 @@ final class DownbeatTests: XCTestCase {
         XCTAssertEqual(source.capture().phase, 0.75, accuracy: 1e-9)
     }
 
-    func testConsoleMetadataAndCorrectionSurviveNextExternalBeat() {
-        let source = ConsoleClock()
+    func testSourceMetadataAndCorrectionSurviveNextExternalBeat() {
+        let source = ExternalClock()
         let lights = DownbeatTempoSource(source: source)
         lights.setDownbeat()
         source.value.beat += 1
@@ -39,7 +39,7 @@ final class DownbeatTests: XCTestCase {
         XCTAssertTrue(next.startStopSync)
         XCTAssertEqual(next.kind, .link)
         source.value.beat = .nan
-        lights.setDownbeat() // Bad input cannot replace the valid correction.
+        lights.setDownbeat()  // Bad input cannot replace the valid correction.
         source.value.beat = 15
         XCTAssertEqual(lights.capture().phase, 2, accuracy: 1e-9)
     }
@@ -49,8 +49,9 @@ final class DownbeatTests: XCTestCase {
         let source = LocalTempoClock(now: { clock.now })
         let lights = DownbeatTempoSource(source: source)
         let transport = FakeTransport()
-        let engine = LightEngine(tempo: lights, transport: transport,
-                                 clock: { clock.now }, runsTimer: false)
+        let engine = LightEngine(
+            tempo: lights, transport: transport,
+            clock: { clock.now }, runsTimer: false)
         engine.setBlackout(true)
         engine.stop()
         var snap = EngineSnapshot()
@@ -69,10 +70,11 @@ final class DownbeatTests: XCTestCase {
     }
 }
 
-private final class ConsoleClock: TempoSource {
-    var value = TempoSnapshot(bpm: 126, beat: 13, phase: 1, isPlaying: true, peers: 2,
-                              kind: .link, linkEnabled: true, startStopSync: true, externalClock: true)
+private final class ExternalClock: TempoSource {
+    var value = TempoSnapshot(
+        bpm: 126, beat: 13, phase: 1, isPlaying: true, peers: 2,
+        kind: .link, linkEnabled: true, startStopSync: true, externalClock: true)
     func capture() -> TempoSnapshot { value }
-    func setTempo(_ bpm: Double) { XCTFail("alignment must not set the console BPM") }
+    func setTempo(_ bpm: Double) { XCTFail("alignment must not set the source BPM") }
     func setStartStopSync(_ enabled: Bool) { XCTFail("alignment must not change transport sync") }
 }

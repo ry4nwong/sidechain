@@ -4,7 +4,7 @@ labels: [hardware-report]
 body:
   - type: textarea
     id: gear
-    attributes: { label: Gear, description: "Art-Net node, fixtures + DMX modes, controller, console" }
+    attributes: { label: Gear, description: "DMX interface, fixtures + DMX modes" }
     validations: { required: true }
   - type: dropdown
     id: result

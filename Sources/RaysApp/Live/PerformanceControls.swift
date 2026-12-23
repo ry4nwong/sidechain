@@ -102,7 +102,7 @@ struct PerformanceControls: View {
                         HoldControl(
                             title: "Build → Drop", subtitle: String(localized: "hold · release"), color: Theme.lavender, onHold: onBuild
                         )
-                        .help("Hold for the build, release on the drop. The musical grid stays locked to the console.")
+                        .help("Hold for the build, release on the drop. The musical grid stays locked to the tempo.")
                         HoldControl(title: "Flash", subtitle: String(localized: "hold"), color: Theme.amber, onHold: onFlash)
                             .help("A burst of warm light while you hold, 2 seconds at most.")
                     }

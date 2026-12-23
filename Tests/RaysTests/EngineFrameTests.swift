@@ -112,10 +112,13 @@ final class EngineFrameTests: XCTestCase {
     func testNetworkStatusFollowsDriverChangeAndSocketErrors() {
         let (engine, transport, clock) = makeEngine(patch: onePatch())
         XCTAssertEqual(state(engine).network.nodes.count, 1)
-        engine.useOutputDriver("sacn", registry: OutputSettings().registry)
-        let sacn = state(engine)
-        XCTAssertEqual(engine.outputDriverID, "sacn")
-        XCTAssertEqual(sacn.network.nodes, [], "the new driver's status is shown at once")
+        // A driver without discovery, so the test opens no serial device of this Mac.
+        var registry = OutputSettings().registry
+        registry.register(.init(id: CoreOnlyDriver.id, name: "Core only") { _, _ in CoreOnlyDriver() })
+        engine.useOutputDriver(CoreOnlyDriver.id, registry: registry)
+        let other = state(engine)
+        XCTAssertEqual(engine.outputDriverID, CoreOnlyDriver.id)
+        XCTAssertEqual(other.network.nodes, [], "the new driver's status is shown at once")
 
         engine.useOutputDriver("artnet", registry: OutputSettings().registry)
         engine.shutdown()
@@ -140,7 +143,7 @@ final class EngineFrameTests: XCTestCase {
         let off = state(engine)
         XCTAssertFalse(off.isDemo)
         XCTAssertEqual(off.fixtures.map(\.id), [left.id.uuidString, "preview-center", right.id.uuidString, right2.id.uuidString])
-        XCTAssertEqual(off.fixtures.map(\.label), ["L", "TRI 380 · centro", "R1", "R2"])
+        XCTAssertEqual(off.fixtures.map(\.label), ["L", "TRI 380 · center", "R1", "R2"])
         XCTAssertEqual(off.fixtures.map(\.role), [.left, .center, .right, .right])
         XCTAssertEqual(off.fixtures.map(\.address), [4, 24, 1, 7])
         XCTAssertEqual(off.fixtures.map(\.status), [.off, .previewOnly, .off, .off])
@@ -172,15 +175,5 @@ final class EngineFrameTests: XCTestCase {
         let invalid = state(engine)
         XCTAssertTrue(invalid.isDemo)
         XCTAssertEqual(invalid.fixtures.map(\.id), ["preview-left", "preview-center", "preview-right"])
-    }
-
-    func testItalianTableTranslatesTheDriverNeutralMessage() throws {
-        let url = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-            .appendingPathComponent("Localization/it.lproj/Localizable.strings")
-        let plist = try PropertyListSerialization.propertyList(from: Data(contentsOf: url), format: nil)
-        let table = try XCTUnwrap(plist as? [String: String])
-        XCTAssertNotNil(table["Output closed"])
-        XCTAssertNil(table["Art-Net socket closed"])
     }
 }

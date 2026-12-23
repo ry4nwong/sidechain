@@ -1,7 +1,6 @@
 import Foundation
 import RaysOutput
 import RaysCore
-import RaysControl
 
 /// The part of `LightEngine` that `ShowSession` drives. Tests use a recording fake.
 public protocol ShowEngine: AnyObject {
@@ -21,7 +20,6 @@ public protocol ShowEngine: AnyObject {
     func setShowSettings(_ show: ShowSettings)
     func setWhiteLevel(_ v: Double)
     func setAccentLevel(_ v: Double)
-    func setAccent(_ on: Bool)
     func setBlackout(_ on: Bool)
     func setOutputRequested(_ on: Bool)
     func setStartStopSync(_ on: Bool)
@@ -39,11 +37,10 @@ public protocol ShowEngine: AnyObject {
 
 extension LightEngine: ShowEngine {}
 
-/// Where preferences, show levels, the MIDI map and the laser looks are written. `ConfigStore` in the app.
+/// Where preferences, show levels and the laser looks are written. `ConfigStore` in the app.
 public protocol ShowStateStore {
     func savePreferences(_ prefs: Preferences) throws
     func saveShowSettings(_ show: ShowSettings) throws
-    func saveMIDIMap(_ map: MIDIMap) throws
     func saveLaserSettings(_ settings: LaserSettings) throws
 }
 

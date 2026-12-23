@@ -1,6 +1,5 @@
 import XCTest
 @testable import RaysCore
-@testable import RaysControl
 @testable import RaysEngine
 
 final class SceneBankCompatibilityTests: XCTestCase {
@@ -207,7 +206,7 @@ final class SceneBankCompatibilityTests: XCTestCase {
         XCTAssertEqual(autoPads.map { FactoryScenes.scene(for: $0, in: info).name }, ["Breakdown", "Build", "Drop"])
         XCTAssertEqual(
             SceneID.allCases.map { FactoryScenes.scene(for: $0, in: info).name },
-            ["Breakdown", "Breakdown", "Build", "Drop 2", "Build", "Drop"], "every key and MIDI pad still plays something")
+            ["Breakdown", "Breakdown", "Build", "Drop 2", "Build", "Drop"], "every key and Stream Deck pad still plays something")
     }
 
     func testAnotherBankInTheSameSlotWaitsForItsBeatAndKeepsOutgoingLook() {
@@ -222,7 +221,7 @@ final class SceneBankCompatibilityTests: XCTestCase {
         seq.setLook(SceneLook(red))
         seq.advance(beat: 0.2, bpm: 134, now: 0, gridTrusted: true)
         seq.request(.pulse, look: SceneLook(green), beat: 0.2, now: 0, gridTrusted: true)
-        XCTAssertEqual(seq.pendingScene, .pulse, "Sharing a MIDI slot must not replace the running bank instantly")
+        XCTAssertEqual(seq.pendingScene, .pulse, "Sharing a slot must not replace the running bank instantly")
         let before = seq.render(beat: 0.2, energy: 1, now: 0)
         XCTAssertTrue(before.center.rgb.allSatisfy { $0 == LightColor(1, 0, 0) })
         seq.advance(beat: 4.2, bpm: 134, now: 4 * 60 / 134, gridTrusted: true)
@@ -239,19 +238,5 @@ final class SceneBankCompatibilityTests: XCTestCase {
         seq.request(.pulse, look: SceneLook(scene), beat: 0.2, now: 0, gridTrusted: true)
         XCTAssertNil(seq.pendingScene)
         XCTAssertEqual(seq.look?.source.energy, 0.9)
-    }
-
-    func testXoneSceneLEDsDoNotMisidentifyAnotherBanksPlayingScene() {
-        var state = K2FeedbackState(scene: .pulse)
-        state.live = true; state.armed = true
-        XCTAssertEqual(K2Feedback.color(.scene3, state), .green)
-        state.sceneInBank = false
-        state.pendingScene = .chase; state.blinkOn = true
-        for action in [ControlAction.scene1, .scene2, .scene3, .scene4, .scene5, .scene6] {
-            XCTAssertEqual(K2Feedback.color(action, state), .off)
-        }
-        XCTAssertEqual(K2Feedback.color(.output, state), .green, "Browsing banks must preserve real output feedback")
-        state.blackout = true
-        XCTAssertEqual(K2Feedback.color(.blackout, state), .red)
     }
 }

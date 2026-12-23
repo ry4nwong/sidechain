@@ -20,7 +20,7 @@ final class AppModel: ObservableObject {
     /// True while the full-window scene editor replaces the main content.
     @Published private(set) var showSceneEditor = false
     @Published private(set) var editorSession: SceneEditorSession?
-    /// Enlarges the window for the editor and puts it back on Save/Annulla.
+    /// Enlarges the window for the editor and puts it back on Save/Cancel.
     let editorWindow = EditorWindowState()
     @Published private(set) var activeCustomSceneID: UUID?
     @Published private(set) var sceneBank = SceneBank.club
@@ -42,21 +42,15 @@ final class AppModel: ObservableObject {
     @Published private(set) var faderSetup = LiveFaderSetup.classic
     @Published private(set) var prefs: Preferences
     @Published private(set) var storageErrors: [String] = []
-    /// Controller layouts from Resources/Controllers and Application Support/RAYS/Controllers
-    /// (user files override bundled ones by id). The Xone:K2 itself is still routed by `XoneK2`.
-    private(set) var controllerProfiles: [ControllerProfile] = []
     /// True when the starting rig of a first launch could not be written to patch.json: it is shown,
     /// unconfirmed and unsaved, and Setup offers to save it.
     @Published private(set) var usingDefaultPatch = false
 
     let cable = DirectCableNetwork()
-    let midi: MIDIService
     /// Elgato Stream Deck MK.2, driven directly (see `AppModel+StreamDeck.swift`).
     let streamDeck = StreamDeckService()
     /// The LED controller that mirrors one patched light over Bluetooth (see `AppModel+BluetoothLight.swift`).
     let bluetoothLight = BluetoothLightService()
-    let xdj = XDJBeatListener()
-    let midiClock = MIDIClockListener()
     /// "Listen": hears the music this Mac plays (only while that beat source is chosen) and sends
     /// its beats to the Link timeline.
     let audioTap = AudioTapListener()
@@ -88,13 +82,6 @@ final class AppModel: ObservableObject {
         let user = ProfileLibrary.loadProfiles(in: store.profilesDirectory)
         extra += user.profiles; errors += user.errors
         let lib = ProfileLibrary(extra: extra)
-        var bundledControllers: [ControllerProfile] = []
-        if let bundled = Bundle.main.resourceURL?.appendingPathComponent("Controllers") {
-            let r = ControllerLibrary.loadProfiles(in: bundled); bundledControllers = r.profiles; errors += r.errors
-        }
-        let userControllers = ControllerLibrary.loadProfiles(in: store.controllersDirectory)
-        errors += userControllers.errors
-        let controllers = ControllerLibrary.merge(bundledControllers, userControllers.profiles)
         // First launch: the laser alone, saved unconfirmed (see `ConfigStore.launchPatch`).
         let launch = store.launchPatch(library: lib)
         let loadedPatch = launch.patch
@@ -102,16 +89,12 @@ final class AppModel: ObservableObject {
         var preferencesIssue: String?
         let p = store.loadPreferences(issue: &preferencesIssue)
         if let preferencesIssue { errors.append(preferencesIssue) }
-        var midiIssue: String?
-        let midiMap = store.loadMIDIMap(issue: &midiIssue)
-        if let midiIssue { errors.append(midiIssue) }
         if let error = ShowSession.applyAutomaticSetupIfNeeded(p, defaults: .standard, store: store) { errors.append(error) }
         library = lib
         patch = loadedPatch
         faderSetup = LiveFaderSetup(patch: loadedPatch, library: lib)
         prefs = p
         storageErrors = errors
-        controllerProfiles = controllers
         let storedBPM = UserDefaults.standard.object(forKey: DefaultsKey.internalBPM) as? Double
         var tempoSources = TempoSourceRegistry.builtIn
         tempoSources.register(LinkTempoSource.descriptor)
@@ -131,7 +114,6 @@ final class AppModel: ObservableObject {
             saveScheduler: DebouncedSaveScheduler(), preferences: p, showSettings: store.loadShowSettings(),
             storageErrors: errors + (laserIssue.map { [$0] } ?? []), laserSettings: laserSettings)
         self.session = session
-        midi = MIDIService(map: midiMap, profiles: controllers) { [weak session] map in session?.saveMIDIMap(map) }
 
         // Latest-only: if the main thread stalls, it skips to the newest frame instead of
         // queueing one block per 30 Hz snapshot. DMX output is not affected.
@@ -149,8 +131,6 @@ final class AppModel: ObservableObject {
 
         usingDefaultPatch = launch.unsaved
         let link = self.link
-        xdj.onBeat = { beat in link.followBeat(bpm: beat.bpm, beatInBar: beat.beatWithinBar) }
-        midiClock.onBeat = { bpm, beatInBar in link.followBeat(bpm: bpm, beatInBar: beatInBar) }
         // Listen: beats go from the audio analysis queue straight to Link, each with its own time.
         audioTap.timeline = link
         audioTap.offsetMs = p.audioOffsetMs
@@ -162,13 +142,7 @@ final class AppModel: ObservableObject {
         // rekordbox: beats go from its poll on the main thread to Link, each with its own time.
         rekordbox.setTimeline(link)
         rekordbox.onUpdate = { [weak self] in self?.rekordboxUpdated() }
-        xdj.deck = p.xdjDeck
         session.onChange = { [weak self] in self?.publishSession() }
-        session.onResetTakeover = { [weak self] action in self?.midi.resetTakeover(action) }
-        session.onSceneBankChanged = { [weak self] in self?.sendFeedback() }
-        session.onSceneFirstBeat = { [weak self] in self?.setFirstBeat() }
-        midi.onCommand = { [weak self] command in self?.session.perform(command) }
-        midi.currentValue = { [weak self] action in self?.session.controlValue(action) ?? 0 }
         streamDeck.host = self
         streamDeck.refresh(when: customScenes.objectWillChange)
         publishSession()
@@ -191,17 +165,10 @@ final class AppModel: ObservableObject {
         updateStreamDeck()
     }
 
-    private func sendFeedback() {
-        midi.feedback(
-            snapshot, sceneInBank: session.currentSceneIsInBank, selectedBank: session.sceneBank,
-            playingBank: session.currentSceneBank, autoScenes: session.prefs.autoScenes)
-    }
-
     private func receiveSnapshot(_ snapshot: EngineSnapshot) {
         session.snapshot = snapshot
         // Blackout always wins: a test colour from Setup ends with it.
         if snapshot.blackout { bluetoothLight.setTestColor(nil) }
-        sendFeedback()
         updateStreamDeck()
         guard previewVisible else { return }
         publishUI(snapshot)
@@ -233,7 +200,7 @@ final class AppModel: ObservableObject {
             center.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
                 self?.engine.resume()
             })
-        // Visibility affects only UI delivery. Engine, Link, beat following and MIDI keep running.
+        // Visibility affects only UI delivery. Engine, Link and beat following keep running.
         for name in [
             NSWindow.didChangeOcclusionStateNotification, NSWindow.didMiniaturizeNotification,
             NSWindow.didDeminiaturizeNotification, NSApplication.didHideNotification,
@@ -246,12 +213,9 @@ final class AppModel: ObservableObject {
         }
         DispatchQueue.main.async { [weak self] in self?.refreshPreviewVisibility() }
         installKeyMonitor()
-        midi.start()
         streamDeck.start()
         // Bluetooth is touched here only when the light was left on.
         applyBluetoothLight()
-        if prefs.beatSource.usesProDJLink { xdj.start() }
-        if prefs.beatSource == .midiClock { midiClock.start() }
         if prefs.beatSource == .audio { startAudioTap() }
         if prefs.beatSource == .rekordbox { startRekordbox() }
         // Cheap local check (getifaddrs); never changes settings by itself.
@@ -288,10 +252,7 @@ final class AppModel: ObservableObject {
         for observer in sleepObservers { NSWorkspace.shared.notificationCenter.removeObserver(observer) }
         for observer in visibilityObservers { NotificationCenter.default.removeObserver(observer) }
         visibilityObservers.removeAll()
-        midi.stop()
         streamDeck.stop()  // blanks the keys
-        xdj.stop()
-        midiClock.stop()
         audioTap.onUpdate = nil
         audioTap.stop()  // removes the tap and its private audio device; no beat is sent afterwards
         rekordbox.onUpdate = nil
@@ -387,20 +348,17 @@ final class AppModel: ObservableObject {
         // Listen and rekordbox follow the music this Mac plays: which of the two it was, if either.
         let musicBefore = Self.musicSource(session.prefs.beatSource)
         let musicAfter = Self.musicSource(source)
-        if source.usesProDJLink { xdj.start() } else { xdj.stop() }
-        if source == .midiClock { midiClock.start() } else { midiClock.stop() }
         // `stop()` waits for the analysis queue: after it no beat from the music reaches Link.
         if source != .audio { audioTap.stop() }
         // After `stop()` the poll is gone and rekordbox is let go: no beat of it reaches Link. Both
         // stops report once more while the source they belong to is still the saved one, so Auto
         // hears from it that nothing is followed (`listenUpdated`, `rekordboxUpdated`).
         if source != .rekordbox { rekordbox.stop() }
-        // Console, MIDI Clock, Listen and rekordbox feed the Link timeline as an external clock.
-        // It is released for Link only, and when Listen or rekordbox is entered or left, so the
-        // beats of one source never count for the other. Choosing Listen or rekordbox again while
-        // it runs releases nothing.
-        let external = source.usesProDJLink || source == .midiClock || source == .audio || source == .rekordbox
-        if !external || musicBefore != musicAfter { link.clearExternalClock() }
+        // Listen and rekordbox feed the Link timeline as an external clock. It is released for
+        // Link only, and when Listen or rekordbox is entered or left, so the beats of one source
+        // never count for the other. Choosing Listen or rekordbox again while it runs releases
+        // nothing.
+        if musicAfter == nil || musicBefore != musicAfter { link.clearExternalClock() }
         // The music's push on Energy belongs to the source that is left.
         if musicBefore != nil, musicBefore != musicAfter { applyEnergyBoost(0) }
         session.updatePreferences { $0.beatSource = source }
@@ -409,7 +367,7 @@ final class AppModel: ObservableObject {
     }
 
     /// `source` when it follows the music this Mac plays (Listen, rekordbox): those feed the Link
-    /// timeline, Auto and the Energy boost, each in its own way. nil for every other source.
+    /// timeline, Auto and the Energy boost, each in its own way. nil for Link only.
     private static func musicSource(_ source: BeatSource) -> BeatSource? {
         source == .audio || source == .rekordbox ? source : nil
     }
@@ -516,12 +474,6 @@ final class AppModel: ObservableObject {
         engine.setEnergyBoost(boost)
     }
 
-    func setXDJDeck(_ deck: Int) {
-        xdj.deck = deck
-        xdj.restart()
-        session.updatePreferences { $0.xdjDeck = deck }
-    }
-
     func openWebConfig(_ ip: IPv4Address) {
         if let url = URL(string: "http://\(ip.description)/") { NSWorkspace.shared.open(url) }
     }
@@ -581,7 +533,7 @@ final class AppModel: ObservableObject {
     }
 
     /// Opens the full-window editor. Nothing is written until Save; the engine state is checkpointed
-    /// so Annulla (or quitting) restores it exactly.
+    /// so Cancel (or quitting) restores it exactly.
     func editRunningScene() { beginSceneEditing(session.runningSceneDraft()) }
 
     func beginSceneEditing(_ initial: CustomScene?) {

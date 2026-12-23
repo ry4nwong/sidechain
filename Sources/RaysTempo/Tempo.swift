@@ -4,7 +4,6 @@ import Foundation
 public enum TempoSourceKind: String, Sendable {
     case link
     case local
-    case midiClock
 }
 
 /// Tempo and beat position at one instant.
@@ -19,7 +18,7 @@ public struct TempoSnapshot: Equatable, Sendable {
     public var kind: TempoSourceKind
     public var linkEnabled: Bool
     public var startStopSync: Bool
-    /// A fresh, playing external console clock is feeding the Link timeline.
+    /// A fresh, playing external clock (the chosen beat source) is feeding the Link timeline.
     public var externalClock: Bool
 
     public init(
@@ -31,7 +30,7 @@ public struct TempoSnapshot: Equatable, Sendable {
     }
 }
 
-/// Anything that provides tempo and beat position to the engine (Ableton Link, internal clock, MIDI clock).
+/// Anything that provides tempo and beat position to the engine (Ableton Link, internal clock).
 ///
 /// The engine calls a source on its serial queue while the app calls it on the main thread (tap,
 /// downbeat), so the built-in sources are thread-safe and `Sendable`.
@@ -43,7 +42,7 @@ public protocol TempoSource: AnyObject {
 }
 
 /// A local phase correction for the lighting grid. The source keeps ownership of BPM and timing;
-/// aligning the lights never commits a phase change to the shared Link session or console.
+/// aligning the lights never commits a phase change to the shared Link session.
 ///
 /// `@unchecked Sendable`: `offset` is only used under `lock`. The wrapped `source` must be
 /// thread-safe itself (every built-in source and the app's Link source are); `capture` and

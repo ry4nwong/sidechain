@@ -1,7 +1,7 @@
 {
   "id": "community.generic.par-drgba-5ch",
   "name": "Generic LED PAR Dimmer+RGBA",
-  "manufacturer": "Generico",
+  "manufacturer": "Generic",
   "mode": "5 CH",
   "isGeneric": true,
   "isVerified": false,

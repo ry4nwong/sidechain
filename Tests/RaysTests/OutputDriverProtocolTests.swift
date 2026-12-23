@@ -53,19 +53,17 @@ final class OutputDriverProtocolTests: XCTestCase {
     /// Defaults are protocol requirements, so a driver's own members still win when the engine
     /// calls it through `OutputDriver`.
     func testDriversOwnMembersWinOverTheDefaultsThroughTheProtocol() {
-        let usb: OutputDriver = DMXUSBProDriver(port: FakeSerialPort(), devices: { [] })
-        usb.preferredIdentity = "/dev/cu.usbserial-X"
-        XCTAssertEqual(usb.preferredIdentity, "/dev/cu.usbserial-X")
-        XCTAssertEqual(usb.reopenInterval, 2)
+        let cable: OutputDriver = OpenDMXDriver(port: FakeOpenDMXPort(), devices: { [] }, repeatInterval: nil)
+        cable.preferredIdentity = "/dev/cu.usbserial-X"
+        XCTAssertEqual(cable.preferredIdentity, "/dev/cu.usbserial-X")
+        XCTAssertEqual(cable.reopenInterval, 2)
 
-        let sacn: OutputDriver = SACNDriver(transport: FakeTransport(), interfaces: { [Fixture.lan] })
-        XCTAssertEqual(sacn.reopenInterval, 3)
-        sacn.forcePoll(now: 0)
-        XCTAssertEqual(sacn.interfaces, [Fixture.lan])
-        sacn.manualIP = IPv4Address(10, 0, 0, 9)
-        XCTAssertEqual(sacn.manualIP, IPv4Address(10, 0, 0, 9))
-
-        let artnet: OutputDriver = ArtNetController(transport: FakeTransport(), interfaces: { [] })
+        let artnet: OutputDriver = ArtNetController(transport: FakeTransport(), interfaces: { [Fixture.lan] })
+        XCTAssertEqual(artnet.reopenInterval, ArtNetController.pollInterval)
+        artnet.forcePoll(now: 0)
+        XCTAssertEqual(artnet.interfaces, [Fixture.lan])
+        artnet.manualIP = IPv4Address(10, 0, 0, 9)
+        XCTAssertEqual(artnet.manualIP, IPv4Address(10, 0, 0, 9))
         artnet.onPreferredIdentityChanged = { _ in }
         XCTAssertNotNil(artnet.onPreferredIdentityChanged)
         artnet.preferredIdentity = "node"
@@ -112,13 +110,13 @@ final class OutputDriverProtocolTests: XCTestCase {
         XCTAssertTrue(last.allSatisfy { $0 == 0 }, "disarm ends on black")
     }
 
-    /// The unverified manual target is named in the user's language, not hardcoded Italian.
+    /// The unverified manual target has a name of its own, in English.
     func testArtNetManualTargetNameIsLocalized() throws {
         let c = ArtNetController(transport: FakeTransport(), interfaces: { [Fixture.lan] })
         c.manualIP = IPv4Address(192, 168, 1, 99)
         let target = try XCTUnwrap(c.target(now: 0, patchUniverses: [try XCTUnwrap(PortAddress(0))]))
         XCTAssertEqual(target.name, String(localized: "Manual IP"))
-        XCTAssertEqual(target.name, "Manual IP", "English is the source language in tests")
+        XCTAssertEqual(target.name, "Manual IP")
         XCTAssertFalse(target.verified)
     }
 }

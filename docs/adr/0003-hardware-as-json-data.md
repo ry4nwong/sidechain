@@ -1,15 +1,14 @@
-# 0003. Fixtures and controllers are JSON data, not code
+# 0003. Fixtures are JSON data, not code
 
 **Status:** Accepted, 2026-11-22
 
 ## Context
-The value of a lighting tool grows with the hardware it supports, and most people who own a light or a
-controller are not Swift developers.
+The value of a lighting tool grows with the hardware it supports, and most people who own a light are
+not Swift developers.
 
 ## Decision
-Fixture profiles (`Profiles/*.json`, `FixtureProfile`) and controller layouts (`Controllers/*.json`,
-`ControllerProfile`) are plain JSON, bundled into the app and also loaded from the user's
-Application Support folder. Test suites validate every file in the repository.
+Fixture profiles (`Profiles/*.json`, `FixtureProfile`) are plain JSON, bundled into the app and also
+loaded from the user's Application Support folder. A test suite validates every file in the repository.
 
 ## Consequences
 - A first contribution is one JSON file and one PR, checked by CI before review.

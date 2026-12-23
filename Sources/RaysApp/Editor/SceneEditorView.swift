@@ -4,9 +4,9 @@ import RaysCore
 /// Full-window scene editor. It replaces the main content of the one app window while editing, so there
 /// is still a single engine and model.
 ///
-/// Layout: header (back, name, Impostazioni scena, undo/redo, tempo, full screen), live stage and the
+/// Layout: header (back, name, Scene settings, undo/redo, tempo, full screen), live stage and the
 /// shared rhythm matrix on the left, the selected track's inspector on the right, fixed footer
-/// (status, Blackout, Annulla ⌘., Salva ⌘S). The editor never arms the output. Esc stays blackout only
+/// (status, Blackout, Cancel ⌘., Save ⌘S). The editor never arms the output. Esc stays blackout only
 /// (global key monitor) and never discards the draft. No view here observes the 30 Hz snapshot except
 /// the stage, the playhead and the tiny status views.
 ///
@@ -247,7 +247,7 @@ private struct EditorTempoBadge: View {
     @ObservedObject var state: LiveState
     var body: some View {
         let t = state.snapshot.tempo
-        let source = t.peers > 0 ? "Link · \(t.peers)" : (t.externalClock ? "Console" : String(localized: "Internal"))
+        let source = t.peers > 0 ? "Link · \(t.peers)" : (t.externalClock ? String(localized: "Music") : String(localized: "Internal"))
         HStack(spacing: 6) {
             Text(String(format: "%.1f BPM", t.bpm)).font(.system(size: 13.5, weight: .medium).monospacedDigit())
             Text("·").foregroundStyle(Theme.tertiary)

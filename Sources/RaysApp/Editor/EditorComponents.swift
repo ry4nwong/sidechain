@@ -18,7 +18,7 @@ extension TrackSound {
 }
 
 extension TrackTarget {
-    /// "Centro", "Sinistra + Destra", … including custom combinations.
+    /// "Center", "Left + Right", … including custom combinations.
     var placeText: String {
         if let zone { return zone.title }
         let parts = [
@@ -36,7 +36,7 @@ extension TrackTarget {
         }
     }
 
-    /// Short summary, e.g. "Centro (dettaglio) · RGB".
+    /// Short summary, e.g. "Center (detail) · RGB".
     var summary: String {
         let detail = center && !usesWholeCenter ? String(localized: " (detail)") : ""
         return "\(placeText)\(detail) · \(lightText)"
@@ -76,9 +76,9 @@ func trackTint(_ track: ProgramTrack, _ palette: [SceneRGB]) -> Color {
     return m > 0.02 ? Color(red: c.r / m, green: c.g / m, blue: c.b / m) : Color.white.opacity(0.25)
 }
 
-/// Italian decimal text for beats and levels ("0,10").
+/// Decimal text for beats and levels ("0.10").
 func decimalText(_ v: Double, digits: Int = 2) -> String {
-    String(format: "%.\(digits)f", v).replacingOccurrences(of: ".", with: ",")
+    String(format: "%.\(digits)f", v)
 }
 
 func signedBeatsText(_ v: Double) -> String {

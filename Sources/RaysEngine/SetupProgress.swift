@@ -13,29 +13,24 @@ public struct SetupProgress: Equatable, Sendable {
     public var outputReady: Bool
     /// The saved patch has lights and is confirmed.
     public var lightsReady: Bool
-    /// At least one MIDI controller is connected. Optional: RAYS runs without one.
-    public var controllerConnected: Bool
 
-    public init(outputReady: Bool, lightsReady: Bool, controllerConnected: Bool) {
+    public init(outputReady: Bool, lightsReady: Bool) {
         self.outputReady = outputReady
         self.lightsReady = lightsReady
-        self.controllerConnected = controllerConnected
     }
 
-    public init(network: NetworkStatus, lightsReady: Bool, controllerConnected: Bool) {
+    public init(network: NetworkStatus, lightsReady: Bool) {
         let target = network.target.map { !$0.verified || $0.fresh } ?? false
-        self.init(
-            outputReady: target && network.socketError == nil, lightsReady: lightsReady,
-            controllerConnected: controllerConnected)
+        self.init(outputReady: target && network.socketError == nil, lightsReady: lightsReady)
     }
 
-    /// nil for steps that have nothing to complete.
+    /// nil for steps that have nothing to complete: the controller (the Stream Deck and the beat
+    /// source are optional) and the advanced settings.
     public func isDone(_ step: SetupStep) -> Bool? {
         switch step {
         case .output: return outputReady
         case .lights: return lightsReady
-        case .controller: return controllerConnected
-        case .advanced: return nil
+        case .controller, .advanced: return nil
         }
     }
 
