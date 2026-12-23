@@ -196,7 +196,9 @@ public final class ShowSession {
         previewedCustom = nil
         defaults.removeObject(forKey: DefaultsKey.customScene)
         prefs.scene = s
-        if s == .aurora || s == .respiro {
+        // A factory pad plays at ×1: no control of the main window sets another speed, so a pad must not
+        // keep the one a saved look left behind.
+        if prefs.subdivision != .one {
             prefs.subdivision = .one
             engine.setSubdivision(.one, immediate: false)
         }
